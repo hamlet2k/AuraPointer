@@ -24,6 +24,10 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("stabilization".equals(check)) {
+            StabilizationCheck.run(this);
+            return;
+        }
         if ("updates".equals(check)) {
             UpdateCheck.run(this);
             return;

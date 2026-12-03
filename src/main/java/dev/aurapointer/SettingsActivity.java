@@ -120,6 +120,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         slider(tuning, "Acceleration", "Extra speed on quick turns",
                 0, PointerSettings.MAX_BOOST, settings.boost(),
                 value -> (value * 25) + "%", settings::setBoost);
+        String[] levels = getResources().getStringArray(R.array.stability_levels);
+        slider(tuning, "Stabilization", "Reduce small wrist movements while aiming and tapping",
+                0, PointerSettings.MAX_STABILITY, settings.stability(), value -> levels[value], settings::setStability);
         TextView tips = label(tuning, getString(R.string.aiming_tips), 18, R.color.ink);
         tips.setPadding(0, dp(12), 0, dp(4));
         label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);

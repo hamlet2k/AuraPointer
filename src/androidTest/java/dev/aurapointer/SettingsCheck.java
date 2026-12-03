@@ -11,7 +11,7 @@ import android.widget.SeekBar;
 
 import java.util.ArrayList;
 
-/** Exercises the two native controls and the gain read by a live motion session. */
+/** Exercises the native aiming controls and the settings read by a live motion session. */
 final class SettingsCheck {
     static void run(Instrumentation test) {
         Intent intent = new Intent(test.getTargetContext(), SettingsActivity.class)
@@ -22,6 +22,8 @@ final class SettingsCheck {
             PointerSettings live = new PointerSettings(test.getTargetContext());
             SeekBar sensitivity = findSlider(activity, "Sensitivity");
             SeekBar acceleration = findSlider(activity, "Acceleration");
+            SeekBar stability = findSlider(activity, "Stabilization");
+            int savedStability = stability.getProgress();
             int savedSensitivity = sensitivity.getProgress(), savedAcceleration = acceleration.getProgress();
             try {
                 adjust(sensitivity, 4);
@@ -31,12 +33,14 @@ final class SettingsCheck {
                 adjust(acceleration, 4);
                 double slow = live.countsPerRadian(0);
                 double fast = live.countsPerRadian(4);
-                if (unboosted == 850 && slow == 2550 && fast == 5100) {
-                    result.putString("settings", "Live sensitivity and acceleration passed");
+                adjust(stability, PointerSettings.MAX_STABILITY);
+                if (unboosted == 850 && slow == 2550 && fast == 5100 && live.stability() == PointerSettings.MAX_STABILITY) {
+                    result.putString("settings", "Live sensitivity, acceleration and stabilization passed");
                 } else {
                     result.putString("error", "Unexpected gains " + unboosted + ", " + slow + ", " + fast);
                 }
             } finally {
+                adjust(stability, savedStability);
                 adjust(sensitivity, savedSensitivity);
                 adjust(acceleration, savedAcceleration);
                 activity.finish();

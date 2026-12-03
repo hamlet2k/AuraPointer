@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 public final class PointerSettings {
     private static final String SPEED = "speed_quarters";
     private static final String BOOST = "boost_quarters";
+    private static final String STABILITY = "stabilization";
+    static final int DEFAULT_STABILITY = 2, MAX_STABILITY = 3;
     static final int MIN_SPEED = 2, MAX_SPEED = 24, MAX_BOOST = 8;
     private final SharedPreferences prefs;
 
@@ -15,6 +17,10 @@ public final class PointerSettings {
 
     int speed() { return prefs.getInt(SPEED, 10); }
     int boost() { return prefs.getInt(BOOST, 3); }
+    int stability() {
+        return Math.max(0, Math.min(MAX_STABILITY, prefs.getInt(STABILITY, DEFAULT_STABILITY)));
+    }
+    void setStability(int value) { prefs.edit().putInt(STABILITY, value).apply(); }
     void setSpeed(int value) { prefs.edit().putInt(SPEED, value).apply(); }
     void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
 
