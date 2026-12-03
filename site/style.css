@@ -23,6 +23,14 @@ h1 em { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; color
 .primary:hover { background: #d6ffdf; }
 .access, figcaption { font-size: .9rem; color: var(--muted); }
 .access { margin-top: .75rem; }
+.video-demo { min-width: 0; scroll-margin-top: 1rem; }
+.video-frame { position: relative; }
+.video-demo video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .8rem; background: #0a1918; }
+.play-demo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .65rem 1.1rem; border: 1px solid var(--mint); border-radius: 2rem; background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.play-demo span { margin-right: .3em; color: var(--mint); }
+.play-demo:hover { background: #20413a; }
+.ring-demo { max-width: 34rem; margin-top: .85rem; }
+.ring-demo figure { margin-top: .85rem; }
 .scope { position: relative; border: 1px solid #566f61; overflow: hidden; border-radius: 1rem; aspect-ratio: 1.37; isolation: isolate; background-color: #18362e; background-image: radial-gradient(circle at 50% 50%, #2f58451f, #082c241c), radial-gradient(#72948577 .8px, transparent 1px); background-size: auto, 16px 16px; }
 .readout { position: absolute; top: 0; left: 0; right: 0; padding: 1.1rem 1.3rem; color: var(--mint); }
 .orbit, .crosshair, .crosshair::after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }

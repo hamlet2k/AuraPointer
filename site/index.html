@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="./aura-mark.png">
   <link rel="stylesheet" href="./style.css">
   <script src="./ring.js" defer></script>
+  <script src="./video.js" defer></script>
 </head>
 <body>
   <header><a class="wordmark" href="#top"><img src="./aura-mark.png" width="32" height="32" alt="">Aura Pointer</a>
@@ -28,14 +29,15 @@
         <a class="primary" href="https://github.com/hamlet2k/AuraPointer/releases/latest/download/AuraPointer.apk">Download latest APK</a>
         <p class="access">Free, open-source download for the XREAL Aura puck.</p>
       </div>
-      <figure class="demo">
-        <div class="scope" role="group" aria-label="Interactive aiming demo">
-          <div class="readout"><span>Aiming demo</span><output id="score" aria-live="polite">0 hits</output></div>
-          <div class="orbit one"></div><div class="orbit two"></div><div class="orbit three"></div>
-          <div class="crosshair"></div>
-          <button type="button" class="target" aria-label="Ring target. Hover, tap, or press Enter to score." title="Ring target"></button>
+      <figure class="video-demo" id="demo">
+        <div class="video-frame">
+          <video controls playsinline preload="none" width="1280" height="720" poster="./media/aura-pointer-poster.webp" aria-label="Aura Pointer on the XREAL Aura" aria-describedby="demo-caption">
+            <source src="./media/aura-pointer-demo.mp4" type="video/mp4">
+            <a href="./media/aura-pointer-demo.mp4">Watch the 19-second demo</a>
+          </video>
+          <button class="play-demo" type="button" hidden><span aria-hidden="true">▶</span> Play demo</button>
         </div>
-        <figcaption>Try aiming at a ring. Hover inside it, tap it, or focus it and press Enter.</figcaption>
+        <figcaption id="demo-caption">Wrist aiming, flip-to-pause and Quick Settings. Recorded on XREAL Aura · 19 seconds.</figcaption>
       </figure>
     </section>
     <section class="gestures" id="gestures" aria-labelledby="gestures-heading">
@@ -83,6 +85,18 @@
         <h3 id="aiming-heading">Tune the pointer</h3>
         <p><strong>Steady a tap.</strong> Stabilization starts at Balanced. If the cursor shifts as you tap, try Strong in Aura Pointer. Choose Light for finer wrist movement or Off for the original response.</p>
         <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. On either screen, <strong>Reset to defaults</strong> restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.</p>
+        <details class="ring-demo">
+          <summary>Try the interactive aiming demo</summary>
+          <figure>
+            <div class="scope" role="group" aria-label="Interactive aiming demo">
+              <div class="readout"><span>Aiming demo</span><output id="score" aria-live="polite">0 hits</output></div>
+              <div class="orbit one"></div><div class="orbit two"></div><div class="orbit three"></div>
+              <div class="crosshair"></div>
+              <button type="button" class="target" aria-label="Ring target. Hover, tap, or press Enter to score." title="Ring target"></button>
+            </div>
+            <figcaption>Hover inside the ring, tap it, or focus it and press Enter.</figcaption>
+          </figure>
+        </details>
       </section>
       <details><summary>How do I pause pointing from another app?</summary><p>After your first pairing, Android asks whether to add the <strong>Aura Pointer</strong> tile. Choose <strong>Add tile</strong> to pin it. You can also choose <strong>Add to Quick Settings</strong> in Aura Pointer later. The tile shows <strong>Wrist control on</strong> or <strong>Wrist control off</strong>. Tap it to stop tracking, then use the touchpad to tap it again to resume.</p></details>
       <details><summary>What happens after a restart?</summary><p>The puck usually remembers your pairing. If Wireless debugging turned off, open <strong>Connection options → Open Wireless debugging</strong> in Aura Pointer and turn it back on. Then tap the <strong>Aura Pointer</strong> Quick Settings tile or choose <strong>Start pointer</strong> in the app.</p></details>
