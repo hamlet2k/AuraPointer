@@ -24,6 +24,10 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("updates".equals(check)) {
+            UpdateCheck.run(this);
+            return;
+        }
         if ("pairing-tls".equals(check)) {
             LocalTlsCheck.run(this);
             return;

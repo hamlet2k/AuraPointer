@@ -34,6 +34,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private TextView detail;
     private Button run, connectionOptions;
     private Button addTile;
+    private UpdatePanel updates;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { showSession(); }
     };
@@ -110,12 +111,20 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             addSpaced(pointer, addTile, 8);
         }
 
+        updates = new UpdatePanel(this);
+        addSpaced(pointer, updates, 16);
+
         slider(tuning, "Sensitivity", "Distance per wrist turn",
                 PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, settings.speed(),
                 value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0), settings::setSpeed);
         slider(tuning, "Acceleration", "Extra speed on quick turns",
                 0, PointerSettings.MAX_BOOST, settings.boost(),
                 value -> (value * 25) + "%", settings::setBoost);
+        TextView tips = label(tuning, getString(R.string.aiming_tips), 18, R.color.ink);
+        tips.setPadding(0, dp(12), 0, dp(4));
+        label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
+        TextView fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
+        fineAim.setPadding(0, dp(4), 0, dp(4));
         Button aimTest = new Button(this);
         aimTest.setText("Open ring test");
         aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
@@ -196,6 +205,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, filter);
         showSession();
+        updates.onOpen();
     }
 
     @Override protected void onStop() {

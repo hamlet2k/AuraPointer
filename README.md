@@ -12,7 +12,9 @@ Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim
 
 After pairing, choose **Add to Quick Settings** once and confirm in Android. Open Quick Settings from any XR window and tap **Wrist pointer** to turn tracking off or on. The puck’s touchpad still works while wrist tracking is off. You can also add or move the tile using the Quick Settings editor.
 
-To update, install a newer APK over the existing copy. The settings and pairing stay on the puck. The latest-download link follows the current GitHub release. [Full setup and connection guide](distribution/Standalone.md)
+Shake the puck to bring the cursor to the middle of your current view. For small targets, aim with your wrist and slide a finger on the touchpad to fine-tune the same cursor. Tap to click.
+
+From 0.6, opening Aura Pointer checks for a published update at most once every six hours after a successful check. Choose **Check for updates** to check immediately. If an update is available, tap **Download**, then open the downloaded APK and approve the update. For 0.5 and earlier, use the website’s download button. Installing over the existing copy keeps pairing and settings. [Full setup and connection guide](distribution/Standalone.md)
 
 ## Build and release
 
@@ -20,7 +22,7 @@ Use JDK 17, Android SDK Platform 34 and Build Tools 35.0.0. Run `./gradlew assem
 
 For an update to the GitHub beta, increase `versionCode` and `versionName` in `build.gradle`, then build with the same signing keystore used for the previous release. A fresh machine’s Android debug keystore has a different identity. The beta certificate SHA-256 is `98ad31409aa8f40580cc2681697ee9bcc8b241adf20ad8eed54a1de9e00ee843`.
 
-Verify the APK using `apksigner verify --print-certs`. Attach the verified file as **AuraPointer.apk** to the matching version tag on GitHub and mark the published release **Latest**. That filename is used by both the website and the download link above.
+Verify the APK using `apksigner verify --print-certs`. Attach it as **AuraPointer.apk** to a GitHub release tagged with `v` followed by the numeric Android version name (for example, `v0.6`). Mark the published release **Latest**. The website uses the stable latest-download link. The app checks the latest published release, compares the numeric version components, and links to its version-specific APK.
 
 The download page lives in [site/](site/).
 

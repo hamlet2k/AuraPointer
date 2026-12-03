@@ -44,6 +44,10 @@ li p, details p { margin-top: .55rem; }
 strong { color: var(--ink); font-weight: 600; }
 details { border-top: 1px solid var(--line); padding: .85rem 0; }
 details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }
+.aiming-tips { margin: 0 0 2rem; padding: .2rem 0 .2rem 1.15rem; border-left: 3px solid var(--mint); }
+.aiming-tips h3 { display: block; margin-bottom: .5rem; }
+.aiming-tips p { max-width: 56rem; color: var(--muted); }
+.aiming-tips p + p { margin-top: .45rem; }
 footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var(--muted); font-size: .93rem; }
 @media (max-width: 48rem) {
   .hero, ol { grid-template-columns: 1fr; }
