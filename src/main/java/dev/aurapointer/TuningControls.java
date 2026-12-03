@@ -16,10 +16,18 @@ import java.util.function.IntFunction;
 final class TuningControls extends LinearLayout implements SharedPreferences.OnSharedPreferenceChangeListener {
     private final PointerSettings settings;
     private final SeekBar sensitivity, acceleration, stabilization;
+    private final boolean compact;
 
-    TuningControls(Context context) {
+    TuningControls(Context context, boolean compact) {
         super(context);
+        this.compact = compact;
         setOrientation(VERTICAL);
+        if (compact) {
+            TextView heading = label("Adjustments", 21, R.color.ink);
+            heading.setAccessibilityHeading(true);
+            heading.setPadding(0, 0, 0, Math.round(12 * getResources().getDisplayMetrics().density));
+            addView(heading);
+        }
         settings = new PointerSettings(context);
         sensitivity = slider("Sensitivity", "Distance per wrist turn",
                 PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, settings.speed(),
@@ -34,7 +42,10 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         Button reset = new Button(context);
         reset.setText(R.string.reset_tuning);
         reset.setOnClickListener(v -> settings.resetTuning());
-        addView(reset);
+        LayoutParams resetLayout = new LayoutParams(compact ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT);
+        resetLayout.gravity = Gravity.END;
+        addView(reset, resetLayout);
     }
 
     @Override protected void onAttachedToWindow() {
@@ -66,7 +77,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         row.addView(label(name, 20, R.color.ink), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView number = label(format.apply(current), 19, R.color.mint);
         row.addView(number);
-        addView(label(hint, 15, R.color.muted));
+        if (!compact) addView(label(hint, 15, R.color.muted));
         SeekBar bar = new SeekBar(getContext());
         bar.setContentDescription(name);
         bar.setMin(min);

@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
@@ -88,18 +89,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         if (Build.VERSION.SDK_INT >= 33) {
             addTile = new Button(this);
             addTile.setText(R.string.add_wrist_tile);
-            addTile.setOnClickListener(v -> getSystemService(StatusBarManager.class).requestAddTileService(
-                    WristPointerTile.component(this), getString(R.string.app_name),
-                    Icon.createWithResource(this, R.drawable.ic_wrist_tile), getMainExecutor(), result -> {
-                        if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
-                                || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
-                            WristPointerTile.setAdded(this, true);
-                            WristPointerTile.refresh(this);
-                        } else if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) {
-                            Toast.makeText(this, getString(R.string.add_wrist_tile_manually, getString(R.string.app_name)),
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    }));
+            addTile.setOnClickListener(v -> requestPointerTile());
             addSpaced(pointer, addTile, 8);
         }
 
@@ -107,7 +97,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         updates = new UpdatePanel(this);
         addSpaced(pointer, updates, 16);
 
-        tuning.addView(new TuningControls(this));
+        tuning.addView(new TuningControls(this, false));
         Button aimTest = new Button(this);
         aimTest.setText(R.string.test_pointer_settings);
         aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
@@ -169,6 +159,36 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     @Override protected void onResume() {
         super.onResume();
         showSession();
+        offerTileAfterPairing();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) offerTileAfterPairing();
+    }
+
+    private void offerTileAfterPairing() {
+        if (Build.VERSION.SDK_INT < 33 || addTile == null || !hasWindowFocus()) return;
+        SharedPreferences prefs = getSharedPreferences("local_pairing", MODE_PRIVATE);
+        if (!prefs.getBoolean(WristPointerTile.OFFER_AFTER_PAIRING, false)) return;
+        prefs.edit().remove(WristPointerTile.OFFER_AFTER_PAIRING).apply();
+        if (!WristPointerTile.isAdded(this)) requestPointerTile();
+    }
+
+    @android.annotation.TargetApi(33)
+    private void requestPointerTile() {
+        getSystemService(StatusBarManager.class).requestAddTileService(
+                WristPointerTile.component(this), getString(R.string.app_name),
+                Icon.createWithResource(this, R.drawable.ic_wrist_tile), getMainExecutor(), result -> {
+                    if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                            || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
+                        WristPointerTile.setAdded(this, true);
+                        WristPointerTile.refresh(this);
+                    } else if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) {
+                        Toast.makeText(this, getString(R.string.add_wrist_tile_manually, getString(R.string.app_name)),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
     private void showSession() {

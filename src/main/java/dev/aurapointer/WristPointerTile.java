@@ -12,6 +12,7 @@ import android.service.quicksettings.TileService;
 
 public final class WristPointerTile extends TileService {
     private static final String TILE_PREFS = "quick_settings";
+    static final String OFFER_AFTER_PAIRING = "offer_tile_after_pairing";
 
     static boolean isAdded(Context context) {
         return context.getSharedPreferences(TILE_PREFS, MODE_PRIVATE).getBoolean("added", false);

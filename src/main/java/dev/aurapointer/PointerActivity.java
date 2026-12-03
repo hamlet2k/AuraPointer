@@ -2,15 +2,12 @@ package dev.aurapointer;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -25,28 +22,14 @@ public final class PointerActivity extends Activity {
         layout.setBackgroundResource(R.color.surface);
         int pad = Math.round(12 * getResources().getDisplayMetrics().density);
         layout.setPadding(pad, pad, pad, pad);
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(R.string.test_pointer_settings);
-        title.setTextSize(23);
-        title.setAccessibilityHeading(true);
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button back = new Button(this);
-        back.setText(R.string.back_to_main);
-        back.setOnClickListener(v -> {
-            if (isTaskRoot()) {
-                startActivity(new Intent(this, SettingsActivity.class));
-            }
-            finish();
-        });
-        header.addView(back);
-        layout.addView(header);
+        layout.addView(new ScreenHeader(this, getString(R.string.test_pointer_settings)));
         LinearLayout body = new LinearLayout(this);
         body.setPadding(0, pad, 0, 0);
         layout.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout target = new LinearLayout(this);
         target.setOrientation(LinearLayout.VERTICAL);
+        target.setBackgroundResource(R.drawable.target_panel);
+        target.setPadding(pad, pad, pad, pad);
         TextView instructions = new TextView(this);
         instructions.setTextSize(16);
         instructions.setText(R.string.test_pointer_hint);
@@ -55,9 +38,10 @@ public final class PointerActivity extends Activity {
         target.addView(field, new LinearLayout.LayoutParams(-1, 0, 1));
         body.addView(target);
         ScrollView controls = new ScrollView(this);
-        controls.setBackgroundResource(R.drawable.pointer_panel);
-        controls.setPadding(pad, pad, pad, pad);
-        controls.addView(new TuningControls(this));
+        TuningControls adjustments = new TuningControls(this, true);
+        adjustments.setBackgroundResource(R.drawable.pointer_panel);
+        adjustments.setPadding(pad, pad, pad, pad);
+        controls.addView(adjustments);
         body.addView(controls);
         body.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left == oldRight - oldLeft) return;

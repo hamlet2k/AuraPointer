@@ -118,7 +118,8 @@ final class RingCheck {
 
     private static void clickButton(Activity activity, String text) {
         ArrayList<View> matches = new ArrayList<>();
-        activity.findViewById(android.R.id.content).findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT);
+        activity.findViewById(android.R.id.content).findViewsWithText(matches, text,
+                View.FIND_VIEWS_WITH_TEXT | View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
         if (matches.size() == 1) matches.get(0).performClick();
     }
 
