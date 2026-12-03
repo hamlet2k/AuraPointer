@@ -1,0 +1,5 @@
+<resources>
+    <string name="wrist_pointer">Wrist pointer</string>
+    <string name="add_wrist_tile">Add to Quick Settings</string>
+    <string name="add_wrist_tile_manually">Open Quick Settings, choose Edit, and add Wrist pointer.</string>
+</resources>

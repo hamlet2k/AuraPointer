@@ -11,6 +11,8 @@ Download the standalone APK onto the puck, open it from Downloads, and approve i
 
 ## Point and click
 
+After pairing, select **Add to Quick Settings** in Aura Pointer and confirm the Android prompt, or add **Wrist pointer** in the Quick Settings editor. Tap the tile to stop tracking from another app. Use the puck’s touchpad to tap the same tile again to resume. You can move it closer to the front of Quick Settings using Edit.
+
 Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change sensitivity or acceleration or select **Stop pointer**.
 
 The puck's Wireless debugging connection must remain available. If the puck restarts, enable Wireless debugging as needed and start the pointer again. If Android forgets the app, repeat pairing. Each installation creates its own identity in Android Keystore. You can revoke it from the Wireless debugging list of paired devices.

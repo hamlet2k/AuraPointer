@@ -124,6 +124,7 @@ public final class PairActivity extends Activity {
                 if (isDestroyed()) return;
                 pair.setEnabled(true);
                 if (success) {
+                    WristPointerTile.refresh(this);
                     String portText = connectPort.getText().toString();
                     if (!portText.isEmpty()) {
                         int saved = port(connectPort);

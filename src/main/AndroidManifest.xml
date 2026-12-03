@@ -11,11 +11,23 @@
     <application android:label="Aura Pointer" android:theme="@style/AuraTheme"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false">
+        <service android:name=".WristPointerTile" android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:label="@string/wrist_pointer" android:icon="@drawable/ic_wrist_tile">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
         <service android:name=".PointerService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-started motion pointer uses puck rotation to aim while other XR apps are visible." />
         </service>
         <activity android:name=".PairActivity" android:exported="false" />
+        <activity android:name=".TileStartActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="" android:noHistory="true" android:excludeFromRecents="true" />
         <activity android:name=".PointerActivity" android:exported="true" />
         <activity android:name=".SettingsActivity" android:exported="true">
             <intent-filter>

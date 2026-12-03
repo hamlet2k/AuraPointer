@@ -1,0 +1,22 @@
+package dev.aurapointer;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.widget.Toast;
+
+/** Android XR requires a foreground user action to start the motion service. */
+public final class TileStartActivity extends Activity {
+    @Override protected void onResume() {
+        super.onResume();
+        try {
+            if (!PointerService.active && !PointerService.hasLegacyMouse(this)
+                    && getSharedPreferences("local_pairing", MODE_PRIVATE).getBoolean("paired", false)) {
+                startForegroundService(new Intent(this, PointerService.class));
+            }
+        } catch (IllegalStateException restricted) {
+            Toast.makeText(this, "Android could not start wrist control. Open Aura Pointer to start it.", Toast.LENGTH_LONG).show();
+        } finally {
+            finish();
+        }
+    }
+}

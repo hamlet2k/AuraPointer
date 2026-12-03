@@ -1,12 +1,14 @@
 package dev.aurapointer;
 
 import android.app.Activity;
+import android.app.StatusBarManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -31,6 +33,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private TextView session;
     private TextView detail;
     private Button run, connectionOptions;
+    private Button addTile;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { showSession(); }
     };
@@ -90,6 +93,22 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         connectionOptions.setText("Connection options");
         connectionOptions.setOnClickListener(v -> startActivity(new Intent(this, PairActivity.class)));
         addSpaced(pointer, connectionOptions, 8);
+        if (Build.VERSION.SDK_INT >= 33) {
+            addTile = new Button(this);
+            addTile.setText(R.string.add_wrist_tile);
+            addTile.setOnClickListener(v -> getSystemService(StatusBarManager.class).requestAddTileService(
+                    WristPointerTile.component(this), getString(R.string.wrist_pointer),
+                    Icon.createWithResource(this, R.drawable.ic_wrist_tile), getMainExecutor(), result -> {
+                        if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                                || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
+                            WristPointerTile.setAdded(this, true);
+                            WristPointerTile.refresh(this);
+                        } else if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) {
+                            Toast.makeText(this, R.string.add_wrist_tile_manually, Toast.LENGTH_LONG).show();
+                        }
+                    }));
+            addSpaced(pointer, addTile, 8);
+        }
 
         slider(tuning, "Sensitivity", "Distance per wrist turn",
                 PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, settings.speed(),
@@ -191,8 +210,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     private void showSession() {
-        boolean legacy = PointerService.hasMouse(this, "Aura Puck Motion Mouse")
-                || PointerService.hasMouse(this, "Aura Pointer Development Mouse");
+        boolean legacy = PointerService.hasLegacyMouse(this);
         boolean paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
         String status = PointerService.status;
         boolean active = PointerService.active;
@@ -215,6 +233,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         run.setText(PointerService.active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
         run.setEnabled(PointerService.active || !legacy || !paired);
         connectionOptions.setVisibility(paired && !active ? View.VISIBLE : View.GONE);
+        if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
     }
 
     @Override public void onInputDeviceAdded(int id) { showSession(); }

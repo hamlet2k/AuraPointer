@@ -115,6 +115,10 @@ public final class PointerService extends Service {
         return false;
     }
 
+    static boolean hasLegacyMouse(Context context) {
+        return hasMouse(context, "Aura Puck Motion Mouse") || hasMouse(context, "Aura Pointer Development Mouse");
+    }
+
     private void fail(String message) {
         if (stopping) return;
         finalStatus = message;
@@ -125,6 +129,7 @@ public final class PointerService extends Service {
     private void announce(String message) {
         status = message;
         sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
+        WristPointerTile.refresh(this);
     }
 
     private Notification notification(String text) {
