@@ -3,13 +3,15 @@
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.55 "Inter", "Segoe UI", sans-serif; }
 header, main, footer { width: min(74rem, 90%); margin-inline: auto; }
 header, footer, nav, .readout { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; }
-header { padding: 1.4rem 0; border-bottom: 1px solid var(--line); }
+header { padding: 1.4rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; row-gap: .65rem; }
 a { color: inherit; text-underline-offset: .25em; }
 header a { text-decoration: none; }
 header a:hover, footer a:hover { color: var(--mint); text-decoration: underline; }
 .wordmark { display: inline-flex; align-items: center; gap: .65rem; font-size: 1.2rem; font-weight: 700; letter-spacing: -.035em; }
 .wordmark img { display: block; width: 2rem; height: 2rem; }
 nav { font-size: .93rem; }
+nav .donate { color: var(--mint); border: 1px solid var(--line); border-radius: .45rem; padding: .45rem .75rem; white-space: nowrap; }
+nav .donate:hover { border-color: var(--mint); }
 .hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(2rem, 5vw, 5rem); padding: clamp(3rem, 7vw, 6.5rem) 0; }
 .eyebrow, .readout { font: .88rem/1.5 "IBM Plex Mono", Consolas, monospace; letter-spacing: .04em; }
 .eyebrow { color: var(--mint); margin: 0 0 1rem; }
