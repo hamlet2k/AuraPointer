@@ -36,6 +36,15 @@ h1 em { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; color
 :focus-visible { outline: 3px solid #ffd997; outline-offset: 4px; }
 figcaption { margin-top: .65rem; }
 .setup { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
+.gestures { border-top: 1px solid var(--line); padding: clamp(2.25rem, 5vw, 4.25rem) 0; scroll-margin-top: 1rem; }
+.gesture-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.25rem, 2.8vw, 2.4rem); margin-top: 1.6rem; }
+.gesture-grid img { display: block; width: 100%; height: auto; border-radius: .7rem; background: #142f2a; }
+.gesture-grid h3 { display: block; margin: .95rem 0 .4rem; font-size: clamp(1.25rem, 1.7vw, 1.55rem); line-height: 1.25; letter-spacing: -.035em; }
+.gesture-grid p { color: var(--muted); }
+.gesture-grid .availability { color: var(--mint); font: .82rem/1.4 "IBM Plex Mono", Consolas, monospace; margin-bottom: .45rem; }
+.gesture-grid details { margin-top: .75rem; padding: 0; border: 0; }
+.gesture-grid summary { color: var(--mint); font-size: .93rem; }
+.gesture-grid details p { font-size: .94rem; }
 .section-title p, li p, details p { color: var(--muted); }
 h2 { font-size: clamp(1.9rem, 3vw, 2.8rem); line-height: 1.15; letter-spacing: -.055em; margin-bottom: .5rem; }
 ol { list-style-position: inside; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; padding: 0; margin: 2rem 0; }
@@ -58,7 +67,10 @@ footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var
 @media (min-width: 72rem) { ol { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 48rem) {
   .hero, ol { grid-template-columns: 1fr; }
+  .gesture-grid { grid-template-columns: 1fr; gap: 2rem; }
+  .gesture-grid article { max-width: 34rem; }
   h1 { font-size: clamp(3.65rem, 12vw, 5.5rem); }
   .scope { max-height: 22rem; } ol { gap: 1.2rem; }
 }
+@media (max-width: 31rem) { nav { flex-wrap: wrap; gap: .45rem 1rem; } }
 @media (max-width: 23rem) { nav, header, footer { gap: .75rem; } }

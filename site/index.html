@@ -13,6 +13,7 @@
 <body>
   <header><a class="wordmark" href="#top"><img src="./aura-mark.png" width="32" height="32" alt="">Aura Pointer</a>
     <nav aria-label="Main">
+      <a href="#gestures">Gestures</a>
       <a href="#setup">Setup</a>
       <a href="https://github.com/hamlet2k/AuraPointer/releases/latest">Releases</a>
       <a class="donate" href="https://ko-fi.com/hamlet2k">Donate on Ko-fi</a>
@@ -37,6 +38,28 @@
         <figcaption>Try aiming at a ring. Hover inside it, tap it, or focus it and press Enter.</figcaption>
       </figure>
     </section>
+    <section class="gestures" id="gestures" aria-labelledby="gestures-heading">
+      <h2 id="gestures-heading">Puck gestures</h2>
+      <div class="gesture-grid">
+        <article>
+          <img src="./gestures/shake.webp" width="720" height="480" loading="lazy" decoding="async" alt="A hand holds the puck touchpad-up and shakes it from side to side.">
+          <h3>Shake to recenter</h3>
+          <p>Lost the cursor? Look where you want it to appear and give the puck a quick side-to-side shake. The system cursor returns to the center of your current view.</p>
+        </article>
+        <article>
+          <img src="./gestures/flip.webp" width="720" height="480" loading="lazy" decoding="async" alt="Two views of a wrist roll show the touchpad facing up and then down. Roll it back up to finish.">
+          <h3>Flip to pause or resume</h3>
+          <p class="availability">Coming in v0.10</p>
+          <p>Start touchpad-up with wrist control running. Roll your wrist until the touchpad faces down, hold for a quarter second, then roll it back up. Finish within two seconds. Repeat to resume.</p>
+          <details><summary>Change the flip setting</summary><p>The gesture is on by default in v0.10. In the app, open <strong>Aiming tips</strong> and switch off <strong>Flip to pause or resume</strong> to disable it. Choosing <strong>Stop pointer</strong> ends the session. Use <strong>Start pointer</strong> to start a new one.</p></details>
+        </article>
+        <article>
+          <img src="./gestures/thumb.webp" width="720" height="480" loading="lazy" decoding="async" alt="A hand supports the puck while its thumb slides a short distance across the touchpad.">
+          <h3>Fine-tune with your thumb</h3>
+          <p>Aim at a small button with your wrist. Slide your thumb on the touchpad to nudge the same cursor onto the button, then tap to click. Wrist tracking stays on the whole time.</p>
+        </article>
+      </div>
+    </section>
     <section class="setup" id="setup" aria-labelledby="setup-heading">
       <div class="section-title"><h2 id="setup-heading">Set up on your Aura</h2><p>One APK and a one-time pairing on your puck.</p></div>
       <ol>
@@ -54,9 +77,7 @@
         </dl>
       </section>
       <section class="aiming-tips" aria-labelledby="aiming-heading">
-        <h3 id="aiming-heading">Aiming tips</h3>
-        <p><strong>Bring the cursor back.</strong> Shake the puck to bring the system cursor to the middle of your current view.</p>
-        <p><strong>Fine-tune with the touchpad.</strong> Aim with your wrist, then slide a finger on the touchpad to nudge the same cursor onto a small target. Wrist tracking stays on while you use the touchpad. Tap to click.</p>
+        <h3 id="aiming-heading">Tune the pointer</h3>
         <p><strong>Steady a tap.</strong> Stabilization starts at Balanced. If the cursor shifts as you tap, try Strong in Aura Pointer. Choose Light for finer wrist movement or Off for the original response.</p>
         <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. On either screen, <strong>Reset to defaults</strong> restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.</p>
       </section>
