@@ -38,7 +38,7 @@ figcaption { margin-top: .65rem; }
 .setup { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
 .section-title p, li p, details p { color: var(--muted); }
 h2 { font-size: clamp(1.9rem, 3vw, 2.8rem); line-height: 1.15; letter-spacing: -.055em; margin-bottom: .5rem; }
-ol { list-style-position: inside; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; padding: 0; margin: 2rem 0; }
+ol { list-style-position: inside; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; padding: 0; margin: 2rem 0; }
 li { border-top: 1px solid var(--line); padding-top: 1rem; }
 li::marker { color: var(--mint); font: 1rem Consolas, monospace; }
 h3 { display: inline; font-size: 1.15rem; }
@@ -51,6 +51,7 @@ details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }
 .aiming-tips p { max-width: 56rem; color: var(--muted); }
 .aiming-tips p + p { margin-top: .45rem; }
 footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var(--muted); font-size: .93rem; }
+@media (min-width: 72rem) { ol { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 48rem) {
   .hero, ol { grid-template-columns: 1fr; }
   h1 { font-size: clamp(3.65rem, 12vw, 5.5rem); }

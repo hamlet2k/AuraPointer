@@ -2,7 +2,6 @@ package dev.aurapointer;
 
 import android.app.Activity;
 import android.app.StatusBarManager;
-import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -10,7 +9,6 @@ import android.content.IntentFilter;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import android.graphics.Typeface;
@@ -112,6 +110,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             addSpaced(pointer, addTile, 8);
         }
 
+        addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
         updates = new UpdatePanel(this);
         addSpaced(pointer, updates, 16);
 
@@ -134,18 +133,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
         addSpaced(tuning, aimTest, 8);
 
-        Button coffee = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        coffee.setAllCaps(false);
-        coffee.setText(R.string.support_label);
-        coffee.setTextColor(getColor(R.color.mint));
-        coffee.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.support_url))));
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, getString(R.string.support_url), Toast.LENGTH_LONG).show();
-            }
-        });
-        addSpaced(tuning, coffee, 4);
+        addSpaced(tuning, new WebLinkButton(this, R.string.support_label, R.string.support_url), 4);
     }
 
     private int dp(int value) {

@@ -7,7 +7,7 @@ Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim
 ## Install and use
 
 1. Download the latest APK on the puck, open it from Downloads, and approve installation.
-2. Connect to Wi-Fi. Open Aura Pointer and choose **Pair this puck**. In Developer options, enable **Wireless debugging** and open **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
+2. If Developer options is hidden, open **Settings → About device**, tap **Build number** seven times, and confirm your screen lock if asked. Connect to Wi-Fi. In Aura Pointer, choose **Pair this puck → Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
 3. Choose **Start pointer**. You can then leave the settings window. After rebooting, enable Wireless debugging if needed and start the pointer again. Android normally retains pairing.
 
 After pairing, choose **Add to Quick Settings** once and confirm in Android. Open Quick Settings from any XR window and tap **Aura Pointer** to turn tracking off or on. The second line shows **Wrist control on** or **Wrist control off**. The puck’s touchpad still works while wrist tracking is off. You can also add or move the tile using the Quick Settings editor.

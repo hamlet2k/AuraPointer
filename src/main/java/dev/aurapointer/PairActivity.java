@@ -2,9 +2,11 @@ package dev.aurapointer;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.service.quicksettings.TileService;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.Button;
@@ -39,14 +41,11 @@ public final class PairActivity extends Activity {
         setContentView(scroll);
         boolean paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
         text(paired ? "Connection options" : "Pair Aura Pointer", 26);
-        text(paired ? "Wireless debugging must be on to start the pointer."
-                : "In Developer options, turn on Wireless debugging and choose Pair device with pairing code. Keep its dialog open alongside Aura Pointer.", 17);
-        button("Open Developer options", () -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT));
-            } catch (ActivityNotFoundException e) { status.setText("Open Settings → System → Developer options."); }
-        });
+        button("Back to settings", this::finish);
+        text(paired ? "If Wireless debugging is off after a restart, turn it back on. Aura Pointer will use your saved pairing."
+                : "Enable Developer options first. Then open Wireless debugging and choose Pair device with pairing code. Keep the dialog open while you enter its port and code here.", 17);
+        button("Open Wireless debugging", this::openWirelessDebugging);
+        panel.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url));
         pairingForm = new LinearLayout(this);
         pairingForm.setOrientation(LinearLayout.VERTICAL);
         if (paired) {
@@ -81,6 +80,26 @@ public final class PairActivity extends Activity {
         });
         pairingDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_PAIRING, pairPort);
         connectDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT, connectPort);
+    }
+
+    private void openWirelessDebugging() {
+        int flags = Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT;
+        // Android Settings opens the Wireless debugging page for its tile preferences intent.
+        ComponentName tile = new ComponentName("com.android.settings",
+                "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging");
+        try {
+            startActivity(new Intent(TileService.ACTION_QS_TILE_PREFERENCES)
+                    .setPackage(tile.getPackageName()).putExtra(Intent.EXTRA_COMPONENT_NAME, tile)
+                    .addFlags(flags));
+            return;
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            status.setText("In Developer options, select Wireless debugging under Debugging.");
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(flags));
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            status.setText("Open Settings → System → Developer options → Wireless debugging.");
+        }
     }
 
     private AdbMdns discover(String type, EditText field) {
@@ -121,10 +140,10 @@ public final class PairActivity extends Activity {
             if (paired) getSharedPreferences("local_pairing", 0).edit().putBoolean("paired", true).apply();
             final boolean success = paired;
             runOnUiThread(() -> {
-                if (isDestroyed()) return;
+                if (success) WristPointerTile.refresh(this);
+                if (isFinishing() || isDestroyed()) return;
                 pair.setEnabled(true);
                 if (success) {
-                    WristPointerTile.refresh(this);
                     String portText = connectPort.getText().toString();
                     if (!portText.isEmpty()) {
                         int saved = port(connectPort);

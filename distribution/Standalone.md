@@ -5,7 +5,7 @@ Download the standalone APK onto the puck, open it from Downloads, and approve i
 ## Pair on the puck
 
 1. Connect the puck to Wi-Fi and choose **Pair this puck** in Aura Pointer.
-2. Open **Developer options → Wireless debugging** on the puck and enable it. If Developer options is hidden, tap **Build number** seven times in **Settings → About device**.
+2. If Developer options is hidden, go to **Settings → About device**. Tap **Build number** seven times, confirm your screen lock if asked, and return to Aura Pointer. Choose **Open Wireless debugging** and turn it on.
 3. Choose **Pair device with pairing code**. Keep that dialog open alongside Aura Pointer. Enter the six-digit code and the pairing port shown in the dialog. The app fills the port automatically when discovery succeeds.
 4. Tap **Pair this puck**. Successful pairing returns you to the main screen. If automatic connection discovery is unavailable, open **Connection options** and enter the port shown on the main Wireless debugging page.
 
