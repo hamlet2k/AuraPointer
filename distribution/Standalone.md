@@ -11,7 +11,7 @@ Download the standalone APK onto the puck, open it from Downloads, and approve i
 
 ## Point and click
 
-After pairing, select **Add to Quick Settings** in Aura Pointer and confirm the Android prompt, or add **Wrist pointer** in the Quick Settings editor. Tap the tile to stop tracking from another app. Use the puck’s touchpad to tap the same tile again to resume. You can move it closer to the front of Quick Settings using Edit.
+After pairing, select **Add to Quick Settings** in Aura Pointer and confirm the Android prompt, or add **Aura Pointer** in the Quick Settings editor. The tile shows **Wrist control on** while tracking. Tap it to stop, then use the puck’s touchpad to tap it again to resume. You can move it closer to the front of Quick Settings using Edit.
 
 Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change sensitivity or acceleration or select **Stop pointer**.
 

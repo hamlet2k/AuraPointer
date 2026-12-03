@@ -78,8 +78,9 @@ public final class PointerService extends Service {
                 fail("The puck rotation sensor is unavailable.");
                 return;
             }
-            announce("Wrist pointer running");
-            getSystemService(NotificationManager.class).notify(NOTIFICATION, notification("Wrist pointer running"));
+            String running = getString(R.string.wrist_control_on);
+            announce(running);
+            getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(running));
             worker.postDelayed(this::checkConnection, 1500);
         } catch (Exception e) {
             fail("Connection failed. Check Wireless debugging, the connection port, and this app’s pairing.");

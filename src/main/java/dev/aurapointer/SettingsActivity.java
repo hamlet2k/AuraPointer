@@ -98,14 +98,15 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             addTile = new Button(this);
             addTile.setText(R.string.add_wrist_tile);
             addTile.setOnClickListener(v -> getSystemService(StatusBarManager.class).requestAddTileService(
-                    WristPointerTile.component(this), getString(R.string.wrist_pointer),
+                    WristPointerTile.component(this), getString(R.string.app_name),
                     Icon.createWithResource(this, R.drawable.ic_wrist_tile), getMainExecutor(), result -> {
                         if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
                                 || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
                             WristPointerTile.setAdded(this, true);
                             WristPointerTile.refresh(this);
                         } else if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) {
-                            Toast.makeText(this, R.string.add_wrist_tile_manually, Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, getString(R.string.add_wrist_tile_manually, getString(R.string.app_name)),
+                                    Toast.LENGTH_LONG).show();
                         }
                     }));
             addSpaced(pointer, addTile, 8);
@@ -209,6 +210,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         else registerReceiver(changes, filter);
         showSession();
         updates.onOpen();
+        if (WristPointerTile.isAdded(this)) WristPointerTile.refresh(this);
     }
 
     @Override protected void onStop() {

@@ -1,5 +1,7 @@
 <resources>
-    <string name="wrist_pointer">Wrist pointer</string>
+    <string name="app_name">Aura Pointer</string>
+    <string name="wrist_control_on">Wrist control on</string>
+    <string name="wrist_control_off">Wrist control off</string>
     <string name="add_wrist_tile">Add to Quick Settings</string>
-    <string name="add_wrist_tile_manually">Open Quick Settings, choose Edit, and add Wrist pointer.</string>
+    <string name="add_wrist_tile_manually">Open Quick Settings, choose Edit, and add %1$s.</string>
 </resources>

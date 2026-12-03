@@ -2,6 +2,7 @@ package dev.aurapointer;
 
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -30,6 +31,12 @@ public final class WristPointerTile extends TileService {
         requestListeningState(context, component(context));
     }
 
+    public static final class AfterUpdate extends BroadcastReceiver {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) refresh(context);
+        }
+    }
+
     @Override public void onTileAdded() {
         super.onTileAdded();
         setAdded(this, true);
@@ -53,7 +60,7 @@ public final class WristPointerTile extends TileService {
         boolean legacy = !active && PointerService.hasLegacyMouse(this);
         boolean paired = getSharedPreferences("local_pairing", MODE_PRIVATE).getBoolean("paired", false);
         int state = active ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
-        String detail = active ? PointerService.status : "Off";
+        String detail = active ? PointerService.status : getString(R.string.wrist_control_off);
         if (legacy) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "Developer test running";
@@ -62,6 +69,7 @@ public final class WristPointerTile extends TileService {
         } else if (!active && !PointerService.status.isEmpty()) {
             detail = PointerService.status;
         }
+        tile.setLabel(getString(R.string.app_name));
         tile.setState(state);
         tile.setSubtitle(detail);
         tile.updateTile();
