@@ -1,0 +1,18 @@
+# Aura Pointer for XREAL Aura
+
+Download the standalone APK onto the puck, open it from Downloads, and approve installation from the browser or file manager when Android asks. Open **Aura Pointer** in the launcher.
+
+## Pair on the puck
+
+1. Connect the puck to Wi-Fi and choose **Pair this puck** in Aura Pointer.
+2. Open **Developer options → Wireless debugging** on the puck and enable it. If Developer options is hidden, tap **Build number** seven times in **Settings → About device**.
+3. Choose **Pair device with pairing code**. Keep that dialog open alongside Aura Pointer. Enter the six-digit code and the pairing port shown in the dialog. The app fills the port automatically when discovery succeeds.
+4. Tap **Pair this puck**. Successful pairing returns you to the main screen. If automatic connection discovery is unavailable, open **Connection options** and enter the port shown on the main Wireless debugging page.
+
+## Point and click
+
+Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change sensitivity or acceleration or select **Stop pointer**.
+
+The puck's Wireless debugging connection must remain available. If the puck restarts, enable Wireless debugging as needed and start the pointer again. If Android forgets the app, repeat pairing. Each installation creates its own identity in Android Keystore. You can revoke it from the Wireless debugging list of paired devices.
+
+This single-APK sideload beta uses the prototype signing identity. A Windows launcher, a separate motion-helper APK, and timed PC-started sessions are only part of the earlier tester kit.

@@ -1,0 +1,51 @@
+Aura Pointer 0.1 - Windows tester kit
+
+Use your XREAL Aura compute puck as a wrist-controlled mouse across Android XR.
+Tap the puck's touchpad to click. Open Aura Pointer on the puck to change
+sensitivity and acceleration or practice in the ring test.
+
+What you need
+  A Windows PC, an XREAL Aura puck, and Google's Android SDK Platform Tools.
+  The PC and puck must be on the same local network for wireless debugging.
+  This developer build uses two matching debug-signed APKs. The Windows
+  launcher is unsigned. Each session runs on the puck for five minutes.
+
+First setup
+  1. Extract this entire ZIP into a folder.
+  2. If you already have adb in your Android SDK or PATH, skip to step 3.
+     Otherwise download Platform Tools for Windows from Google, extract it,
+     and put the whole platform-tools folder beside AuraPointer.exe.
+     https://developer.android.com/tools/releases/platform-tools
+  3. On the puck, open Settings > About device. Tap Build number seven times
+     if Developer options is hidden. Open Developer options > Wireless
+     debugging, turn it on, and select Pair device with pairing code.
+  4. Run AuraPointer.exe on the PC. Choose Pair a new puck. Enter the IP
+     address and port in that pairing dialog. Type the six-digit code at
+     the ADB prompt. Keep the dialog open until pairing succeeds.
+  5. Choose Install or update. If the launcher cannot see the puck, choose
+     Connect a paired puck and enter the IP address and port on the main
+     Wireless debugging page. The connection port can differ from the
+     pairing port. Then choose Install or update again.
+  6. Choose Start a five-minute session. Once it says the pointer is active,
+     aim with the puck, touchpad up. You can close the Windows launcher.
+
+Later sessions
+  Run AuraPointer.exe and choose Start a five-minute session. Use Connect
+  again if the PC no longer sees the puck. Repeat pairing if the puck has
+  forgotten the PC. Opening the Android app alone opens the settings.
+
+While using the pointer
+  Each Windows-started developer session ends after five minutes.
+  Sensitivity starts at 2.5x. Acceleration adds up to 75% on quick turns.
+  Back to settings returns from the ring test. You can leave the app
+  and use the system cursor elsewhere while the session runs.
+
+Kit contents
+  AuraPointer.exe                Windows setup and session launcher
+  AuraPointer.apk                Android settings and ring test
+  AuraPointer-MotionTest.apk     Android motion test helper
+  puck_pointer.sh                On-puck system mouse relay
+
+The launcher installs only on a connected device identified as axrpuck.
+If an update reports a signing conflict, keep the message and contact the
+person who supplied the kit. The launcher preserves existing app data.

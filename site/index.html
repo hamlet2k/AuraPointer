@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102726">
+  <meta name="description" content="Download Aura Pointer and use your XREAL Aura puck as a wrist-controlled system mouse.">
+  <title>Aura Pointer for XREAL Aura</title>
+  <link rel="icon" type="image/png" href="./aura-mark.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./ring.js" defer></script>
+</head>
+<body>
+  <header><a class="wordmark" href="#top"><img src="./aura-mark.png" width="32" height="32" alt="">Aura Pointer</a>
+    <nav aria-label="Main"><a href="#setup">Setup</a><a href="https://github.com/hamlet2k/AuraPointer/releases/latest">Releases</a></nav>
+  </header>
+  <main id="top">
+    <section class="hero" aria-labelledby="intro">
+      <div class="intro">
+        <p class="eyebrow">XREAL Aura &nbsp;/&nbsp; Android XR</p>
+        <h1 id="intro">Point with<br>your <em>puck.</em></h1>
+        <p class="lede">Turn your wrist to aim across XR windows. Tap the puck’s touchpad to click. Aura Pointer runs entirely on the puck.</p>
+        <a class="primary" href="https://github.com/hamlet2k/AuraPointer/releases/latest/download/AuraPointer.apk">Download latest APK</a>
+        <p class="access">Sign in to GitHub with private beta access to download.</p>
+      </div>
+      <figure class="demo">
+        <div class="scope" role="group" aria-label="Interactive ring test">
+          <div class="readout"><span>Ring test</span><output id="score" aria-live="polite">0 hits</output></div>
+          <div class="orbit one"></div><div class="orbit two"></div><div class="orbit three"></div>
+          <div class="crosshair"></div>
+          <button type="button" class="target" aria-label="Ring target. Hover, tap, or press Enter to score." title="Ring target"></button>
+        </div>
+        <figcaption>Try the ring test. Hover inside the ring, tap it, or focus it and press Enter.</figcaption>
+      </figure>
+    </section>
+    <section class="setup" id="setup" aria-labelledby="setup-heading">
+      <div class="section-title"><h2 id="setup-heading">Set up on your Aura</h2><p>One APK and a one-time pairing on your puck.</p></div>
+      <ol>
+        <li><h3>Install the APK</h3><p>Download the latest APK on the puck, then open it from Downloads. Allow the browser or file manager to install it when Android asks.</p></li>
+        <li><h3>Pair this puck</h3><p>Connect to Wi-Fi. Open Aura Pointer and choose <strong>Pair this puck</strong>. In Developer options, enable <strong>Wireless debugging</strong> and select <strong>Pair device with pairing code</strong>. Keep that dialog open and enter its port and code in Aura Pointer.</p></li>
+        <li><h3>Start pointing</h3><p>Choose <strong>Start pointer</strong>. Hold the puck touchpad-up and turn your wrist. Open other XR windows freely. Return here to tune sensitivity, adjust acceleration, or stop.</p></li>
+      </ol>
+      <details><summary>Where are Developer options?</summary><p>In Settings, open About device and tap Build number seven times. Return to Settings to open Developer options.</p></details>
+      <details><summary>What happens after a restart?</summary><p>Check that Wireless debugging is on, open Aura Pointer, and choose Start pointer. Android usually remembers the pairing. Pair again if Android forgets it.</p></details>
+      <details><summary>How do I update?</summary><p>Use the same download button for every release. Open the new APK on the puck and approve the update over your installed copy to keep your settings and pairing.</p></details>
+    </section>
+  </main>
+  <footer><span>Aura Pointer</span><a href="https://ko-fi.com/hamlet2k">Buy me a coffee on Ko-fi</a></footer>
+</body>
+</html>

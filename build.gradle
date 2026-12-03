@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application' version '8.2.0'
+}
+
+android {
+    namespace 'dev.aurapointer'
+    compileSdk 34
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'dev.aurapointer.prototype'
+        minSdk 29
+        targetSdk 34
+        versionCode 4
+        versionName '0.4'
+        testInstrumentationRunner 'dev.aurapointer.MotionTestRunner'
+    }
+    buildTypes {
+        // Sideloadable beta, update-compatible with the installed prototype.
+        standalone {
+            initWith release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
+    implementation 'org.conscrypt:conscrypt-android:2.5.3'
+}

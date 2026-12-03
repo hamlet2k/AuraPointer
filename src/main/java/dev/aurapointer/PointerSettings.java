@@ -1,0 +1,30 @@
+package dev.aurapointer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public final class PointerSettings {
+    private static final String SPEED = "speed_quarters";
+    private static final String BOOST = "boost_quarters";
+    static final int MIN_SPEED = 2, MAX_SPEED = 24, MAX_BOOST = 8;
+    private final SharedPreferences prefs;
+
+    public PointerSettings(Context context) {
+        prefs = context.getSharedPreferences("system_pointer", Context.MODE_PRIVATE);
+    }
+
+    int speed() { return prefs.getInt(SPEED, 10); }
+    int boost() { return prefs.getInt(BOOST, 3); }
+    void setSpeed(int value) { prefs.edit().putInt(SPEED, value).apply(); }
+    void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
+
+    public double countsPerRadian(double radiansPerSecond) {
+        return gain(speed(), boost(), radiansPerSecond);
+    }
+
+    static double gain(int speedQuarters, int boostQuarters, double radiansPerSecond) {
+        // Preserve fine aim below 15 degrees/second; reach full boost at 120.
+        double ramp = Math.max(0, Math.min(1, (Math.toDegrees(radiansPerSecond) - 15) / 105));
+        return 850 * (speedQuarters / 4.0) * (1 + boostQuarters / 4.0 * ramp);
+    }
+}

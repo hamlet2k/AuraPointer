@@ -1,0 +1,71 @@
+package dev.aurapointer;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+
+/** A bounded, developer-started motion source for the system pointer. */
+public final class MotionTestRunner extends Instrumentation {
+
+    private String check;
+    private long durationMs;
+
+    @Override public void onCreate(Bundle arguments) {
+        super.onCreate(arguments);
+        check = arguments.getString("check");
+        int seconds = Integer.parseInt(arguments.getString("seconds", "120"));
+        durationMs = 1000L * Math.max(1, Math.min(600, seconds));
+        start();
+    }
+
+    @Override public void onStart() {
+        if ("pairing-tls".equals(check)) {
+            LocalTlsCheck.run(this);
+            return;
+        }
+        if ("rings".equals(check)) {
+            RingCheck.run(this);
+            return;
+        }
+        if ("settings".equals(check)) {
+            SettingsCheck.run(this);
+            return;
+        }
+        if ("paired-controls".equals(check)) {
+            SettingsCheck.checkPairedControls(this);
+            return;
+        }
+        WristMotion motion = new WristMotion(new PointerSettings(getTargetContext()), (x, y) -> {
+            Bundle update = new Bundle();
+            update.putString("motion", x + " " + y);
+            sendStatus(1, update);
+        });
+        SensorManager sensors = getTargetContext().getSystemService(SensorManager.class);
+        Sensor orientation = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+        Bundle result = new Bundle();
+        if (orientation == null || !sensors.registerListener(motion, orientation,
+                SensorManager.SENSOR_DELAY_GAME, new Handler(Looper.getMainLooper()))) {
+            result.putString("error", "Rotation sensor unavailable");
+            finish(Activity.RESULT_CANCELED, result);
+            return;
+        }
+        try {
+            long deadline = SystemClock.elapsedRealtime() + durationMs;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(Math.min(1000, deadline - SystemClock.elapsedRealtime()));
+                Bundle status = new Bundle();
+                status.putInt("samples", motion.samples());
+                sendStatus(1, status);
+            }
+        } finally {
+            sensors.unregisterListener(motion);
+        }
+        result.putInt("samples", motion.samples());
+        finish(motion.samples() > 0 ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+    }
+}

@@ -1,0 +1,13 @@
+Aura Pointer dependency notices
+
+LibADB Android 3.1.1, Apache-2.0 option
+https://github.com/MuntashirAkon/libadb-android/tree/3.1.1
+
+Conscrypt Android 2.5.3
+https://github.com/google/conscrypt/tree/2.5.3
+
+SPAKE2 Android 2.2.1, LGPL-3.0
+https://github.com/MuntashirAkon/spake2-java/tree/2.2.1
+
+Bouncy Castle bcprov-jdk15to18 1.81
+https://github.com/bcgit/bc-java/tree/r1rv81
