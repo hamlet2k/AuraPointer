@@ -39,6 +39,9 @@ figcaption { margin-top: .65rem; }
 .gestures { border-top: 1px solid var(--line); padding: clamp(2.25rem, 5vw, 4.25rem) 0; scroll-margin-top: 1rem; }
 .gesture-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.25rem, 2.8vw, 2.4rem); margin-top: 1.6rem; }
 .gesture-grid img { display: block; width: 100%; height: auto; border-radius: .7rem; background: #142f2a; }
+.flip-poses { position: relative; }
+.flip-poses figcaption { position: absolute; inset: .4rem 0 auto; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; margin: 0; }
+.flip-poses span { padding: .12rem .5rem; border-radius: .3rem; color: var(--mint); background: #102726; font-size: .82rem; font-weight: 600; }
 .gesture-grid h3 { display: block; margin: .95rem 0 .4rem; font-size: clamp(1.25rem, 1.7vw, 1.55rem); line-height: 1.25; letter-spacing: -.035em; }
 .gesture-grid p { color: var(--muted); }
 .gesture-grid .availability { color: var(--mint); font: .82rem/1.4 "IBM Plex Mono", Consolas, monospace; margin-bottom: .45rem; }
