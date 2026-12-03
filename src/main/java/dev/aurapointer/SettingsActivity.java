@@ -17,16 +17,10 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Locale;
-import java.util.function.IntConsumer;
-import java.util.function.IntFunction;
-
 public final class SettingsActivity extends Activity implements InputManager.InputDeviceListener {
-    private PointerSettings settings;
     private InputManager input;
     private TextView session;
     private TextView detail;
@@ -39,7 +33,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        settings = new PointerSettings(this);
         input = getSystemService(InputManager.class);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -114,24 +107,16 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         updates = new UpdatePanel(this);
         addSpaced(pointer, updates, 16);
 
-        slider(tuning, "Sensitivity", "Distance per wrist turn",
-                PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, settings.speed(),
-                value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0), settings::setSpeed);
-        slider(tuning, "Acceleration", "Extra speed on quick turns",
-                0, PointerSettings.MAX_BOOST, settings.boost(),
-                value -> (value * 25) + "%", settings::setBoost);
-        String[] levels = getResources().getStringArray(R.array.stability_levels);
-        slider(tuning, "Stabilization", "Reduce small wrist movements while aiming and tapping",
-                0, PointerSettings.MAX_STABILITY, settings.stability(), value -> levels[value], settings::setStability);
+        tuning.addView(new TuningControls(this));
+        Button aimTest = new Button(this);
+        aimTest.setText(R.string.test_pointer_settings);
+        aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
+        addSpaced(tuning, aimTest, 8);
         TextView tips = label(tuning, getString(R.string.aiming_tips), 18, R.color.ink);
         tips.setPadding(0, dp(12), 0, dp(4));
         label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
         TextView fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
         fineAim.setPadding(0, dp(4), 0, dp(4));
-        Button aimTest = new Button(this);
-        aimTest.setText("Open ring test");
-        aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
-        addSpaced(tuning, aimTest, 8);
 
         addSpaced(tuning, new WebLinkButton(this, R.string.support_label, R.string.support_url), 4);
     }
@@ -162,32 +147,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         view.setTextColor(getColor(color));
         parent.addView(view);
         return view;
-    }
-
-    private void slider(LinearLayout panel, String name, String hint, int min, int max, int current,
-                        IntFunction<String> format, IntConsumer save) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(row);
-        TextView title = label(row, name, 20, R.color.ink);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        TextView number = label(row, format.apply(current), 19, R.color.mint);
-        label(panel, hint, 15, R.color.muted);
-        SeekBar bar = new SeekBar(this);
-        bar.setContentDescription(name);
-        bar.setMin(min);
-        bar.setMax(max);
-        bar.setProgress(current);
-        bar.setMinimumHeight(dp(48));
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-                number.setText(format.apply(value));
-                if (fromUser) save.accept(value);
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
-        });
-        panel.addView(bar);
     }
 
     @Override protected void onStart() {

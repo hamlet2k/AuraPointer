@@ -56,6 +56,18 @@ final class SettingsCheck {
         return (SeekBar) matches.get(0);
     }
 
+    static void tune(Activity activity, int speed, int boost, int stability) {
+        adjust(findSlider(activity, "Sensitivity"), speed);
+        adjust(findSlider(activity, "Acceleration"), boost);
+        adjust(findSlider(activity, "Stabilization"), stability);
+    }
+
+    static boolean showsTuning(Activity activity, int speed, int boost, int stability) {
+        return findSlider(activity, "Sensitivity").getProgress() == speed
+                && findSlider(activity, "Acceleration").getProgress() == boost
+                && findSlider(activity, "Stabilization").getProgress() == stability;
+    }
+
     static void checkPairedControls(Instrumentation test) {
         Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

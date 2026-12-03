@@ -24,6 +24,18 @@ public final class PointerSettings {
     void setSpeed(int value) { prefs.edit().putInt(SPEED, value).apply(); }
     void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
 
+    void resetTuning() {
+        prefs.edit().remove(SPEED).remove(BOOST).remove(STABILITY).apply();
+    }
+
+    void registerListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener);
+    }
+
+    void unregisterListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener);
+    }
+
     public double countsPerRadian(double radiansPerSecond) {
         return gain(speed(), boost(), radiansPerSecond);
     }

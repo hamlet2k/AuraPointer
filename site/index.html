@@ -28,28 +28,37 @@
         <p class="access">Free, open-source download for the XREAL Aura puck.</p>
       </div>
       <figure class="demo">
-        <div class="scope" role="group" aria-label="Interactive ring test">
-          <div class="readout"><span>Ring test</span><output id="score" aria-live="polite">0 hits</output></div>
+        <div class="scope" role="group" aria-label="Interactive aiming demo">
+          <div class="readout"><span>Aiming demo</span><output id="score" aria-live="polite">0 hits</output></div>
           <div class="orbit one"></div><div class="orbit two"></div><div class="orbit three"></div>
           <div class="crosshair"></div>
           <button type="button" class="target" aria-label="Ring target. Hover, tap, or press Enter to score." title="Ring target"></button>
         </div>
-        <figcaption>Try the ring test. Hover inside the ring, tap it, or focus it and press Enter.</figcaption>
+        <figcaption>Try aiming at a ring. Hover inside it, tap it, or focus it and press Enter.</figcaption>
       </figure>
     </section>
     <section class="setup" id="setup" aria-labelledby="setup-heading">
       <div class="section-title"><h2 id="setup-heading">Set up on your Aura</h2><p>One APK and a one-time pairing on your puck.</p></div>
       <ol>
-        <li><h3>Install the APK</h3><p>Download the latest APK on the puck, then open it from Downloads. Allow the browser or file manager to install it when Android asks.</p></li>
+        <li><h3>Install the APK</h3><p>Choose <strong>Download latest APK</strong> in the puck’s browser. Open <strong>AuraPointer.apk</strong> from Downloads. <a href="#install-prompts">See the first-install prompts below.</a></p></li>
         <li><h3>Enable Developer options</h3><p>If you already see Developer options in Settings, skip this step. Otherwise, open <strong>Settings → About device</strong> on the puck. Tap <strong>Build number</strong> seven times and confirm your screen lock if asked.</p></li>
         <li><h3>Pair this puck</h3><p>Connect to Wi-Fi. In Aura Pointer, choose <strong>Pair this puck → Open Wireless debugging</strong>. Turn on <strong>Wireless debugging</strong> and choose <strong>Pair device with pairing code</strong>. Keep the dialog open while you enter its port and six-digit code in Aura Pointer.</p></li>
         <li><h3>Start pointing</h3><p>Choose <strong>Start pointer</strong>. Hold the puck touchpad-up and turn your wrist. Open other XR windows freely. Return here to tune sensitivity, adjust acceleration, or stop.</p></li>
       </ol>
+      <section class="install-help" id="install-prompts" aria-labelledby="install-heading">
+        <h3 id="install-heading">Prompts you may see during installation</h3>
+        <dl>
+          <dt>“This type of file can be harmful”</dt><dd>If you just chose <strong>Download latest APK</strong> on this page and the filename is <strong>AuraPointer.apk</strong>, choose <strong>Download anyway</strong>. Open the file when the download finishes.</dd>
+          <dt>“Install unknown apps”</dt><dd>If Android asks for permission to install from your browser or file manager, choose <strong>Settings</strong> in that prompt. Turn on <strong>Allow from this source</strong>, then go back to the installer. The permission applies to the app that opened the file.</dd>
+          <dt>Google Play Protect asks to scan</dt><dd>Choose <strong>Scan app</strong> and wait for the result. If it reports no threats, tap <strong>Install</strong> if prompted, then <strong>Open</strong> when installation finishes. If it reports a harmful app, stop the installation.</dd>
+        </dl>
+      </section>
       <section class="aiming-tips" aria-labelledby="aiming-heading">
         <h3 id="aiming-heading">Aiming tips</h3>
         <p><strong>Bring the cursor back.</strong> Shake the puck to bring the system cursor to the middle of your current view.</p>
         <p><strong>Fine-tune with the touchpad.</strong> Aim with your wrist, then slide a finger on the touchpad to nudge the same cursor onto a small target. Wrist tracking stays on while you use the touchpad. Tap to click.</p>
         <p><strong>Steady a tap.</strong> Stabilization starts at Balanced. If the cursor shifts as you tap, try Strong in Aura Pointer. Choose Light for finer wrist movement or Off for the original response.</p>
+        <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. On either screen, <strong>Reset to defaults</strong> restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.</p>
       </section>
       <details><summary>How do I pause pointing from another app?</summary><p>After pairing, choose <strong>Add to Quick Settings</strong> and confirm. Open Quick Settings and find <strong>Aura Pointer</strong>. The second line shows <strong>Wrist control on</strong> or <strong>Wrist control off</strong>. Tap the tile to stop tracking, then use the touchpad to tap it again to resume.</p></details>
       <details><summary>What happens after a restart?</summary><p>The puck usually remembers your pairing. If Wireless debugging turned off, open <strong>Connection options → Open Wireless debugging</strong> in Aura Pointer and turn it back on. Then tap the <strong>Aura Pointer</strong> Quick Settings tile or choose <strong>Start pointer</strong> in the app.</p></details>

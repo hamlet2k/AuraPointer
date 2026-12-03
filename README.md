@@ -1,12 +1,12 @@
 # Aura Pointer
 
-Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim with the puck and tap its touchpad to click across Android XR windows. The standalone app runs on the puck and includes sensitivity and acceleration controls and a ring test.
+Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim with the puck and tap its touchpad to click across Android XR windows. Choose **Test pointer settings** to try sensitivity, acceleration and stabilization while aiming at targets.
 
 [Download the latest APK](https://github.com/hamlet2k/AuraPointer/releases/latest/download/AuraPointer.apk) · [Release notes](https://github.com/hamlet2k/AuraPointer/releases/latest)
 
 ## Install and use
 
-1. Download the latest APK on the puck, open it from Downloads, and approve installation.
+1. Download the latest APK on the puck, open it from Downloads, and approve installation. The [first-install guide](https://aura-pointer.vercel.app/#install-prompts) explains the browser warning, source permission and Play Protect scan.
 2. If Developer options is hidden, open **Settings → About device**, tap **Build number** seven times, and confirm your screen lock if asked. Connect to Wi-Fi. In Aura Pointer, choose **Pair this puck → Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
 3. Choose **Start pointer**. You can then leave the settings window. After rebooting, enable Wireless debugging if needed and start the pointer again. Android normally retains pairing.
 
@@ -15,6 +15,8 @@ After pairing, choose **Add to Quick Settings** once and confirm in Android. Ope
 Shake the puck to bring the cursor to the middle of your current view. For small targets, aim with your wrist and slide a finger on the touchpad to fine-tune the same cursor. Tap to click.
 
 **Stabilization** controls how much small wrist motion the pointer filters. It starts at **Balanced**. Try **Strong** if tapping nudges the cursor, **Light** for more immediate fine aiming, or **Off** for the original response. Changes take effect while tracking.
+
+The main screen and **Test pointer settings** share the same sliders. On either screen, **Reset to defaults** restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.
 
 From 0.6, opening Aura Pointer checks for a published update at most once every six hours after a successful check. Choose **Check for updates** to check immediately. If an update is available, tap **Download**, then open the downloaded APK and approve the update. For 0.5 and earlier, use the website’s download button. Installing over the existing copy keeps pairing and settings. [Full setup and connection guide](distribution/Standalone.md)
 

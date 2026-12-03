@@ -33,7 +33,7 @@
         <activity android:name=".TileStartActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity="" android:noHistory="true" android:excludeFromRecents="true" />
-        <activity android:name=".PointerActivity" android:exported="true" />
+        <activity android:name=".PointerActivity" android:label="@string/test_pointer_settings" android:exported="true" />
         <activity android:name=".SettingsActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -46,6 +46,10 @@ li p, details p { margin-top: .55rem; }
 strong { color: var(--ink); font-weight: 600; }
 details { border-top: 1px solid var(--line); padding: .85rem 0; }
 details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }
+.install-help { max-width: 52rem; margin: 0 0 2rem; scroll-margin-top: 1rem; }
+.install-help dl { margin: .6rem 0 0; }
+.install-help dt { margin-top: .75rem; font-weight: 600; }
+.install-help dd { margin: .15rem 0 0; color: var(--muted); }
 .aiming-tips { margin: 0 0 2rem; padding: .2rem 0 .2rem 1.15rem; border-left: 3px solid var(--mint); }
 .aiming-tips h3 { display: block; margin-bottom: .5rem; }
 .aiming-tips p { max-width: 56rem; color: var(--muted); }

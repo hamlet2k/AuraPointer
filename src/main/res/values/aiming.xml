@@ -1,4 +1,8 @@
 <resources>
+    <string name="test_pointer_settings">Test pointer settings</string>
+    <string name="back_to_main">Back to main screen</string>
+    <string name="reset_tuning">Reset to defaults</string>
+    <string name="test_pointer_hint">With wrist control on, hold the cursor inside the ring to add a hit.</string>
     <string-array name="stability_levels">
         <item>Off</item>
         <item>Light</item>

@@ -12,6 +12,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class PointerActivity extends Activity {
@@ -21,11 +22,18 @@ public final class PointerActivity extends Activity {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(0xff101820);
+        layout.setBackgroundResource(R.color.surface);
+        int pad = Math.round(12 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad, pad, pad);
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText(R.string.test_pointer_settings);
+        title.setTextSize(23);
+        title.setAccessibilityHeading(true);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         Button back = new Button(this);
-        back.setText("Back to settings");
+        back.setText(R.string.back_to_main);
         back.setOnClickListener(v -> {
             if (isTaskRoot()) {
                 startActivity(new Intent(this, SettingsActivity.class));
@@ -33,15 +41,35 @@ public final class PointerActivity extends Activity {
             finish();
         });
         header.addView(back);
-        TextView instructions = new TextView(this);
-        int pad = Math.round(12 * getResources().getDisplayMetrics().density);
-        instructions.setPadding(pad, pad, pad, pad);
-        instructions.setTextSize(18);
-        instructions.setText("Hold the system cursor inside each ring.");
-        header.addView(instructions, new LinearLayout.LayoutParams(0, -2, 1));
         layout.addView(header);
+        LinearLayout body = new LinearLayout(this);
+        body.setPadding(0, pad, 0, 0);
+        layout.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout target = new LinearLayout(this);
+        target.setOrientation(LinearLayout.VERTICAL);
+        TextView instructions = new TextView(this);
+        instructions.setTextSize(16);
+        instructions.setText(R.string.test_pointer_hint);
+        target.addView(instructions);
         field = new TargetView(this);
-        layout.addView(field, new LinearLayout.LayoutParams(-1, 0, 1));
+        target.addView(field, new LinearLayout.LayoutParams(-1, 0, 1));
+        body.addView(target);
+        ScrollView controls = new ScrollView(this);
+        controls.setBackgroundResource(R.drawable.pointer_panel);
+        controls.setPadding(pad, pad, pad, pad);
+        controls.addView(new TuningControls(this));
+        body.addView(controls);
+        body.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left == oldRight - oldLeft) return;
+            boolean wide = right - left >= Math.round(600 * getResources().getDisplayMetrics().density);
+            body.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            target.setLayoutParams(wide ? new LinearLayout.LayoutParams(0, -1, 3)
+                    : new LinearLayout.LayoutParams(-1, 0, 2));
+            LinearLayout.LayoutParams params = wide ? new LinearLayout.LayoutParams(0, -1, 2)
+                    : new LinearLayout.LayoutParams(-1, 0, 3);
+            if (wide) params.setMarginStart(pad); else params.topMargin = pad;
+            controls.setLayoutParams(params);
+        });
         setContentView(layout);
     }
 
@@ -123,8 +151,13 @@ public final class PointerActivity extends Activity {
             }
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xffedf2f5);
-            paint.setTextSize(16 * density);
-            canvas.drawText("Hits  " + hits, 12 * density, 24 * density, paint);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(Math.min(22 * density, r));
+            String score = Integer.toString(hits);
+            float maxWidth = 1.5f * r;
+            float textWidth = paint.measureText(score);
+            if (textWidth > maxWidth) paint.setTextSize(paint.getTextSize() * maxWidth / textWidth);
+            canvas.drawText(score, x, y - (paint.ascent() + paint.descent()) / 2, paint);
         }
     }
 }
