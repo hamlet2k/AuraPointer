@@ -18,6 +18,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,7 +26,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private InputManager input;
     private TextView session;
     private TextView detail;
-    private Button run, connectionOptions;
+    private Button run, resume, connectionOptions;
+    private Switch flipControl;
     private Button addTile;
     private UpdatePanel updates;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -77,11 +79,15 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         run.setTextColor(getColor(R.color.deep));
         run.setOnClickListener(v -> {
             Intent service = new Intent(this, PointerService.class);
-            if (PointerService.active) stopService(service);
+            if (PointerService.session.started()) stopService(service);
             else if (getSharedPreferences("local_pairing", 0).getBoolean("paired", false)) startForegroundService(service);
             else startActivity(new Intent(this, PairActivity.class));
         });
         pointer.addView(run);
+        resume = new Button(this);
+        resume.setText(R.string.resume_pointer);
+        resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
+        addSpaced(pointer, resume, 4);
         connectionOptions = new Button(this);
         connectionOptions.setText("Connection options");
         connectionOptions.setOnClickListener(v -> startActivity(new Intent(this, PairActivity.class)));
@@ -104,6 +110,14 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         addSpaced(tuning, aimTest, 8);
         TextView tips = label(tuning, getString(R.string.aiming_tips), 18, R.color.ink);
         tips.setPadding(0, dp(12), 0, dp(4));
+        PointerSettings pointerSettings = new PointerSettings(this);
+        flipControl = new Switch(this);
+        flipControl.setText(R.string.flip_control);
+        flipControl.setMinHeight(dp(48));
+        flipControl.setChecked(pointerSettings.flipEnabled());
+        flipControl.setOnCheckedChangeListener((button, checked) -> pointerSettings.setFlipEnabled(checked));
+        tuning.addView(flipControl);
+        label(tuning, getString(R.string.flip_tip), 16, R.color.muted);
         label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
         TextView fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
         fineAim.setPadding(0, dp(4), 0, dp(4));
@@ -147,7 +161,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         else registerReceiver(changes, filter);
         showSession();
         updates.onOpen();
-        if (WristPointerTile.isAdded(this)) WristPointerTile.refresh(this);
     }
 
     @Override protected void onStop() {
@@ -158,6 +171,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onResume() {
         super.onResume();
+        flipControl.setChecked(new PointerSettings(this).flipEnabled());
         showSession();
         offerTileAfterPairing();
     }
@@ -183,7 +197,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                     if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
                             || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
                         WristPointerTile.setAdded(this, true);
-                        WristPointerTile.refresh(this);
                     } else if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) {
                         Toast.makeText(this, getString(R.string.add_wrist_tile_manually, getString(R.string.app_name)),
                                 Toast.LENGTH_LONG).show();
@@ -194,11 +207,15 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private void showSession() {
         boolean legacy = PointerService.hasLegacyMouse(this);
         boolean paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
-        String status = PointerService.status;
-        boolean active = PointerService.active;
+        PointerService.Session pointer = PointerService.session;
+        String status = pointer.message;
+        boolean active = pointer.started();
         if (legacy) {
             session.setText("Developer test running");
             detail.setText("You can start the standalone pointer when the test ends.");
+        } else if (pointer.phase == PointerService.Phase.PAUSED) {
+            session.setText(status);
+            detail.setText("The touchpad still works. Resume here or in Quick Settings.");
         } else if (active) {
             session.setText(status.isEmpty() ? "Starting pointer…" : status);
             detail.setText("You can leave this window and point in other apps.");
@@ -212,8 +229,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             session.setText("Set up wrist control");
             detail.setText("Pair once on this puck to use its motion as the system mouse.");
         }
-        run.setText(PointerService.active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
-        run.setEnabled(PointerService.active || !legacy || !paired);
+        run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
+        run.setEnabled(active || !legacy || !paired);
+        resume.setVisibility(pointer.phase == PointerService.Phase.PAUSED ? View.VISIBLE : View.GONE);
         connectionOptions.setVisibility(paired && !active ? View.VISIBLE : View.GONE);
         if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
     }

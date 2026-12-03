@@ -90,7 +90,7 @@ final class SettingsCheck {
         test.finish(passed ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
 
-    private static boolean clickVisible(Activity activity, String label) {
+    static boolean clickVisible(Activity activity, String label) {
         ArrayList<View> matches = new ArrayList<>();
         activity.findViewById(android.R.id.content).findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT);
         return matches.size() == 1 && matches.get(0).isShown() && matches.get(0).performClick();

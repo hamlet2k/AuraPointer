@@ -7,6 +7,7 @@ public final class PointerSettings {
     private static final String SPEED = "speed_quarters";
     private static final String BOOST = "boost_quarters";
     private static final String STABILITY = "stabilization";
+    private static final String FLIP_ENABLED = "flip_to_pause";
     static final int DEFAULT_STABILITY = 2, MAX_STABILITY = 3;
     static final int MIN_SPEED = 2, MAX_SPEED = 24, MAX_BOOST = 8;
     private final SharedPreferences prefs;
@@ -17,6 +18,8 @@ public final class PointerSettings {
 
     int speed() { return prefs.getInt(SPEED, 10); }
     int boost() { return prefs.getInt(BOOST, 3); }
+    boolean flipEnabled() { return prefs.getBoolean(FLIP_ENABLED, true); }
+    void setFlipEnabled(boolean value) { prefs.edit().putBoolean(FLIP_ENABLED, value).apply(); }
     int stability() {
         return Math.max(0, Math.min(MAX_STABILITY, prefs.getInt(STABILITY, DEFAULT_STABILITY)));
     }

@@ -24,6 +24,14 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("flip".equals(check)) {
+            FlipCheck.run(this);
+            return;
+        }
+        if ("quick-settings".equals(check)) {
+            QuickSettingsCheck.run(this);
+            return;
+        }
         if ("stabilization".equals(check)) {
             StabilizationCheck.run(this);
             return;

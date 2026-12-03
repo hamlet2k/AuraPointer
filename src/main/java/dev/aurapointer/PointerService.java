@@ -13,6 +13,7 @@ import android.hardware.input.InputManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputDevice;
 
@@ -23,8 +24,21 @@ import io.github.muntashirakon.adb.AdbStream;
 public final class PointerService extends Service {
     static final String MOUSE = "Aura Pointer Wrist Mouse";
     static final String CHANGED = "dev.aurapointer.STATE_CHANGED";
-    static volatile boolean active;
-    static volatile String status = "";
+    static final String RESUME = "dev.aurapointer.RESUME";
+    enum Phase { STOPPED, CONNECTING, RUNNING, PAUSED }
+    static final class Session {
+        final Phase phase;
+        final String message;
+
+        Session(Phase phase, String message) {
+            this.phase = phase;
+            this.message = message;
+        }
+
+        boolean started() { return phase != Phase.STOPPED; }
+        boolean running() { return phase == Phase.RUNNING; }
+    }
+    static volatile Session session = new Session(Phase.STOPPED, "");
     private static final String CHANNEL = "wrist_pointer";
     private static final int NOTIFICATION = 17;
     private static final String REGISTER = "{\"id\":1,\"command\":\"register\",\"name\":\"" + MOUSE
@@ -32,6 +46,7 @@ public final class PointerService extends Service {
             + "25,1,41,3,21,0,37,1,149,3,117,1,129,2,149,1,117,5,129,3,5,1,9,48,9,49,21,129,37,"
             + "127,117,8,149,2,129,6,192,192]}\n";
     private HandlerThread thread;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private Handler worker;
     private volatile boolean stopping;
     private volatile PuckConnection connection;
@@ -46,12 +61,18 @@ public final class PointerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (RESUME.equals(intent.getAction())) {
+            if (thread == null) stopSelf();
+            else if (session.phase == Phase.PAUSED) worker.post(() -> {
+                if (!stopping && motion != null) motion.setPaused(false);
+            });
+            return START_NOT_STICKY;
+        }
         if (thread != null) return START_NOT_STICKY;
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, "Wrist pointer", NotificationManager.IMPORTANCE_LOW));
         startForeground(NOTIFICATION, notification("Starting wrist control"));
-        active = true;
-        announce("Connecting to this puck…");
+        announce(Phase.CONNECTING, "Connecting to this puck…");
         thread = new HandlerThread("Aura wrist pointer");
         thread.start();
         worker = new Handler(thread.getLooper());
@@ -73,18 +94,25 @@ public final class PointerService extends Service {
             if (!hasMouse(this, MOUSE)) { fail("Android XR did not register the wrist mouse."); return; }
             SensorManager sensors = getSystemService(SensorManager.class);
             Sensor orientation = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
-            motion = new WristMotion(new PointerSettings(this), this::move);
+            motion = new WristMotion(new PointerSettings(this), this::move, this::trackingChanged);
             if (orientation == null || !sensors.registerListener(motion, orientation, SensorManager.SENSOR_DELAY_GAME, worker)) {
                 fail("The puck rotation sensor is unavailable.");
                 return;
             }
-            String running = getString(R.string.wrist_control_on);
-            announce(running);
-            getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(running));
+            trackingChanged(false);
             worker.postDelayed(this::checkConnection, 1500);
         } catch (Exception e) {
             fail("Connection failed. Check Wireless debugging, the connection port, and this app’s pairing.");
         }
+    }
+
+    private void trackingChanged(boolean paused) {
+        main.post(() -> {
+            if (stopping) return;
+            String message = getString(paused ? R.string.wrist_control_paused : R.string.wrist_control_on);
+            announce(paused ? Phase.PAUSED : Phase.RUNNING, message);
+            getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(message));
+        });
     }
 
     private void move(int x, int y) {
@@ -127,10 +155,9 @@ public final class PointerService extends Service {
         stopSelf();
     }
 
-    private void announce(String message) {
-        status = message;
+    private void announce(Phase phase, String message) {
+        session = new Session(phase, message);
         sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
-        WristPointerTile.refresh(this);
     }
 
     private Notification notification(String text) {
@@ -152,8 +179,7 @@ public final class PointerService extends Service {
             try { local.close(); } catch (IOException ignored) { }
         }, "Close wrist mouse").start();
         if (thread != null) thread.quitSafely();
-        active = false;
-        announce(finalStatus);
+        announce(Phase.STOPPED, finalStatus);
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

@@ -10,6 +10,10 @@
         <item>Strong</item>
     </string-array>
     <string name="aiming_tips">Aiming tips</string>
+    <string name="flip_control">Flip to pause or resume</string>
+    <string name="flip_tip">Roll the touchpad face down, hold briefly, then roll it face up within two seconds. Repeat to resume.</string>
+    <string name="wrist_control_paused">Wrist control paused</string>
+    <string name="resume_pointer">Resume pointer</string>
     <string name="recenter_tip">Shake the puck to bring the cursor to the middle of your current view.</string>
     <string name="touchpad_tip">Aim with your wrist and slide a finger on the touchpad for fine adjustments. Both move the same cursor. Tap to click.</string>
 </resources>

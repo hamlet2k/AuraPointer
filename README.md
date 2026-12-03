@@ -14,6 +14,8 @@ After the first pairing, choose **Add tile** in Android’s Quick Settings promp
 
 Shake the puck to bring the cursor to the middle of your current view. For small targets, aim with your wrist and slide a finger on the touchpad to fine-tune the same cursor. Tap to click.
 
+Starting in 0.10, **Flip to pause or resume** is on by default. With wrist control running and the touchpad facing up, roll it face down, hold for about a quarter second, then roll it face up within two seconds. Do the same flip to resume. The touchpad works throughout. While paused, **Resume pointer** in the app and the Quick Settings tile can also resume tracking. Switch the gesture off in **Aiming tips** at any time. **Stop pointer** ends the session, including gesture detection.
+
 **Stabilization** controls how much small wrist motion the pointer filters. It starts at **Balanced**. Try **Strong** if tapping nudges the cursor, **Light** for more immediate fine aiming, or **Off** for the original response. Changes take effect while tracking.
 
 The main screen and **Test pointer settings** share the same sliders. On either screen, **Reset to defaults** restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.

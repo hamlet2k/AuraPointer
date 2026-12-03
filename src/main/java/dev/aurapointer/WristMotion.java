@@ -4,6 +4,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import java.util.function.Consumer;
 
 /** Relative mouse reports from the puck's forward axis, shared by both transports. */
 public final class WristMotion implements SensorEventListener {
@@ -11,6 +12,9 @@ public final class WristMotion implements SensorEventListener {
 
     private final PointerSettings settings;
     private final Sink sink;
+    private final Consumer<Boolean> pauseChanged;
+    private final FlipGesture flip = new FlipGesture();
+    private boolean paused;
     private final float[] rotation = new float[9];
     private long previousTime;
     private double previousYaw, previousPitch;
@@ -25,8 +29,13 @@ public final class WristMotion implements SensorEventListener {
     private volatile int sampleCount;
 
     public WristMotion(PointerSettings settings, Sink sink) {
+        this(settings, sink, null);
+    }
+
+    WristMotion(PointerSettings settings, Sink sink, Consumer<Boolean> pauseChanged) {
         this.settings = settings;
         this.sink = sink;
+        this.pauseChanged = pauseChanged;
     }
 
     public int samples() { return sampleCount; }
@@ -35,11 +44,38 @@ public final class WristMotion implements SensorEventListener {
 
     @Override public void onSensorChanged(SensorEvent event) {
         sampleCount++;
-        SensorManager.getRotationMatrixFromVector(rotation, event.values);
+        rotationVector(event.timestamp, event.values);
+    }
+
+    void rotationVector(long timestamp, float[] values) {
+        SensorManager.getRotationMatrixFromVector(rotation, values);
         double horizontal = Math.hypot(rotation[1], rotation[4]);
         double yaw = Math.atan2(rotation[1], rotation[4]);
         double pitch = Math.atan2(rotation[7], horizontal);
-        sample(event.timestamp, yaw, pitch, horizontal >= .15);
+        // Matrix element 8 is the vertical component of the puck's screen-facing Z axis.
+        orientation(timestamp, yaw, pitch, horizontal >= .15, rotation[8]);
+    }
+
+    private void orientation(long timestamp, double yaw, double pitch, boolean canAim, float faceUp) {
+        if (pauseChanged != null) {
+            if (settings.flipEnabled()) {
+                FlipGesture.Result result = flip.sample(timestamp, faceUp);
+                if (result == FlipGesture.Result.TOGGLE) setPaused(!paused);
+                if (result != FlipGesture.Result.AIM) canAim = false;
+            } else {
+                flip.reset();
+            }
+        }
+        sample(timestamp, yaw, pitch, canAim && !paused);
+    }
+
+    // Called only on the sensor worker, including manual resume.
+    void setPaused(boolean value) {
+        if (paused == value) return;
+        paused = value;
+        previousTime = 0;
+        flip.reset();
+        pauseChanged.accept(value);
     }
 
     void sample(long timestamp, double yaw, double pitch, boolean canAim) {

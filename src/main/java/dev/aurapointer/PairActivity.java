@@ -248,7 +248,7 @@ public final class PairActivity extends Activity {
             if (paired) recordPairing(getSharedPreferences("local_pairing", MODE_PRIVATE));
             final boolean success = paired;
             runOnUiThread(() -> {
-                if (success) WristPointerTile.refresh(this);
+                if (success) sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
                 if (isFinishing() || isDestroyed()) return;
                 pair.setEnabled(true);
                 if (success) {
