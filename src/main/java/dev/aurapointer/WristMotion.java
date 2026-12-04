@@ -14,7 +14,7 @@ public final class WristMotion implements SensorEventListener {
     private final Sink sink;
     private final Consumer<Boolean> pauseChanged;
     private final FlipGesture flip = new FlipGesture();
-    private boolean paused;
+    private boolean paused, suspended;
     private final float[] rotation = new float[9];
     private long previousTime;
     private double previousYaw, previousPitch;
@@ -48,12 +48,19 @@ public final class WristMotion implements SensorEventListener {
     }
 
     void rotationVector(long timestamp, float[] values) {
+        if (suspended) return;
         SensorManager.getRotationMatrixFromVector(rotation, values);
         double horizontal = Math.hypot(rotation[1], rotation[4]);
         double yaw = Math.atan2(rotation[1], rotation[4]);
         double pitch = Math.atan2(rotation[7], horizontal);
         // Matrix element 8 is the vertical component of the puck's screen-facing Z axis.
         orientation(timestamp, yaw, pitch, horizontal >= .15, rotation[8]);
+    }
+
+    void setSuspended(boolean value) {
+        suspended = value;
+        previousTime = 0;
+        flip.reset();
     }
 
     private void orientation(long timestamp, double yaw, double pitch, boolean canAim, float faceUp) {

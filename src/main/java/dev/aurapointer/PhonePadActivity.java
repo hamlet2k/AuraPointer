@@ -15,6 +15,7 @@ import android.widget.TextView;
 public final class PhonePadActivity extends Activity {
     private PhoneTrackpad pad;
     private TextView status;
+    private Button hands;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { refresh(); }
     };
@@ -40,6 +41,13 @@ public final class PhonePadActivity extends Activity {
             if (sink != null) sink.send(buttons, x, y, wheel);
         });
         page.addView(pad, new LinearLayout.LayoutParams(-1, 0, 1));
+        hands = new Button(this);
+        hands.setOnClickListener(v -> {
+            pad.cancelGesture();
+            String action = PointerService.session.phase == PointerService.Phase.HANDS ? PointerService.RESUME : PointerService.USE_HANDS;
+            startService(new Intent(this, PointerService.class).setAction(action));
+        });
+        page.addView(hands);
         Button stop = new Button(this);
         stop.setText("Stop phone pointer");
         stop.setOnClickListener(v -> { pad.cancelGesture(); stopService(new Intent(this, PointerService.class)); finish(); });
@@ -50,10 +58,15 @@ public final class PhonePadActivity extends Activity {
     private void refresh() {
         PointerService.Session session = PointerService.session;
         if (!session.started() || RemoteTarget.active(this) == null) { finish(); return; }
-        boolean connected = session.running() || session.phase == PointerService.Phase.PAUSED;
-        if (!connected) pad.cancelGesture();
-        pad.setEnabled(connected);
-        status.setText(session.phase == PointerService.Phase.PAUSED ? "Wrist aiming paused · Trackpad active" : session.message);
+        boolean usingHands = session.phase == PointerService.Phase.HANDS;
+        boolean padActive = session.running() || session.phase == PointerService.Phase.PAUSED;
+        if (!padActive) pad.cancelGesture();
+        pad.setEnabled(padActive);
+        pad.setAlpha(padActive ? 1f : .45f);
+        hands.setText(usingHands ? "Resume phone pointer" : "Use hands");
+        hands.setEnabled(padActive || usingHands);
+        if (usingHands) status.setText("Using hands · Phone movement and touch are paused");
+        else status.setText(session.phase == PointerService.Phase.PAUSED ? "Wrist aiming paused · Trackpad active" : session.message);
     }
 
     @Override protected void onStart() {

@@ -11,17 +11,19 @@ public final class PointerSettings {
     static final int DEFAULT_STABILITY = 2, MAX_STABILITY = 3;
     static final int MIN_SPEED = 2, MAX_SPEED = 24, MAX_BOOST = 8;
     private final SharedPreferences prefs;
+    private final boolean phone;
 
     public PointerSettings(Context context) {
         prefs = context.getSharedPreferences("system_pointer", Context.MODE_PRIVATE);
+        phone = !RemoteTarget.isXr(context);
     }
 
-    int speed() { return prefs.getInt(SPEED, 10); }
-    int boost() { return prefs.getInt(BOOST, 3); }
+    int speed() { return prefs.getInt(SPEED, phone ? 6 : 10); }
+    int boost() { return prefs.getInt(BOOST, phone ? 4 : 3); }
     boolean flipEnabled() { return prefs.getBoolean(FLIP_ENABLED, true); }
     void setFlipEnabled(boolean value) { prefs.edit().putBoolean(FLIP_ENABLED, value).apply(); }
     int stability() {
-        return Math.max(0, Math.min(MAX_STABILITY, prefs.getInt(STABILITY, DEFAULT_STABILITY)));
+        return Math.max(0, Math.min(MAX_STABILITY, prefs.getInt(STABILITY, phone ? MAX_STABILITY : DEFAULT_STABILITY)));
     }
     void setStability(int value) { prefs.edit().putInt(STABILITY, value).apply(); }
     void setSpeed(int value) { prefs.edit().putInt(SPEED, value).apply(); }

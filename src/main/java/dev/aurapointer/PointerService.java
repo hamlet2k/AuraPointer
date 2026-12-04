@@ -28,8 +28,9 @@ public final class PointerService extends Service {
     static final String PHONE_MOUSE = "Aura Pointer Phone Mouse";
     static final String CHANGED = "dev.aurapointer.STATE_CHANGED";
     static final String RESUME = "dev.aurapointer.RESUME";
+    static final String USE_HANDS = "dev.aurapointer.USE_HANDS";
     static volatile PhoneTrackpad.Output padOutput;
-    enum Phase { STOPPED, CONNECTING, RUNNING, PAUSED }
+    enum Phase { STOPPED, CONNECTING, RUNNING, PAUSED, HANDS }
     static final class Session {
         final Phase phase;
         final String message;
@@ -41,6 +42,7 @@ public final class PointerService extends Service {
 
         boolean started() { return phase != Phase.STOPPED; }
         boolean running() { return phase == Phase.RUNNING; }
+        boolean canResume() { return phase == Phase.PAUSED || phase == Phase.HANDS; }
     }
     static volatile Session session = new Session(Phase.STOPPED, "");
     private static final String CHANNEL = "wrist_pointer";
@@ -60,10 +62,11 @@ public final class PointerService extends Service {
     private volatile Thread receiverMonitor;
     private AdbStream mouse;
     private WristMotion motion;
+    private PhoneMouse phoneMouse;
     private volatile RemoteTarget target;
     private PowerManager.WakeLock phoneWake;
-    private boolean recoverPhone, paused;
-    private int buttons, retrySeconds = 1;
+    private boolean recoverPhone, paused, hands;
+    private int retrySeconds = 1;
     private String finalStatus = "";
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -78,10 +81,20 @@ public final class PointerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (intent != null && RESUME.equals(intent.getAction())) {
+        if (intent != null && (RESUME.equals(intent.getAction()) || USE_HANDS.equals(intent.getAction()))) {
+            boolean useHands = USE_HANDS.equals(intent.getAction());
             if (thread == null) stopSelf();
-            else if (session.phase == Phase.PAUSED) worker.post(() -> {
-                if (!stopping && motion != null) motion.setPaused(false);
+            else worker.post(() -> {
+                if (stopping || motion == null) return;
+                if (phoneMouse != null && hands != useHands) {
+                    hands = useHands;
+                    getSharedPreferences("phone_pointer", 0).edit().putBoolean("use_hands", hands).apply();
+                    phoneMouse.setMuted(hands);
+                    if (motion == null || stopping) return;
+                    motion.setSuspended(hands);
+                    if (!hands && paused) motion.setPaused(false);
+                    else trackingChanged(paused);
+                } else if (!useHands && paused) motion.setPaused(false);
             });
             return target == null ? START_NOT_STICKY : START_STICKY;
         }
@@ -90,6 +103,7 @@ public final class PointerService extends Service {
         if (intent == null && target == null) { stopSelf(); return START_NOT_STICKY; }
         recoverPhone = intent == null;
         if (target != null) {
+            hands = recoverPhone && getSharedPreferences("phone_pointer", 0).getBoolean("use_hands", false);
             getSharedPreferences("phone_pointer", 0).edit().putBoolean("session_requested", true).apply();
             phoneWake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AuraPointer:phoneSession");
             phoneWake.acquire();
@@ -139,7 +153,16 @@ public final class PointerService extends Service {
             SensorManager sensors = getSystemService(SensorManager.class);
             Sensor orientation = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
             if (orientation == null && target != null) orientation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-            motion = new WristMotion(new PointerSettings(this), this::move, this::trackingChanged);
+            if (target != null) {
+                AdbStream connected = mouse;
+                phoneMouse = new PhoneMouse(worker, (buttons, x, y, wheel) -> {
+                    if (mouse == connected) report(buttons, x, y, wheel);
+                });
+                phoneMouse.setMuted(hands);
+            }
+            WristMotion.Sink aim = phoneMouse == null ? (x, y) -> report(0, x, y, 0) : phoneMouse::aim;
+            motion = new WristMotion(new PointerSettings(this), aim, this::trackingChanged);
+            motion.setSuspended(hands);
             if (orientation == null || !sensors.registerListener(motion, orientation, SensorManager.SENSOR_DELAY_GAME, worker)) {
                 fail(target == null ? "The puck rotation sensor is unavailable." : "This phone has no available rotation sensor.");
                 return;
@@ -151,8 +174,7 @@ public final class PointerService extends Service {
                 AdbStream connected = mouse;
                 padOutput = (pressed, x, y, wheel) -> worker.post(() -> {
                     if (stopping || mouse != connected) return;
-                    buttons = pressed;
-                    report(x, y, wheel);
+                    phoneMouse.send(pressed, x, y, wheel);
                 });
             }
             if (paused) motion.setPaused(true);
@@ -174,30 +196,31 @@ public final class PointerService extends Service {
 
     private void trackingChanged(boolean paused) {
         this.paused = paused;
+        Phase phase = hands ? Phase.HANDS : paused ? Phase.PAUSED : Phase.RUNNING;
+        String message = hands ? "Using hands" : getString(paused ? R.string.wrist_control_paused : R.string.wrist_control_on);
         main.post(() -> {
             if (stopping) return;
-            String message = getString(paused ? R.string.wrist_control_paused : R.string.wrist_control_on);
-            announce(paused ? Phase.PAUSED : Phase.RUNNING, message);
+            announce(phase, message);
             getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(message));
         });
     }
 
-    private void move(int x, int y) {
-        report(x, y, 0);
-    }
-
-    private void report(int x, int y, int wheel) {
+    private void report(int buttons, int x, int y, int wheel) {
         if (stopping || mouse == null) return;
         try {
-            do {
-                int dx = Math.max(-127, Math.min(127, x)), dy = Math.max(-127, Math.min(127, y));
-                int scroll = Math.max(-127, Math.min(127, wheel));
-                write("{\"id\":1,\"command\":\"report\",\"report\":[" + buttons + "," + (dx & 255) + ","
-                        + (dy & 255) + (target == null ? "" : "," + (scroll & 255)) + "]}\n");
+            int largest = Math.max(Math.abs(wheel), Math.max(Math.abs(x), Math.abs(y)));
+            StringBuilder batch = new StringBuilder();
+            for (int left = Math.max(1, (largest + 126) / 127); left > 0; left--) {
+                int dx = x / left, dy = y / left, scroll = wheel / left;
+                batch.append("{\"id\":1,\"command\":\"report\",\"report\":[").append(buttons)
+                        .append(',').append(dx & 255).append(',').append(dy & 255);
+                if (target != null) batch.append(',').append(scroll & 255);
+                batch.append("]}\n");
                 x -= dx;
                 y -= dy;
                 wheel -= scroll;
-            } while (x != 0 || y != 0 || wheel != 0);
+            }
+            write(batch.toString());
         } catch (IOException e) {
             disconnected("The mouse connection closed. Start the pointer again.");
         }
@@ -259,7 +282,7 @@ public final class PointerService extends Service {
         if (!recoverPhone) { fail(message); return; }
         stopMonitoring();
         padOutput = null;
-        buttons = 0;
+        phoneMouse = null;
         worker.removeCallbacksAndMessages(null);
         if (motion != null) getSystemService(SensorManager.class).unregisterListener(motion);
         motion = null;
@@ -316,7 +339,7 @@ public final class PointerService extends Service {
         stopping = true;
         stopMonitoring();
         padOutput = null;
-        if (target != null) getSharedPreferences("phone_pointer", 0).edit().remove("session_requested").apply();
+        if (target != null) getSharedPreferences("phone_pointer", 0).edit().remove("session_requested").remove("use_hands").apply();
         if (phoneWake != null && phoneWake.isHeld()) phoneWake.release();
         if (worker != null) worker.post(() -> {
             if (motion != null) getSystemService(SensorManager.class).unregisterListener(motion);

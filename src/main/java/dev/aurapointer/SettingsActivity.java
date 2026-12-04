@@ -256,6 +256,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         } else if (legacy) {
             session.setText("Developer test running");
             detail.setText("You can start the standalone pointer when the test ends.");
+        } else if (pointer.phase == PointerService.Phase.HANDS) {
+            session.setText(status);
+            detail.setText("Phone movement and touch are paused. Resume when you want to point again.");
         } else if (pointer.phase == PointerService.Phase.PAUSED) {
             session.setText(status);
             detail.setText(target == null ? "The touchpad still works. Resume here or in Quick Settings."
@@ -283,13 +286,14 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         else if (newPhone) run.setText(RemoteTarget.saved(this) == null ? "Pair with Aura" : "Choose saved Aura");
         else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
         run.setEnabled(!paired || active || (!peer && !legacy));
-        boolean padReady = target != null && (pointer.running() || pointer.phase == PointerService.Phase.PAUSED);
+        boolean padReady = target != null && (pointer.running() || pointer.canResume());
         openPad.setVisibility(padReady ? View.VISIBLE : View.GONE);
         if (resumed && openPadWhenReady && padReady) {
             openPadWhenReady = false;
             startActivity(new Intent(this, PhonePadActivity.class));
         } else if (!active && !status.isEmpty()) openPadWhenReady = false;
-        resume.setVisibility(pointer.phase == PointerService.Phase.PAUSED ? View.VISIBLE : View.GONE);
+        resume.setText(pointer.phase == PointerService.Phase.HANDS ? "Resume phone pointer" : getString(R.string.resume_pointer));
+        resume.setVisibility(pointer.canResume() ? View.VISIBLE : View.GONE);
         connectionOptions.setVisibility(target == null && paired && !active ? View.VISIBLE : View.GONE);
         boolean puckControls = target == null && !newPhone;
         aimTest.setVisibility(puckControls ? View.VISIBLE : View.GONE);

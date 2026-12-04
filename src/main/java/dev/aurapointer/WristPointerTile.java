@@ -95,7 +95,7 @@ public final class WristPointerTile extends TileService implements InputManager.
     private void toggle() {
         Intent service = new Intent(this, PointerService.class);
         PointerService.Session session = PointerService.session;
-        if (session.phase == PointerService.Phase.PAUSED) {
+        if (session.canResume()) {
             startService(service.setAction(PointerService.RESUME));
         } else if (session.started()) {
             stopService(service);

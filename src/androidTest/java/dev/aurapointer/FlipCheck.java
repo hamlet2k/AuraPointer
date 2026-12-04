@@ -68,6 +68,17 @@ final class FlipCheck {
         require(toggles == 3 && paused, "Disabling the gesture changed the session");
         motion.setPaused(false);
         require(toggles == 4 && !paused, "Manual resume unavailable with gesture disabled");
+        settings.setFlipEnabled(true);
+        int beforeHands = distance;
+        motion.setSuspended(true);
+        pose(0, 20, 400);
+        flip(170);
+        require(distance == beforeHands && toggles == 4, "Hand input interrupted by movement or a flip");
+        motion.setSuspended(false);
+        pose(0, 170, 180);
+        require(distance == beforeHands && toggles == 4, "Aiming jumped on exit from hands mode");
+        pose(0, 175, 180);
+        require(distance > beforeHands, "Wrist aiming did not resume after hands mode");
     }
 
     static void run(Instrumentation test) {
