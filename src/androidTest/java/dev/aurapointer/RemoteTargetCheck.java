@@ -76,8 +76,8 @@ final class RemoteTargetCheck {
     private static void checkOwnership(Context context) throws Exception {
         File lock = File.createTempFile("controller", ".lock", context.getCacheDir());
         // Run the production lock and status protocol with the app's test directory and simulated HID.
-        ProcessBuilder client = testController(lock, true, "abc");
-        ProcessBuilder puck = testController(lock, false, "def");
+        ProcessBuilder client = testController(lock, "abc");
+        ProcessBuilder puck = testController(lock, "def");
         Process first = client.start();
         try {
             require(first.getInputStream().read() == 'R', "first controller acquired mouse");
@@ -89,13 +89,17 @@ final class RemoteTargetCheck {
             try {
                 require(returning.getInputStream().read() == 'W' && returning.waitFor() == 0, "same phone can wait for its session");
             } finally { returning.destroy(); }
-            first.getOutputStream().close();
-            require(first.waitFor() == 0, "first controller closed");
+            first.getOutputStream().write((PuckConnection.RELEASE + "\n").getBytes(StandardCharsets.US_ASCII));
+            first.getOutputStream().flush();
+            require(first.waitFor(3, java.util.concurrent.TimeUnit.SECONDS) && first.exitValue() == 0,
+                    "phone explicitly released without waiting for ADB EOF");
             Process next = puck.start();
             try {
                 require(next.getInputStream().read() == 'R', "released mouse available to next controller");
-                next.getOutputStream().close();
-                require(next.waitFor() == 0, "second controller closed");
+                next.getOutputStream().write((PuckConnection.RELEASE + "\n").getBytes(StandardCharsets.US_ASCII));
+                next.getOutputStream().flush();
+                require(next.waitFor(3, java.util.concurrent.TimeUnit.SECONDS) && next.exitValue() == 0,
+                        "puck explicitly released without waiting for ADB EOF");
             } finally { next.destroy(); }
             client.environment().put("DUMP", "  Device 31: " + PointerService.MOUSE);
             Process legacy = client.start();
@@ -108,8 +112,8 @@ final class RemoteTargetCheck {
         }
     }
 
-    private static ProcessBuilder testController(File lock, boolean phone, String fingerprint) {
-        String gate = PuckConnection.mouseCommand(phone, fingerprint).replace(PuckConnection.LOCK_PATH, "\"$1\"");
+    private static ProcessBuilder testController(File lock, String fingerprint) {
+        String gate = PuckConnection.mouseCommand(fingerprint).replace(PuckConnection.LOCK_PATH, "\"$1\"");
         String script = "dumpsys() { echo \"$DUMP\"; }; hid() { cat >/dev/null; }; " + gate;
         return new ProcessBuilder("sh", "-c", script, "controller", lock.getPath());
     }

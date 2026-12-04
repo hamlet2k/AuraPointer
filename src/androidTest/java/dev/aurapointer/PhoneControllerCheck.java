@@ -114,7 +114,9 @@ final class PhoneControllerCheck {
         test.runOnMainSync(() -> {
             PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, w) ->
                     reports.add(new int[]{b, x, y}));
-            PhoneTrackpad pad = new PhoneTrackpad(test.getTargetContext(), mouse);
+            PhoneTrackpad pad = new PhoneTrackpad(test.getTargetContext(), mouse, action -> {
+                throw new AssertionError("Unexpected navigation during aiming");
+            });
             WristMotion wrist = new WristMotion(settings, mouse::aim);
             long time = SystemClock.uptimeMillis();
             MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, 160, 100, 0);

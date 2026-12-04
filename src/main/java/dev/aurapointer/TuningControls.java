@@ -15,7 +15,7 @@ import java.util.function.IntFunction;
 /** The two screens edit the same live pointer settings, including in separate XR windows. */
 final class TuningControls extends LinearLayout implements SharedPreferences.OnSharedPreferenceChangeListener {
     private final PointerSettings settings;
-    private final SeekBar sensitivity, acceleration, stabilization;
+    private final SeekBar sensitivity, acceleration, stabilization, thumb;
     private final boolean compact;
 
     TuningControls(Context context, boolean compact) {
@@ -39,6 +39,9 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         stabilization = slider("Stabilization", "Reduce small wrist movements while aiming and tapping",
                 0, PointerSettings.MAX_STABILITY, settings.stability(),
                 value -> levels[value], settings::setStability);
+        thumb = AuraHardware.isPuck() ? null : slider("Thumb speed", "Distance per finger slide on the phone trackpad",
+                1, 12, settings.thumbSpeed(), value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
+                settings::setThumbSpeed);
         Button reset = new Button(context);
         reset.setText(R.string.reset_tuning);
         reset.setOnClickListener(v -> settings.resetTuning());
@@ -67,6 +70,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         sensitivity.setProgress(settings.speed());
         acceleration.setProgress(settings.boost());
         stabilization.setProgress(settings.stability());
+        if (thumb != null) thumb.setProgress(settings.thumbSpeed());
     }
 
     private SeekBar slider(String name, String hint, int min, int max, int current,

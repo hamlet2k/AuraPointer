@@ -14,6 +14,7 @@ import java.util.ArrayList;
 /** Exercises Android touch event transitions on a real, attached trackpad view. */
 final class PhoneTrackpadCheck {
     private final ArrayList<int[]> reports = new ArrayList<>();
+    private final ArrayList<AuraNavigation> navigation = new ArrayList<>();
     private PhoneTrackpad pad;
     private long downTime;
 
@@ -24,7 +25,7 @@ final class PhoneTrackpadCheck {
         Bundle result = new Bundle();
         try {
             test.runOnMainSync(() -> {
-                check.pad = new PhoneTrackpad(activity, (b, x, y, w) -> check.reports.add(new int[]{b,x,y,w}));
+                check.pad = new PhoneTrackpad(activity, (b, x, y, w) -> check.reports.add(new int[]{b,x,y,w}), check.navigation::add);
                 activity.setContentView(check.pad);
                 check.one(MotionEvent.ACTION_DOWN, 80, 80);
                 check.one(MotionEvent.ACTION_UP, 81, 80);
@@ -58,7 +59,9 @@ final class PhoneTrackpadCheck {
             });
             check.require(check.reports.size() == 1 && check.buttons(0) == 0 && check.reports.get(0)[1] == 0
                     && check.reports.get(0)[2] == 0 && check.reports.get(0)[3] > 0, "two-finger scroll without click");
-            result.putString("phone-trackpad", "Tap, fine movement, long press, drag, cancel and two-finger scroll passed");
+            test.runOnMainSync(() -> check.checkNavigation());
+            test.runOnMainSync(check::checkThumbSpeed);
+            result.putString("phone-trackpad", "Tap, fine movement, drag, scrolling, Back from both edges and three-finger navigation passed");
         } catch (RuntimeException error) {
             result.putString("error", error.toString());
         } finally {
@@ -68,6 +71,53 @@ final class PhoneTrackpadCheck {
     }
 
     private int buttons(int index) { return reports.get(index)[0]; }
+    private void checkThumbSpeed() {
+        PointerSettings settings = new PointerSettings(pad.getContext());
+        int before = settings.thumbSpeed();
+        int[] travel = new int[2], wheel = new int[2];
+        try {
+            for (int i = 0; i < 2; i++) {
+                settings.setThumbSpeed(4 * (i + 1));
+                reports.clear();
+                float x = pad.getWidth() / 2f;
+                one(MotionEvent.ACTION_DOWN, x, 200);
+                one(MotionEvent.ACTION_UP, x + 160, 200);
+                travel[i] = reports.get(0)[1];
+                reports.clear();
+                one(MotionEvent.ACTION_DOWN, 80, 80);
+                two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 80);
+                two(MotionEvent.ACTION_MOVE, 440);
+                wheel[i] = reports.get(0)[3];
+                pad.cancelGesture();
+            }
+            require(travel[0] > 0 && Math.abs(2 * travel[0] - travel[1]) <= 1 && wheel[0] == wheel[1],
+                    "doubling thumb speed doubles pointer travel without changing scroll");
+        } finally { settings.setThumbSpeed(before); }
+    }
+    private void checkNavigation() {
+        reports.clear();
+        for (boolean left : new boolean[]{true, false}) {
+            float start = left ? 1 : pad.getWidth() - 1;
+            float end = start + (left ? 1 : -1) * 75 * pad.getResources().getDisplayMetrics().density;
+            one(MotionEvent.ACTION_DOWN, start, 100);
+            one(MotionEvent.ACTION_MOVE, end, 100);
+            one(MotionEvent.ACTION_UP, end, 100);
+        }
+        for (int direction : new int[]{-1, 1}) {
+            float end = 500 + direction * 250;
+            one(MotionEvent.ACTION_DOWN, 80, 500);
+            two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 500);
+            fingers(MotionEvent.ACTION_POINTER_DOWN | (2 << 8), 3, 500);
+            fingers(MotionEvent.ACTION_MOVE, 3, end);
+            fingers(MotionEvent.ACTION_MOVE, 3, end + direction * 10);
+            fingers(MotionEvent.ACTION_POINTER_UP | (2 << 8), 3, end);
+            two(MotionEvent.ACTION_MOVE, end + 100);
+            two(MotionEvent.ACTION_POINTER_UP | (1 << 8), end);
+            one(MotionEvent.ACTION_UP, 80, end);
+        }
+        require(reports.isEmpty() && navigation.equals(java.util.Arrays.asList(AuraNavigation.BACK, AuraNavigation.BACK,
+                AuraNavigation.RECENTS, AuraNavigation.QUICK_SETTINGS)), "one action per gesture without mouse input");
+    }
     private void require(boolean ok, String gesture) {
         if (!ok) throw new IllegalStateException("Unexpected reports for " + gesture);
     }
@@ -77,9 +127,12 @@ final class PhoneTrackpadCheck {
         dispatch(MotionEvent.obtain(downTime, now, action, x, y, 0));
     }
     private void two(int action, float y) {
-        MotionEvent.PointerProperties[] fingers = new MotionEvent.PointerProperties[2];
-        MotionEvent.PointerCoords[] points = new MotionEvent.PointerCoords[2];
-        for (int i = 0; i < 2; i++) {
+        fingers(action, 2, y);
+    }
+    private void fingers(int action, int count, float y) {
+        MotionEvent.PointerProperties[] fingers = new MotionEvent.PointerProperties[count];
+        MotionEvent.PointerCoords[] points = new MotionEvent.PointerCoords[count];
+        for (int i = 0; i < count; i++) {
             fingers[i] = new MotionEvent.PointerProperties();
             fingers[i].id = i;
             fingers[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
@@ -87,7 +140,7 @@ final class PhoneTrackpadCheck {
             points[i].x = 80 + 100 * i;
             points[i].y = y;
         }
-        dispatch(MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 2, fingers, points,
+        dispatch(MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, count, fingers, points,
                 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0));
     }
     private void dispatch(MotionEvent event) {

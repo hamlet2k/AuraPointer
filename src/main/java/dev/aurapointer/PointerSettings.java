@@ -7,6 +7,7 @@ public final class PointerSettings {
     private static final String SPEED = "speed_quarters";
     private static final String BOOST = "boost_quarters";
     private static final String STABILITY = "stabilization";
+    private static final String THUMB_SPEED = "thumb_speed_quarters";
     private static final String FLIP_ENABLED = "flip_to_pause";
     static final int DEFAULT_STABILITY = 2, MAX_STABILITY = 3;
     static final int MIN_SPEED = 2, MAX_SPEED = 24, MAX_BOOST = 8;
@@ -27,10 +28,12 @@ public final class PointerSettings {
     }
     void setStability(int value) { prefs.edit().putInt(STABILITY, value).apply(); }
     void setSpeed(int value) { prefs.edit().putInt(SPEED, value).apply(); }
+    int thumbSpeed() { return prefs.getInt(THUMB_SPEED, 4); }
+    void setThumbSpeed(int value) { prefs.edit().putInt(THUMB_SPEED, value).apply(); }
     void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
 
     void resetTuning() {
-        prefs.edit().remove(SPEED).remove(BOOST).remove(STABILITY).apply();
+        prefs.edit().remove(SPEED).remove(BOOST).remove(STABILITY).remove(THUMB_SPEED).apply();
     }
 
     void registerListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {

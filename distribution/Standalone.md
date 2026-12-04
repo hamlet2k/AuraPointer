@@ -25,11 +25,15 @@ If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Ba
 
 On the puck, choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores the puck’s 2.5× sensitivity, 75% acceleration and Balanced stabilization.
 
-## Experimental phone controller (0.15)
+## Experimental phone controller (0.16)
 
 Install the same experimental APK on the Aura puck and an Android phone with a rotation sensor. The app recognizes the puck automatically. Connect both devices to the same Wi-Fi. On the phone, choose **Pair with Aura**. On the puck, **Advanced settings → External phone → Open Wireless debugging** shows where to get the Aura’s IP address and connection port. Copy both to the phone. On the Aura, choose **Pair device with pairing code**. Enter that dialog’s pairing port and six-digit code on the phone and choose **Pair with Aura**. Only the receiving Aura needs Wireless debugging. After pairing, use **Phone connection** on the phone to edit the connection or pair again.
 
 Tap **Start phone pointer** on the phone. The trackpad opens when the connection is ready. Aim with the phone’s top edge, slide one finger for fine movement, tap to click, hold to press, hold and slide to drag, or slide two fingers to scroll. Look where you want the cursor and tap **Recenter** to send the Aura’s shake-to-recenter gesture. The trackpad and Recenter also work while wrist aiming is paused.
+
+Tap **Start menu** to open the launcher on the Aura. Swipe up on the pad with three fingers for **Recent apps**, or down with three fingers for **Quick Settings**. For **Back**, start one finger just inside the left or right edge of the trackpad and swipe toward the middle.
+
+**Thumb speed** adjusts one-finger movement on the phone. The default is 1×. For scrolling, open **Aura system speeds** and choose **Save on Aura**. On the phone this edits the Aura’s mouse scrolling speed, shared with other mice. On the puck the same page edits the system thumb and scroll speeds for the puck’s built-in trackpad.
 
 You can slide your thumb while aiming with your wrist. Both movements add to the same cursor. The phone defaults to **1.5× sensitivity**, **100% acceleration**, and **Strong stabilization**. Choose **Reset to defaults** on the phone to try these values after tuning it yourself.
 

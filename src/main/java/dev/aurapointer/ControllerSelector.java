@@ -22,7 +22,7 @@ final class ControllerSelector extends LinearLayout {
     private final RadioButton puck, phone;
     private final Runnable refresh;
     private Choice pending;
-    private long deadline, clearSince;
+    private long deadline;
     private boolean sent, ticking;
     private String failure;
     private boolean observing;
@@ -79,9 +79,9 @@ final class ControllerSelector extends LinearLayout {
         if (choice == Choice.PHONE && !ControllerProvider.online()) { refresh.run(); return; }
         if (phoneActive && !ControllerProvider.request("stop")) { refresh.run(); return; }
         pending = choice;
-        deadline = SystemClock.elapsedRealtime() + 18_000;
+        deadline = SystemClock.elapsedRealtime() + 35_000;
         failure = null;
-        clearSince = phoneActive || puckSession ? 0 : SystemClock.elapsedRealtime() - 300;
+        PointerService.clearStoppedMessage();
         sent = choice == Choice.STOP;
         if (choice == Choice.PHONE && puckSession)
             screen.stopService(new Intent(screen, PointerService.class));
@@ -94,19 +94,21 @@ final class ControllerSelector extends LinearLayout {
         if ((pending == Choice.PHONE && phoneMouse) || (pending == Choice.PUCK && puckMouse)
                 || (pending == Choice.STOP && !phoneMouse)) {
             pending = null;
-        } else if (now >= deadline || (pending == Choice.PHONE && !ControllerProvider.online())) {
+        } else if (now >= deadline) {
             failure = "Couldn’t switch controllers. Check the connection and choose again.";
             pending = null;
-        } else if (!sent && !phoneMouse && !puckMouse && !puckSession) {
-            // Android removes the input device just before the previous controller's shell releases its lock.
-            if (clearSince == 0) clearSince = now;
-            if (now - clearSince < 300) return;
+        } else if (sent && pending == Choice.PUCK && !puckSession && !PointerService.session.message.isEmpty()) {
+            failure = PointerService.session.message;
+            pending = null;
+        } else if (!sent) {
+            // Transfer the user's request immediately. The destination waits on the
+            // receiver's exclusive lock even if this activity loses focus during teardown.
             if (pending == Choice.PHONE) sent = ControllerProvider.request("start");
             else {
-                screen.startForegroundService(new Intent(screen, PointerService.class));
+                screen.startForegroundService(new Intent(screen, PointerService.class).setAction(PointerService.HANDOFF));
                 sent = true;
             }
-        } else clearSince = 0;
+        }
     }
 
     void render(boolean paired, boolean peer, boolean legacy, TextView status, TextView detail, Button run) {

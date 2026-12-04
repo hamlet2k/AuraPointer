@@ -28,7 +28,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private TextView session;
     private TextView detail;
     private ControllerSelector selector;
-    private Button run, resume, connectionOptions, openPad, advanced;
+    private Button run, resume, connectionOptions, openPad, advanced, speeds;
     private boolean openPadWhenReady, resumed;
     private Switch flipControl;
     private Button addTile;
@@ -130,6 +130,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         pointer.addView(advanced, -2, -2);
 
         tuning.addView(new TuningControls(this, false));
+        speeds = new Button(this);
+        speeds.setText("Aura system speeds");
+        speeds.setOnClickListener(v -> startActivity(new Intent(this, TrackpadSpeedsActivity.class)));
+        addSpaced(tuning, speeds, 8);
         if (AuraHardware.isPuck()) {
             Button aimTest = new Button(this);
             aimTest.setText(R.string.test_pointer_settings);
@@ -234,7 +238,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     void startPhonePointer() {
         if (resumed && RemoteTarget.active(this) != null && !PointerService.session.started()) {
             openPadWhenReady = true;
-            startForegroundService(new Intent(this, PointerService.class));
+            startForegroundService(new Intent(this, PointerService.class).setAction(PointerService.HANDOFF));
         }
     }
 
@@ -271,10 +275,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         boolean puck = AuraHardware.isPuck();
         boolean legacy = puck && PointerService.hasLegacyMouse(this);
         boolean paired = RemoteTarget.ready(this);
+        speeds.setEnabled(paired);
         PointerService.Session pointer = PointerService.session;
         String status = pointer.message;
         boolean active = pointer.started();
-        boolean peer = !active && puck && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
+        boolean peer = puck && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
         run.setVisibility(View.VISIBLE);
         if (peer) {
             session.setText("External phone active");

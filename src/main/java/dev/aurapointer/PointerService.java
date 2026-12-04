@@ -30,6 +30,9 @@ public final class PointerService extends Service {
     static final String RESUME = "dev.aurapointer.RESUME";
     static final String USE_HANDS = "dev.aurapointer.USE_HANDS";
     static final String RECENTER = "dev.aurapointer.RECENTER";
+    static final String HANDOFF = "dev.aurapointer.HANDOFF";
+    static final String NAVIGATE = "dev.aurapointer.NAVIGATE";
+    private final java.util.concurrent.ExecutorService navigation = java.util.concurrent.Executors.newSingleThreadExecutor();
     static volatile PhoneTrackpad.Output padOutput;
     enum Phase { STOPPED, CONNECTING, RUNNING, PAUSED, HANDS }
     static final class Session {
@@ -61,7 +64,8 @@ public final class PointerService extends Service {
     private volatile boolean stopping;
     private volatile PuckConnection connection;
     private volatile Thread receiverMonitor;
-    private AdbStream mouse;
+    private volatile AdbStream mouse;
+    private long handoffUntil;
     private WristMotion motion;
     private PhoneMouse phoneMouse;
     private volatile RemoteTarget target;
@@ -89,6 +93,23 @@ public final class PointerService extends Service {
             });
             return target == null ? START_NOT_STICKY : START_STICKY;
         }
+        if (intent != null && NAVIGATE.equals(intent.getAction())) {
+            if (thread == null) { stopSelf(); return START_NOT_STICKY; }
+            AuraNavigation action = (AuraNavigation) intent.getSerializableExtra(NAVIGATE);
+            PuckConnection peer = connection;
+            if (action != null && target != null && padOutput != null && session.phase != Phase.HANDS)
+                navigation.execute(() -> {
+                    if (stopping || connection != peer || padOutput == null || session.phase == Phase.HANDS) return;
+                    try { peer.navigate(action); }
+                    catch (Exception unavailable) {
+                        main.post(() -> {
+                            if (!stopping && connection == peer) android.widget.Toast.makeText(this,
+                                    "The Aura couldn’t open that control.", android.widget.Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                });
+            return START_STICKY;
+        }
         if (intent != null && (RESUME.equals(intent.getAction()) || USE_HANDS.equals(intent.getAction()))) {
             boolean useHands = USE_HANDS.equals(intent.getAction());
             if (thread == null) stopSelf();
@@ -110,6 +131,8 @@ public final class PointerService extends Service {
         target = RemoteTarget.active(this);
         if (target == null && (intent == null || !AuraHardware.isPuck())) { stopSelf(); return START_NOT_STICKY; }
         recoverPhone = intent == null;
+        if (intent != null && HANDOFF.equals(intent.getAction()))
+            handoffUntil = SystemClock.elapsedRealtime() + 24_000;
         if (target != null) {
             hands = recoverPhone && getSharedPreferences("phone_pointer", 0).getBoolean("use_hands", false);
             getSharedPreferences("phone_pointer", 0).edit().putBoolean("session_requested", true).apply();
@@ -148,7 +171,18 @@ public final class PointerService extends Service {
                 connection.connect(current);
                 port = current;
             }
-            mouse = connection.openMouse();
+            while (!stopping) {
+                try {
+                    mouse = connection.openMouse();
+                    break;
+                } catch (PuckConnection.ControllerBusy busy) {
+                    // InputManager can drop a device before the receiver releases its exclusive lock.
+                    if (SystemClock.elapsedRealtime() >= handoffUntil) throw busy;
+                    SystemClock.sleep(250);
+                }
+            }
+            if (stopping) return;
+            handoffUntil = 0;
             write(registerMouse(target != null));
             long deadline = SystemClock.elapsedRealtime() + 4000;
             boolean registered = false;
@@ -191,7 +225,7 @@ public final class PointerService extends Service {
             if (target == null) worker.postDelayed(this::checkConnection, 1500);
             else monitorReceiver(connection);
         } catch (PuckConnection.ControllerBusy busy) {
-            if (target != null && busy.sameController) {
+            if (target != null && busy.sameController && handoffUntil == 0) {
                 recoverPhone = true;
                 disconnected("Waiting for the previous phone connection to close.");
             } else {
@@ -243,7 +277,11 @@ public final class PointerService extends Service {
     private void checkConnection() {
         if (stopping || mouse == null) return;
         if (mouse.isClosed() || (target == null && !hasMouse(this, MOUSE))) disconnected("The wrist mouse disconnected.");
-        else worker.postDelayed(this::checkConnection, 1500);
+        else {
+            try { write("\n"); }
+            catch (IOException lost) { disconnected("The wrist mouse disconnected."); return; }
+            worker.postDelayed(this::checkConnection, 1500);
+        }
     }
 
     // A quiet ADB exec stream can still look open after the receiver's mouse exits.
@@ -346,6 +384,7 @@ public final class PointerService extends Service {
 
     @Override public void onDestroy() {
         stopping = true;
+        navigation.shutdownNow();
         if (target != null) PhoneStandby.service(this, false);
         stopMonitoring();
         padOutput = null;
@@ -355,8 +394,26 @@ public final class PointerService extends Service {
             if (motion != null) getSystemService(SensorManager.class).unregisterListener(motion);
         });
         PuckConnection local = connection;
+        AdbStream activeMouse = mouse;
         if (local != null) new Thread(() -> {
-            try { local.close(); } catch (IOException ignored) { }
+            // ADB exec can keep stdin open on the receiver after the client disconnects.
+            // Explicitly end the HID pipe. Also unplug a writer blocked by a lost Wi-Fi link.
+            Runnable abort = () -> new Thread(() -> {
+                try { local.close(); } catch (IOException ignored) { }
+            }, "Disconnect old pointer").start();
+            main.postDelayed(abort, 1200);
+            try {
+                if (activeMouse != null && !activeMouse.isClosed()) {
+                    byte[] release = (PuckConnection.RELEASE + "\n").getBytes(StandardCharsets.US_ASCII);
+                    activeMouse.write(release, 0, release.length);
+                    byte[] drain = new byte[256];
+                    while (activeMouse.read(drain, 0, drain.length) > 0) { /* wait for the receiver to exit */ }
+                }
+            } catch (IOException ignored) {
+            } finally {
+                try { local.close(); } catch (IOException ignored) { }
+                main.removeCallbacks(abort);
+            }
         }, "Close wrist mouse").start();
         if (thread != null) thread.quitSafely();
         announce(Phase.STOPPED, finalStatus);

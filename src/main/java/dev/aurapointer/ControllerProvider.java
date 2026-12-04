@@ -42,7 +42,7 @@ public final class ControllerProvider extends ContentProvider {
         synchronized (lock) {
             if (!online()) return false;
             command = action;
-            commandUntil = SystemClock.elapsedRealtime() + GRACE_MS;
+            commandUntil = SystemClock.elapsedRealtime() + POLL_MS + GRACE_MS;
             lock.notifyAll();
             return true;
         }

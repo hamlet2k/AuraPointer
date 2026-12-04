@@ -15,7 +15,7 @@ import android.widget.TextView;
 public final class PhonePadActivity extends Activity {
     private PhoneTrackpad pad;
     private TextView status;
-    private Button hands, recenter;
+    private Button hands, recenter, home;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { refresh(); }
     };
@@ -27,19 +27,25 @@ public final class PhonePadActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         int inset = Math.round(16 * getResources().getDisplayMetrics().density);
         page.setPadding(inset, inset, inset, inset);
+        // Leave the operating system's Back strip outside the two trackpad edges.
+        page.setOnApplyWindowInsetsListener((view, window) -> {
+            android.graphics.Insets gestures = window.getSystemGestureInsets();
+            view.setPadding(Math.max(inset, gestures.left), inset, Math.max(inset, gestures.right), inset);
+            return window;
+        });
         page.addView(new ScreenHeader(this, "Phone trackpad"));
         status = new TextView(this);
         status.setTextColor(getColor(R.color.mint));
         status.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
         page.addView(status);
         TextView hint = new TextView(this);
-        hint.setText("Slide to aim · Tap to click · Hold and slide to drag · Scroll with two fingers");
+        hint.setText("Two fingers to scroll · Three up for Recent apps · Three down for Quick Settings · Swipe in from either pad edge to go back");
         hint.setPadding(0, inset, 0, inset);
         page.addView(hint);
         pad = new PhoneTrackpad(this, (buttons, x, y, wheel) -> {
             PhoneTrackpad.Output sink = PointerService.padOutput;
             if (sink != null) sink.send(buttons, x, y, wheel);
-        });
+        }, this::navigate);
         page.addView(pad, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout actions = new LinearLayout(this);
         page.addView(actions);
@@ -59,11 +65,22 @@ public final class PhonePadActivity extends Activity {
         LinearLayout.LayoutParams handsLayout = new LinearLayout.LayoutParams(0, -2, 1);
         handsLayout.setMarginStart(inset / 2);
         actions.addView(hands, handsLayout);
+        LinearLayout bottom = new LinearLayout(this);
+        page.addView(bottom);
+        home = new Button(this);
+        home.setText("Start menu");
+        home.setOnClickListener(v -> navigate(AuraNavigation.HOME));
+        bottom.addView(home, new LinearLayout.LayoutParams(0, -2, 1));
         Button stop = new Button(this);
         stop.setText("Stop phone pointer");
         stop.setOnClickListener(v -> { pad.cancelGesture(); stopService(new Intent(this, PointerService.class)); finish(); });
-        page.addView(stop);
+        bottom.addView(stop, handsLayout);
         setContentView(page);
+    }
+
+    private void navigate(AuraNavigation action) {
+        startService(new Intent(this, PointerService.class).setAction(PointerService.NAVIGATE)
+                .putExtra(PointerService.NAVIGATE, action));
     }
 
     private void refresh() {
@@ -75,6 +92,7 @@ public final class PhonePadActivity extends Activity {
         pad.setEnabled(padActive);
         pad.setAlpha(padActive ? 1f : .45f);
         recenter.setEnabled(padActive);
+        home.setEnabled(padActive);
         hands.setText(usingHands ? "Resume phone pointer" : "Use hands");
         hands.setEnabled(padActive || usingHands);
         if (usingHands) status.setText("Using hands · Phone movement and touch are paused");

@@ -34,6 +34,7 @@ final class PuckConnection implements AutoCloseable {
     static final String PHONE_MOUSE_PROBE = "(dumpsys -t 2 input | grep -E '^  Device [0-9]+: "
             + PointerService.PHONE_MOUSE + "$') >/dev/null 2>&1 && printf 1 || printf 0";
     static final String LOCK_PATH = "/data/local/tmp/aura-pointer-controller.lock";
+    static final String RELEASE = "release";
     static final class ControllerBusy extends java.io.IOException {
         final boolean sameController;
         ControllerBusy(boolean sameController) { this.sameController = sameController; }
@@ -106,13 +107,14 @@ final class PuckConnection implements AutoCloseable {
         }
     }
 
-    static String mouseCommand(boolean phone, String owner) {
+    static String mouseCommand(String owner) {
         if (!owner.matches("[0-9a-f]{1,64}")) throw new IllegalArgumentException("Invalid controller fingerprint");
         String occupied = "if [ \"$(cat \"$lock\")\" = " + owner + " ]; then printf W; else printf B; fi; exit";
         // A lost Wi-Fi route can leave an ADB exec shell alive on the receiver. Empty
-        // lines from the phone renew its session. EOF or silence closes the HID pipe.
-        String hid = phone ? "while IFS= read -r -t 20 line; do "
-                + "[ -z \"$line\" ] || printf '%s\\n' \"$line\" || break; done | hid -" : "hid -";
+        // lines renew the session. Explicit release, EOF or silence closes the HID pipe.
+        String hid = "while IFS= read -r -t 20 line; do "
+                + "[ \"$line\" != " + RELEASE + " ] || break; "
+                + "[ -z \"$line\" ] || printf '%s\\n' \"$line\" || break; done | hid -";
         return "umask 077; lock=" + LOCK_PATH + "; (flock -n 9 || { " + occupied + "; }; "
                 + "if (dumpsys -t 2 input | grep -E '^  Device [0-9]+: (Aura Pointer Wrist Mouse|Aura Pointer Phone Mouse)$') "
                 + ">/dev/null 2>&1; then printf B; exit; fi; printf %s " + owner
@@ -124,7 +126,7 @@ final class PuckConnection implements AutoCloseable {
     }
 
     AdbStream openMouse() throws Exception {
-        AdbStream stream = manager.openStream("exec:" + mouseCommand(!LOOPBACK.equals(host), owner));
+        AdbStream stream = manager.openStream("exec:" + mouseCommand(owner));
         byte[] status = new byte[1];
         if (stream.read(status, 0, 1) == 1 && status[0] == 'R') return stream;
         stream.close();
@@ -138,6 +140,54 @@ final class PuckConnection implements AutoCloseable {
             byte[] answer = new byte[1];
             return probe.read(answer, 0, 1) == 1 && answer[0] == '1';
         }
+    }
+
+    private String readCommand(String command) throws Exception {
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable timeout = Thread.currentThread()::interrupt;
+        main.postDelayed(timeout, 8000);
+        try (AdbStream stream = manager.openStream("exec:" + command + "; printf '\\nEND\\n'")) {
+            ByteArrayOutputStream result = new ByteArrayOutputStream();
+            byte[] bytes = new byte[128];
+            int count;
+            while ((count = stream.read(bytes, 0, bytes.length)) > 0) {
+                result.write(bytes, 0, count);
+                if (result.size() > 512) throw new IOException("Unexpected Aura response");
+                String text = result.toString(StandardCharsets.UTF_8.name());
+                if (text.endsWith("\nEND\n")) return text.substring(0, text.length() - 5).trim();
+            }
+            throw new IOException("Incomplete Aura response");
+        } finally {
+            main.removeCallbacks(timeout);
+        }
+    }
+
+    void navigate(AuraNavigation action) throws Exception {
+        if (LOOPBACK.equals(host) || !"ok".equals(readCommand(action.command + " && printf ok")))
+            throw new IOException("Aura navigation unavailable");
+    }
+
+    enum Speed {
+        PUCK_THUMB("puck_pointer_speed_level"), PUCK_SCROLL("puck_scroll_speed_level"), MOUSE_SCROLL("mouse_scrolling_speed");
+        final String key;
+        Speed(String key) { this.key = key; }
+    }
+
+    int speed(Speed setting) throws Exception {
+        String raw = readCommand("settings --user current get system " + setting.key);
+        if ("null".equals(raw)) {
+            if (setting == Speed.MOUSE_SCROLL) return 0;
+            raw = readCommand("cmd overlay lookup com.android.settings com.android.settings:integer/def_" + setting.key);
+        }
+        int value = Integer.parseInt(raw);
+        if (value < -7 || value > 7) throw new IOException("Unsupported speed range");
+        return value;
+    }
+
+    void setSpeed(Speed setting, int value) throws Exception {
+        if (value < -7 || value > 7) throw new IllegalArgumentException("Invalid speed");
+        String response = readCommand("settings --user current put system " + setting.key + " " + value);
+        if (!response.isEmpty() || speed(setting) != value) throw new IOException("Could not save speed");
     }
 
     static int connectionPort(Context context) throws InterruptedException {
