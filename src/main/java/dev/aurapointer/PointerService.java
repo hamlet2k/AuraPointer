@@ -20,6 +20,7 @@ import android.view.InputDevice;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import io.github.muntashirakon.adb.AdbPairingRequiredException;
 import io.github.muntashirakon.adb.AdbStream;
 
 public final class PointerService extends Service {
@@ -59,7 +60,7 @@ public final class PointerService extends Service {
     private volatile Thread receiverMonitor;
     private AdbStream mouse;
     private WristMotion motion;
-    private RemoteTarget target;
+    private volatile RemoteTarget target;
     private PowerManager.WakeLock phoneWake;
     private boolean recoverPhone, paused;
     private int buttons, retrySeconds = 1;
@@ -111,7 +112,20 @@ public final class PointerService extends Service {
             if (port == 0) { fail("Open Connection options and enter the port from the main Wireless debugging page."); return; }
             connection = target == null ? new PuckConnection() : new PuckConnection(target.address);
             if (stopping) { connection.close(); return; }
-            mouse = connection.openMouse(port);
+            try {
+                connection.connect(port);
+            } catch (IOException | AdbPairingRequiredException oldPort) {
+                if (target == null || stopping) throw oldPort;
+                connection.close();
+                int current = AuraPortDiscovery.find(this, target.address);
+                if (stopping) return;
+                if (current == 0 || current == port) throw oldPort;
+                connection = new PuckConnection(target.address);
+                if (stopping) { connection.close(); return; }
+                connection.connect(current);
+                port = current;
+            }
+            mouse = connection.openMouse();
             write(registerMouse(target != null));
             long deadline = SystemClock.elapsedRealtime() + 4000;
             boolean registered = false;
@@ -131,6 +145,7 @@ public final class PointerService extends Service {
                 return;
             }
             if (target != null) {
+                if (target.port != port) target = target.rememberPort(this, port);
                 recoverPhone = true;
                 retrySeconds = 1;
                 AdbStream connected = mouse;
@@ -153,7 +168,7 @@ public final class PointerService extends Service {
             }
         } catch (Exception e) {
             disconnected(target == null ? "Connection failed. Check Wireless debugging, the connection port, and this app’s pairing."
-                    : "Could not connect to the Aura. Check its IP address and connection port in Advanced settings.");
+                    : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Advanced settings.");
         }
     }
 
@@ -254,7 +269,7 @@ public final class PointerService extends Service {
         connection = null;
         main.post(() -> {
             if (stopping) return;
-            announce(Phase.CONNECTING, "Reconnecting to " + target.address + "…");
+            announce(Phase.CONNECTING, "Reconnecting to " + target.address + "… Turn on Wireless debugging on the Aura.");
             getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(session.message));
         });
         worker.postDelayed(this::startPointer, retrySeconds * 1000L);

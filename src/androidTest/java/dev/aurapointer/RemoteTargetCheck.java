@@ -5,6 +5,9 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
+import android.net.InetAddresses;
+import android.net.nsd.NsdServiceInfo;
+import android.os.Build;
 import android.os.Bundle;
 
 import java.io.BufferedReader;
@@ -38,6 +41,19 @@ final class RemoteTargetCheck {
             local.edit().putBoolean("paired", true).putInt("port", 32145).commit();
             RemoteTarget.saved(isolated).select(isolated);
             require(RemoteTarget.active(isolated).port == 43210, "saved remote port");
+            NsdServiceInfo announced = new NsdServiceInfo();
+            java.net.InetAddress aura = InetAddresses.parseNumericAddress(remote.address);
+            java.net.InetAddress other = InetAddresses.parseNumericAddress("192.168.1.9");
+            if (Build.VERSION.SDK_INT >= 34) announced.setHostAddresses(java.util.Arrays.asList(
+                    InetAddresses.parseNumericAddress("fd12::1"), aura));
+            else announced.setHost(aura);
+            announced.setPort(43211);
+            require(AuraPortDiscovery.matchingPort(other, announced) == 0, "ignore a different receiver");
+            require(AuraPortDiscovery.matchingPort(aura, announced) == 43211, "match Aura among all advertised addresses");
+            remote.rememberPort(isolated, 43211);
+            require(RemoteTarget.active(isolated).port == 43211, "save authenticated replacement port");
+            remote.rememberPort(isolated, 43212);
+            require(RemoteTarget.active(isolated).port == 43211, "ignore a superseded connection");
             RemoteTarget.useLocal(isolated);
             require(RemoteTarget.ready(isolated) && RemoteTarget.active(isolated) == null
                     && local.getInt("port", 0) == 32145, "existing standalone pairing preserved");

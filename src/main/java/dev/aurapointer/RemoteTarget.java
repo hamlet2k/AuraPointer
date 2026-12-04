@@ -58,6 +58,15 @@ final class RemoteTarget {
                 .putBoolean("enabled", true).apply();
     }
 
+    RemoteTarget rememberPort(Context context, int currentPort) {
+        RemoteTarget updated = new RemoteTarget(address, currentPort);
+        RemoteTarget selected = active(context);
+        if (selected != null && address.equals(selected.address) && selected.port == port) {
+            preferences(context).edit().putInt("port", currentPort).apply();
+        }
+        return updated;
+    }
+
     static void useLocal(Context context) {
         preferences(context).edit().putBoolean("enabled", false).apply();
     }

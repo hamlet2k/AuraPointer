@@ -25,13 +25,13 @@ If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Ba
 
 Choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores 2.5× sensitivity, 75% acceleration and Balanced stabilization.
 
-## Experimental phone controller (0.12)
+## Experimental phone controller (0.12.1)
 
 Install the experimental APK on both the Aura and an Android phone with a rotation sensor. Connect them to the same Wi-Fi. On the phone, choose **Pair with Aura**. On the puck, **Advanced settings → External phone → Open Wireless debugging** shows where to get the Aura’s IP address and connection port. Copy both to the phone. On the Aura, choose **Pair device with pairing code**. Enter that dialog’s pairing port and six-digit code on the phone and choose **Pair with Aura**. Only the receiving Aura needs Wireless debugging.
 
 Tap **Start phone pointer** on the phone. The trackpad opens when the connection is ready. Aim with the phone’s top edge, slide one finger for fine movement, tap to click, hold to press, hold and slide to drag, or slide two fingers to scroll. The trackpad also works while wrist aiming is paused.
 
-The trackpad keeps the phone screen awake while visible. You can lock it yourself. The phone keeps the session in a foreground service and retries a lost connection to the saved address and port. After unlocking, **Open trackpad** returns to the touch surface. After a puck restart, check Wireless debugging. Update a changed port on the phone under **Advanced settings → External phone → Save connection**.
+The trackpad keeps the phone screen awake while visible. You can lock it yourself. After unlocking, **Open trackpad** returns to the touch surface. If the receiving puck turns Wireless debugging off after locking or restarting, turn it on again on that puck. Your pairing usually survives. During an active session, the phone retries and looks up the current connection port at the saved Aura IP address. It also does this when you start a new session. If the Wi-Fi network blocks discovery, enter the port from the puck’s main Wireless debugging screen under **Advanced settings → External phone → Save connection**.
 
 Both controllers can stay paired. Start **one controller at a time** on the device you want to hold. To switch from the phone, tap **Stop phone pointer**, then **Start pointer** on the puck. To switch back, stop the puck pointer and tap **Start phone pointer** on the phone.
 

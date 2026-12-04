@@ -128,7 +128,7 @@ public final class AdvancedActivity extends Activity {
             sourceAction.setText("Open trackpad");
         } else {
             help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the Aura, copy the IP address and connection port from Wireless debugging. Open Pair device with pairing code for the separate pairing port and six-digit code."
-                    : "Start this controller on the phone’s main screen. If the Aura shows a new connection port, enter it here.");
+                    : "Turn on Wireless debugging on the receiving Aura. The phone looks up a changed port on the same Wi-Fi. If your network blocks discovery, enter the port shown on the Aura here.");
         }
         submit.setText(pairing ? "Pair with Aura" : "Save connection");
         submit.setVisibility(editPhone ? View.VISIBLE : View.GONE);

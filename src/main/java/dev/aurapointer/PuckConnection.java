@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.security.auth.x500.X500Principal;
 
 import io.github.muntashirakon.adb.AbsAdbConnectionManager;
+import io.github.muntashirakon.adb.AdbPairingRequiredException;
 import io.github.muntashirakon.adb.AdbStream;
 import io.github.muntashirakon.adb.android.AdbMdns;
 
@@ -92,8 +93,11 @@ final class PuckConnection implements AutoCloseable {
                 + " > \"$lock\" || exit; printf R; " + hid + ") 9>>\"$lock\"";
     }
 
-    AdbStream openMouse(int port) throws Exception {
+    void connect(int port) throws java.io.IOException, InterruptedException, AdbPairingRequiredException {
         if (!manager.connect(host, port)) throw new java.io.IOException("Wireless debugging did not connect");
+    }
+
+    AdbStream openMouse() throws Exception {
         AdbStream stream = manager.openStream("exec:" + mouseCommand(!LOOPBACK.equals(host), owner));
         byte[] status = new byte[1];
         if (stream.read(status, 0, 1) == 1 && status[0] == 'R') return stream;
