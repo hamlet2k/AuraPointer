@@ -45,6 +45,14 @@ final class RemoteTarget {
                 .getBoolean("paired", false);
     }
 
+    static boolean isXr(Context context) {
+        return context.getPackageManager().hasSystemFeature("android.software.xr.api.spatial");
+    }
+
+    static boolean needsPhoneSetup(Context context) {
+        return !isXr(context) && !ready(context);
+    }
+
     void select(Context context) {
         preferences(context).edit().putString("address", address).putInt("port", port)
                 .putBoolean("enabled", true).apply();

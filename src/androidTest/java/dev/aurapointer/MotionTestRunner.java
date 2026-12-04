@@ -24,6 +24,10 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("phone-trackpad".equals(check)) {
+            PhoneTrackpadCheck.run(this);
+            return;
+        }
         if ("remote-target".equals(check)) {
             RemoteTargetCheck.run(this);
             return;

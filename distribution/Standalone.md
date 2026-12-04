@@ -25,13 +25,15 @@ If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Ba
 
 Choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores 2.5× sensitivity, 75% acceleration and Balanced stabilization.
 
-## Optional phone controller in 0.11
+## Experimental phone controller (0.12)
 
-Install the APK on an Android phone with a rotation sensor and connect the phone and Aura to the same Wi-Fi. On the phone, open **Advanced settings**. On the Aura, open **Wireless debugging** and copy its IP address and connection port into the phone. Next, choose **Pair device with pairing code** on the Aura. Enter that dialog’s separate pairing port and six-digit code on the phone and choose **Pair with Aura**. Developer options are needed on the Aura only.
+Install the experimental APK on both the Aura and an Android phone with a rotation sensor. Connect them to the same Wi-Fi. On the phone, choose **Pair with Aura**. On the puck, **Advanced settings → External phone → Open Wireless debugging** shows where to get the Aura’s IP address and connection port. Copy both to the phone. On the Aura, choose **Pair device with pairing code**. Enter that dialog’s pairing port and six-digit code on the phone and choose **Pair with Aura**. Only the receiving Aura needs Wireless debugging.
 
-Tap **Start pointer** on the phone. Hold it screen-up and point its top edge toward the display. Aim with your wrist and use **Advanced settings → Click on Aura** or the puck’s touchpad to click. After a restart, check the connection port on the Aura. You can update it under **Advanced settings → Use this Aura**. If the IP address changes, choose **Pair again or change Aura**.
+Tap **Start phone pointer** on the phone. The trackpad opens when the connection is ready. Aim with the phone’s top edge, slide one finger for fine movement, tap to click, hold to press, hold and slide to drag, or slide two fingers to scroll. The trackpad also works while wrist aiming is paused.
 
-To switch back, stop the pointer and choose **Advanced settings → Use this device instead**. Each installation remembers its own pairing.
+The trackpad keeps the phone screen awake while visible. You can lock it yourself. The phone keeps the session in a foreground service and retries a lost connection to the saved address and port. After unlocking, **Open trackpad** returns to the touch surface. After a puck restart, check Wireless debugging. Update a changed port on the phone under **Advanced settings → External phone → Save connection**.
+
+Both controllers can stay paired. Start **one controller at a time** on the device you want to hold. To switch from the phone, tap **Stop phone pointer**, then **Start pointer** on the puck. To switch back, stop the puck pointer and tap **Start phone pointer** on the phone.
 
 ## Update on the puck
 

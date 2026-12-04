@@ -6,6 +6,8 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.math.BigInteger;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
@@ -27,8 +29,14 @@ final class PuckConnection implements AutoCloseable {
     // out of the one-byte result: an early grep exit makes the Aura print "Broken pipe".
     static final String PHONE_MOUSE_PROBE = "(dumpsys -t 2 input | grep -E '^  Device [0-9]+: "
             + PointerService.PHONE_MOUSE + "$') >/dev/null 2>&1 && printf 1 || printf 0";
+    static final String LOCK_PATH = "/data/local/tmp/aura-pointer-controller.lock";
+    static final class ControllerBusy extends java.io.IOException {
+        final boolean sameController;
+        ControllerBusy(boolean sameController) { this.sameController = sameController; }
+    }
     private final AbsAdbConnectionManager manager;
     private final String host;
+    private final String owner;
 
     PuckConnection() throws Exception {
         this(LOOPBACK);
@@ -38,6 +46,8 @@ final class PuckConnection implements AutoCloseable {
         this.host = host;
         boolean local = LOOPBACK.equals(host);
         KeyStore.PrivateKeyEntry identity = identity(local ? ALIAS : "aura-pointer-phone-tls");
+        owner = new BigInteger(1, MessageDigest.getInstance("SHA-256")
+                .digest(identity.getCertificate().getEncoded())).toString(16);
         manager = new AbsAdbConnectionManager() {
             @Override protected PrivateKey getPrivateKey() { return identity.getPrivateKey(); }
             @Override protected Certificate getCertificate() { return identity.getCertificate(); }
@@ -69,9 +79,27 @@ final class PuckConnection implements AutoCloseable {
 
     boolean pair(int port, String code) throws Exception { return manager.pair(host, port, code); }
 
+    static String mouseCommand(boolean phone, String owner) {
+        if (!owner.matches("[0-9a-f]{1,64}")) throw new IllegalArgumentException("Invalid controller fingerprint");
+        String occupied = "if [ \"$(cat \"$lock\")\" = " + owner + " ]; then printf W; else printf B; fi; exit";
+        // A lost Wi-Fi route can leave an ADB exec shell alive on the receiver. Empty
+        // lines from the phone renew its session. EOF or silence closes the HID pipe.
+        String hid = phone ? "while IFS= read -r -t 20 line; do "
+                + "[ -z \"$line\" ] || printf '%s\\n' \"$line\" || break; done | hid -" : "hid -";
+        return "umask 077; lock=" + LOCK_PATH + "; (flock -n 9 || { " + occupied + "; }; "
+                + "if (dumpsys -t 2 input | grep -E '^  Device [0-9]+: (Aura Pointer Wrist Mouse|Aura Pointer Phone Mouse)$') "
+                + ">/dev/null 2>&1; then printf B; exit; fi; printf %s " + owner
+                + " > \"$lock\" || exit; printf R; " + hid + ") 9>>\"$lock\"";
+    }
+
     AdbStream openMouse(int port) throws Exception {
         if (!manager.connect(host, port)) throw new java.io.IOException("Wireless debugging did not connect");
-        return manager.openStream("exec:hid -");
+        AdbStream stream = manager.openStream("exec:" + mouseCommand(!LOOPBACK.equals(host), owner));
+        byte[] status = new byte[1];
+        if (stream.read(status, 0, 1) == 1 && status[0] == 'R') return stream;
+        stream.close();
+        if (status[0] == 'B' || status[0] == 'W') throw new ControllerBusy(status[0] == 'W');
+        throw new java.io.IOException("Could not acquire the pointer on the Aura");
     }
 
     boolean remoteMouseRegistered() throws Exception {

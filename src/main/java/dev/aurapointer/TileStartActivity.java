@@ -12,6 +12,10 @@ public final class TileStartActivity extends Activity {
             if (!PointerService.session.started() && RemoteTarget.ready(this)
                     && (RemoteTarget.active(this) != null || !PointerService.hasLegacyMouse(this))) {
                 startForegroundService(new Intent(this, PointerService.class));
+                if (RemoteTarget.active(this) != null) {
+                    startActivity(new Intent(this, SettingsActivity.class).setAction(SettingsActivity.OPEN_TRACKPAD)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                }
             }
         } catch (IllegalStateException restricted) {
             Toast.makeText(this, "Android could not start wrist control. Open Aura Pointer to start it.", Toast.LENGTH_LONG).show();

@@ -143,13 +143,16 @@ public final class PairActivity extends Activity {
         connectionFields.setLayoutParams(next);
     }
 
-    private void refreshSetup() {
-        int enabled;
+    private static int developerOptions(Activity activity) {
         try {
-            enabled = Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0);
+            return Settings.Global.getInt(activity.getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0);
         } catch (SecurityException unavailable) {
-            enabled = -1;
+            return -1;
         }
+    }
+
+    private void refreshSetup() {
+        int enabled = developerOptions(this);
         // The Android 14 Aura exposes this setting. Newer versions can return 0 to third-party apps.
         boolean knownOff = enabled == 0 && Build.VERSION.SDK_INT <= 34;
         boolean on = enabled > 0;
@@ -176,12 +179,23 @@ public final class PairActivity extends Activity {
     }
 
     private void openWirelessDebugging() {
+        openWirelessDebugging(this, setupHint);
+    }
+
+    static void openWirelessDebugging(Activity activity, TextView setupHint) {
         int flags = Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT;
+        if (Build.VERSION.SDK_INT <= 34 && developerOptions(activity) == 0) {
+            try {
+                activity.startActivity(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).addFlags(flags));
+            } catch (ActivityNotFoundException | SecurityException ignored) {}
+            setupHint.setText("Tap Build number seven times in About this device, then return here.");
+            return;
+        }
         // Android Settings opens the Wireless debugging page for its tile preferences intent.
         ComponentName tile = new ComponentName("com.android.settings",
                 "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging");
         try {
-            startActivity(new Intent(TileService.ACTION_QS_TILE_PREFERENCES)
+            activity.startActivity(new Intent(TileService.ACTION_QS_TILE_PREFERENCES)
                     .setPackage(tile.getPackageName()).putExtra(Intent.EXTRA_COMPONENT_NAME, tile)
                     .addFlags(flags));
             return;
@@ -189,7 +203,7 @@ public final class PairActivity extends Activity {
             setupHint.setText("In Developer options, select Wireless debugging under Debugging.");
         }
         try {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(flags));
+            activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(flags));
         } catch (ActivityNotFoundException | SecurityException unavailable) {
             setupHint.setText("Open Settings → System → Developer options → Wireless debugging.");
         }

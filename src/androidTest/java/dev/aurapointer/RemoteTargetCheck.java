@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
@@ -42,7 +43,8 @@ final class RemoteTargetCheck {
                     && local.getInt("port", 0) == 32145, "existing standalone pairing preserved");
             checkRegistrationProbe(true);
             checkRegistrationProbe(false);
-            result.putString("remote-target", "Validated addresses, independent pairings and the mouse registration probe");
+            checkOwnership(test.getTargetContext());
+            result.putString("remote-target", "Validated addresses, independent pairings, registration and exclusive mouse ownership");
         } catch (Exception error) {
             result.putString("error", error.toString());
         } finally {
@@ -50,6 +52,47 @@ final class RemoteTargetCheck {
             phone.edit().clear().commit();
         }
         test.finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
+    private static void checkOwnership(Context context) throws Exception {
+        File lock = File.createTempFile("controller", ".lock", context.getCacheDir());
+        // Run the production lock and status protocol with the app's test directory and simulated HID.
+        ProcessBuilder client = testController(lock, true, "abc");
+        ProcessBuilder puck = testController(lock, false, "def");
+        Process first = client.start();
+        try {
+            require(first.getInputStream().read() == 'R', "first controller acquired mouse");
+            Process second = puck.start();
+            try {
+                require(second.getInputStream().read() == 'B' && second.waitFor() == 0, "second controller excluded");
+            } finally { second.destroy(); }
+            Process returning = client.start();
+            try {
+                require(returning.getInputStream().read() == 'W' && returning.waitFor() == 0, "same phone can wait for its session");
+            } finally { returning.destroy(); }
+            first.getOutputStream().close();
+            require(first.waitFor() == 0, "first controller closed");
+            Process next = puck.start();
+            try {
+                require(next.getInputStream().read() == 'R', "released mouse available to next controller");
+                next.getOutputStream().close();
+                require(next.waitFor() == 0, "second controller closed");
+            } finally { next.destroy(); }
+            client.environment().put("DUMP", "  Device 31: " + PointerService.MOUSE);
+            Process legacy = client.start();
+            try {
+                require(legacy.getInputStream().read() == 'B' && legacy.waitFor() == 0, "existing wrist mouse respected");
+            } finally { legacy.destroy(); }
+        } finally {
+            first.destroy();
+            lock.delete();
+        }
+    }
+
+    private static ProcessBuilder testController(File lock, boolean phone, String fingerprint) {
+        String gate = PuckConnection.mouseCommand(phone, fingerprint).replace(PuckConnection.LOCK_PATH, "\"$1\"");
+        String script = "dumpsys() { echo \"$DUMP\"; }; hid() { cat >/dev/null; }; " + gate;
+        return new ProcessBuilder("sh", "-c", script, "controller", lock.getPath());
     }
 
     private static void checkRegistrationProbe(boolean present) throws Exception {

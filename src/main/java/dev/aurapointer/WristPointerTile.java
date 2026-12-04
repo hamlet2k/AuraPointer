@@ -8,10 +8,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.hardware.input.InputManager;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
-public final class WristPointerTile extends TileService {
+public final class WristPointerTile extends TileService implements InputManager.InputDeviceListener {
     private static final String TILE_PREFS = "quick_settings";
     static final String OFFER_AFTER_PAIRING = "offer_tile_after_pairing";
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -44,6 +45,7 @@ public final class WristPointerTile extends TileService {
 
     @Override public void onStartListening() {
         super.onStartListening();
+        getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         IntentFilter filter = new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, filter);
@@ -51,9 +53,14 @@ public final class WristPointerTile extends TileService {
     }
 
     @Override public void onStopListening() {
+        getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         unregisterReceiver(changes);
         super.onStopListening();
     }
+
+    @Override public void onInputDeviceAdded(int id) { updateState(); }
+    @Override public void onInputDeviceChanged(int id) { updateState(); }
+    @Override public void onInputDeviceRemoved(int id) { updateState(); }
 
     private void updateState() {
         Tile tile = getQsTile();
@@ -64,11 +71,14 @@ public final class WristPointerTile extends TileService {
         boolean paired = RemoteTarget.ready(this);
         int state = session.running() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         String detail = session.message.isEmpty() ? getString(R.string.wrist_control_off) : session.message;
-        if (legacy) {
+        if (!active && RemoteTarget.active(this) == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
+            state = Tile.STATE_UNAVAILABLE;
+            detail = "External phone active";
+        } else if (legacy) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "Developer test running";
         } else if (!active && !paired) {
-            detail = "Pair this puck";
+            detail = RemoteTarget.needsPhoneSetup(this) ? "Pair with Aura" : "Pair this puck";
         }
         tile.setLabel(getString(R.string.app_name));
         tile.setState(state);
@@ -89,7 +99,8 @@ public final class WristPointerTile extends TileService {
             startService(service.setAction(PointerService.RESUME));
         } else if (session.started()) {
             stopService(service);
-        } else if (RemoteTarget.active(this) == null && PointerService.hasLegacyMouse(this)) {
+        } else if (RemoteTarget.active(this) == null && (PointerService.hasLegacyMouse(this)
+                || PointerService.hasMouse(this, PointerService.PHONE_MOUSE))) {
             updateState();
         } else if (!RemoteTarget.ready(this)) {
             launch(SettingsActivity.class);

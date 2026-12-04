@@ -23,10 +23,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public final class SettingsActivity extends Activity implements InputManager.InputDeviceListener {
+    static final String OPEN_TRACKPAD = "dev.aurapointer.OPEN_TRACKPAD";
     private InputManager input;
     private TextView session;
     private TextView detail;
-    private Button run, resume, connectionOptions, aimTest;
+    private Button run, resume, connectionOptions, aimTest, openPad;
+    private boolean openPadWhenReady, resumed;
     private TextView fineAim, recenter, flipTip;
     private Switch flipControl;
     private Button addTile;
@@ -37,6 +39,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        openPadWhenReady = state != null ? state.getBoolean("open_pad") : OPEN_TRACKPAD.equals(getIntent().getAction());
         input = getSystemService(InputManager.class);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -80,11 +83,20 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         run.setTextColor(getColor(R.color.deep));
         run.setOnClickListener(v -> {
             Intent service = new Intent(this, PointerService.class);
-            if (PointerService.session.started()) stopService(service);
-            else if (RemoteTarget.ready(this)) startForegroundService(service);
-            else startActivity(new Intent(this, PairActivity.class));
+            if (PointerService.session.started()) {
+                openPadWhenReady = false;
+                stopService(service);
+            }
+            else if (RemoteTarget.ready(this)) {
+                openPadWhenReady = RemoteTarget.active(this) != null;
+                startForegroundService(service);
+            } else startActivity(new Intent(this, RemoteTarget.needsPhoneSetup(this) ? AdvancedActivity.class : PairActivity.class));
         });
         pointer.addView(run);
+        openPad = new Button(this);
+        openPad.setText("Open trackpad");
+        openPad.setOnClickListener(v -> startActivity(new Intent(this, PhonePadActivity.class)));
+        addSpaced(pointer, openPad, 4);
         resume = new Button(this);
         resume.setText(R.string.resume_pointer);
         resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
@@ -177,9 +189,28 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
         flipControl.setChecked(new PointerSettings(this).flipEnabled());
         showSession();
         offerTileAfterPairing();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (OPEN_TRACKPAD.equals(intent.getAction())) {
+            openPadWhenReady = true;
+            showSession();
+        }
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("open_pad", openPadWhenReady);
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -217,7 +248,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         PointerService.Session pointer = PointerService.session;
         String status = pointer.message;
         boolean active = pointer.started();
-        if (legacy) {
+        boolean peer = !active && target == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
+        boolean newPhone = RemoteTarget.needsPhoneSetup(this);
+        if (peer) {
+            session.setText("External phone active");
+            detail.setText("To switch controllers, stop the pointer on the phone and start it here.");
+        } else if (legacy) {
             session.setText("Developer test running");
             detail.setText("You can start the standalone pointer when the test ends.");
         } else if (pointer.phase == PointerService.Phase.PAUSED) {
@@ -227,7 +263,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         } else if (active) {
             session.setText(status.isEmpty() ? "Starting pointer…" : status);
             detail.setText(target == null ? "You can leave this window and point in other apps."
-                    : "Aim this phone at the Aura (" + target.address + "). Tap Click on Aura in Advanced settings.");
+                    : "Aim with this phone. Use its trackpad for fine movement, clicks and scrolling.");
         } else if (!status.isEmpty()) {
             session.setText("Pointer stopped");
             detail.setText(status);
@@ -235,18 +271,31 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             session.setText("Paired · Ready to start");
             detail.setText(target == null ? "After a puck restart, start the pointer here. Keep Wireless debugging on."
                     : "This phone controls the Aura at " + target.address + ".");
+        } else if (newPhone) {
+            session.setText("Set up phone control");
+            detail.setText(RemoteTarget.saved(this) == null ? "Pair this phone with your Aura to use it as a pointer and trackpad."
+                    : "Choose the saved Aura connection to use this phone as its controller.");
         } else {
             session.setText("Set up wrist control");
             detail.setText("Pair once on this puck to use its motion as the system mouse.");
         }
-        run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
-        run.setEnabled(active || !legacy || !paired);
+        if (target != null) run.setText(active ? "Stop phone pointer" : "Start phone pointer");
+        else if (newPhone) run.setText(RemoteTarget.saved(this) == null ? "Pair with Aura" : "Choose saved Aura");
+        else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
+        run.setEnabled(!paired || active || (!peer && !legacy));
+        boolean padReady = target != null && (pointer.running() || pointer.phase == PointerService.Phase.PAUSED);
+        openPad.setVisibility(padReady ? View.VISIBLE : View.GONE);
+        if (resumed && openPadWhenReady && padReady) {
+            openPadWhenReady = false;
+            startActivity(new Intent(this, PhonePadActivity.class));
+        } else if (!active && !status.isEmpty()) openPadWhenReady = false;
         resume.setVisibility(pointer.phase == PointerService.Phase.PAUSED ? View.VISIBLE : View.GONE);
         connectionOptions.setVisibility(target == null && paired && !active ? View.VISIBLE : View.GONE);
-        aimTest.setVisibility(target == null ? View.VISIBLE : View.GONE);
-        recenter.setVisibility(target == null ? View.VISIBLE : View.GONE);
-        fineAim.setVisibility(target == null ? View.VISIBLE : View.GONE);
-        flipTip.setText(target == null ? getString(R.string.flip_tip)
+        boolean puckControls = target == null && !newPhone;
+        aimTest.setVisibility(puckControls ? View.VISIBLE : View.GONE);
+        recenter.setVisibility(puckControls ? View.VISIBLE : View.GONE);
+        fineAim.setVisibility(puckControls ? View.VISIBLE : View.GONE);
+        flipTip.setText(puckControls ? getString(R.string.flip_tip)
                 : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.");
         if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
     }
