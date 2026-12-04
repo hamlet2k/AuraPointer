@@ -8,6 +8,9 @@ import android.security.keystore.KeyProperties;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.math.BigInteger;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
@@ -79,6 +82,29 @@ final class PuckConnection implements AutoCloseable {
     }
 
     boolean pair(int port, String code) throws Exception { return manager.pair(host, port, code); }
+
+    String controllerAction(boolean leaving, java.util.UUID phoneId, java.util.UUID sessionId) throws Exception {
+        String call = "exec:content call --uri content://" + ControllerProvider.AUTHORITY
+                + " --method " + (leaving ? "leave" : "poll") + " --arg " + phoneId + "_" + sessionId;
+        try (AdbStream stream = manager.openStream(call)) {
+            byte[] buffer = new byte[160];
+            ByteArrayOutputStream reply = new ByteArrayOutputStream();
+            while (reply.size() < 512) {
+                int count = stream.read(buffer, 0, buffer.length);
+                if (count <= 0) break;
+                reply.write(buffer, 0, count);
+                String line = reply.toString(StandardCharsets.UTF_8.name());
+                if (line.contains("\n")) {
+                    if (leaving) return "leave";
+                    for (String action : new String[]{"wait", "start", "stop", "busy"}) {
+                        if (line.trim().equals("Result: Bundle[{action=" + action + "}]")) return action;
+                    }
+                    break;
+                }
+            }
+            throw new IOException("Controller selector unavailable");
+        }
+    }
 
     static String mouseCommand(boolean phone, String owner) {
         if (!owner.matches("[0-9a-f]{1,64}")) throw new IllegalArgumentException("Invalid controller fingerprint");

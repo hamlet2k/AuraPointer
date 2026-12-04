@@ -118,10 +118,10 @@ public final class AdvancedActivity extends Activity {
         code.setEnabled(!busy);
         if (!phone) {
             help.setText(xr ? "Aim with the puck and click with its touchpad. Start this controller from the puck’s main screen."
-                    : "To use the puck, stop the phone pointer and tap Start pointer on the puck. Both devices remember their pairing.");
+                    : "On the Aura, choose Aura puck under Track with to switch back to wrist aiming.");
             sourceAction.setText(getSharedPreferences("local_pairing", 0).getBoolean("paired", false) ? "Go to puck controls" : "Pair this puck");
         } else if (xr) {
-            help.setText("On your phone, open Aura Pointer and choose Pair with Aura. Find the ports and pairing code in this puck’s Wireless debugging settings. Start the phone pointer on the phone.");
+            help.setText("On your phone, open Aura Pointer and choose Pair with Aura. Find the ports and pairing code in this puck’s Wireless debugging settings. After pairing, choose Phone under Track with on the puck.");
             sourceAction.setText("Open Wireless debugging");
         } else if (started) {
             help.setText(remote ? "Use this phone’s trackpad to click, drag or scroll on the Aura." : "Stop wrist control before starting the phone pointer.");

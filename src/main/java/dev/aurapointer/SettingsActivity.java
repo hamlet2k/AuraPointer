@@ -27,6 +27,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private InputManager input;
     private TextView session;
     private TextView detail;
+    private ControllerSelector selector;
     private Button run, resume, connectionOptions, aimTest, openPad;
     private boolean openPadWhenReady, resumed;
     private TextView fineAim, recenter, flipTip;
@@ -74,6 +75,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         mark.setBounds(0, 0, dp(32), dp(32));
         title.setCompoundDrawablesRelative(mark, null, null, null);
         title.setCompoundDrawablePadding(dp(10));
+        if (RemoteTarget.isXr(this)) {
+            selector = new ControllerSelector(this, state, this::showSession);
+            addSpaced(pointer, selector, 10);
+        }
         session = label(pointer, "", 18, R.color.mint);
         session.setPadding(0, dp(12), 0, 0);
         detail = label(pointer, "", 16, R.color.muted);
@@ -87,7 +92,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                 openPadWhenReady = false;
                 stopService(service);
             }
-            else if (RemoteTarget.ready(this)) {
+            else if (selector != null && RemoteTarget.active(this) == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
+                selector.choosePhoneStop();
+            } else if (RemoteTarget.ready(this)) {
                 openPadWhenReady = RemoteTarget.active(this) != null;
                 startForegroundService(service);
             } else startActivity(new Intent(this, RemoteTarget.needsPhoneSetup(this) ? AdvancedActivity.class : PairActivity.class));
@@ -173,6 +180,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onStart() {
         super.onStart();
+        if (selector != null) selector.listen(true);
         input.registerInputDeviceListener(this, null);
         IntentFilter filter = new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
@@ -182,6 +190,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     @Override protected void onStop() {
+        if (selector != null) selector.listen(false);
         input.unregisterInputDeviceListener(this);
         unregisterReceiver(changes);
         super.onStop();
@@ -190,6 +199,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (selector == null) PhoneStandby.screen(this, true);
         flipControl.setChecked(new PointerSettings(this).flipEnabled());
         showSession();
         offerTileAfterPairing();
@@ -205,12 +215,21 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onPause() {
         resumed = false;
+        if (selector == null) PhoneStandby.screen(this, false);
         super.onPause();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean("open_pad", openPadWhenReady);
+        if (selector != null) selector.save(state);
+    }
+
+    void startPhonePointer() {
+        if (resumed && RemoteTarget.active(this) != null && !PointerService.session.started()) {
+            openPadWhenReady = true;
+            startForegroundService(new Intent(this, PointerService.class));
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -250,6 +269,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         boolean active = pointer.started();
         boolean peer = !active && target == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
         boolean newPhone = RemoteTarget.needsPhoneSetup(this);
+        run.setVisibility(View.VISIBLE);
         if (peer) {
             session.setText("External phone active");
             detail.setText("To switch controllers, stop the pointer on the phone and start it here.");
@@ -302,6 +322,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         flipTip.setText(puckControls ? getString(R.string.flip_tip)
                 : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.");
         if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
+        if (selector != null && target == null) selector.render(paired, peer, legacy, session, detail, run);
     }
 
     @Override public void onInputDeviceAdded(int id) { showSession(); }

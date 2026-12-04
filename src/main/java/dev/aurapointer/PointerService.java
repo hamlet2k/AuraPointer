@@ -112,6 +112,7 @@ public final class PointerService extends Service {
                 new NotificationChannel(CHANNEL, "Wrist pointer", NotificationManager.IMPORTANCE_LOW));
         startForeground(NOTIFICATION, notification("Starting wrist control"));
         announce(Phase.CONNECTING, target == null ? "Connecting to this puck…" : "Connecting to " + target.address + "…");
+        if (target != null) PhoneStandby.service(this, true);
         thread = new HandlerThread("Aura wrist pointer");
         thread.start();
         worker = new Handler(thread.getLooper());
@@ -337,6 +338,7 @@ public final class PointerService extends Service {
 
     @Override public void onDestroy() {
         stopping = true;
+        if (target != null) PhoneStandby.service(this, false);
         stopMonitoring();
         padOutput = null;
         if (target != null) getSharedPreferences("phone_pointer", 0).edit().remove("session_requested").remove("use_hands").apply();

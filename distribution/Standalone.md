@@ -25,7 +25,7 @@ If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Ba
 
 On the puck, choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores the puck’s 2.5× sensitivity, 75% acceleration and Balanced stabilization.
 
-## Experimental phone controller (0.13)
+## Experimental phone controller (0.14)
 
 Install the experimental APK on both the Aura and an Android phone with a rotation sensor. Connect them to the same Wi-Fi. On the phone, choose **Pair with Aura**. On the puck, **Advanced settings → External phone → Open Wireless debugging** shows where to get the Aura’s IP address and connection port. Copy both to the phone. On the Aura, choose **Pair device with pairing code**. Enter that dialog’s pairing port and six-digit code on the phone and choose **Pair with Aura**. Only the receiving Aura needs Wireless debugging.
 
@@ -37,7 +37,9 @@ Tap **Use hands** on the phone trackpad when you want to interact with the glass
 
 The trackpad keeps the phone screen awake while visible. You can lock it yourself. After unlocking, **Open trackpad** returns to the touch surface. If the receiving puck turns Wireless debugging off after locking or restarting, turn it on again on that puck. Your pairing usually survives. During an active session, the phone retries and looks up the current connection port at the saved Aura IP address. It also does this when you start a new session. If the Wi-Fi network blocks discovery, enter the port from the puck’s main Wireless debugging screen under **Advanced settings → External phone → Save connection**.
 
-Both controllers can stay paired. Start **one controller at a time** on the device you want to hold. To switch from the phone, tap **Stop phone pointer**, then **Start pointer** on the puck. To switch back, stop the puck pointer and tap **Start phone pointer** on the phone.
+On the Aura’s main screen, **Track with** appears the first time your paired phone connects. Choose **Aura puck** or **Phone** to start tracking with that device. You can also switch while pointing. The selected circle follows the controller that is actually driving the cursor.
+
+A previously paired phone shows **Phone · offline** when it is unavailable. Open Aura Pointer on the phone with both devices on the same Wi-Fi to make it selectable again. A running phone pointer stays selectable in the background. If you already paired with an earlier version, update both devices and open the app on the phone once.
 
 ## Update on the puck
 
