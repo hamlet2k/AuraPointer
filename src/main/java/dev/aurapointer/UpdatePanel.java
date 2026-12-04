@@ -30,11 +30,14 @@ final class UpdatePanel extends LinearLayout {
         this.owner = owner;
         cache = owner.getSharedPreferences("release_updates", Context.MODE_PRIVATE);
         setOrientation(VERTICAL);
+        LinearLayout row = new LinearLayout(owner);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        addView(row);
         status = new TextView(owner);
         status.setTextColor(owner.getColor(R.color.muted));
-        status.setTextSize(16);
+        status.setTextSize(13);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        addView(status);
+        row.addView(status, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         download = new Button(owner);
         download.setBackgroundResource(R.drawable.control_primary);
         download.setTextColor(owner.getColor(R.color.deep));
@@ -51,9 +54,10 @@ final class UpdatePanel extends LinearLayout {
         check = new Button(owner, null, android.R.attr.borderlessButtonStyle);
         check.setTextColor(owner.getColor(R.color.mint));
         check.setAllCaps(false);
+        check.setTextSize(13);
         check.setText("Check for updates");
         check.setOnClickListener(v -> checkNow());
-        addView(check);
+        row.addView(check, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         render();
     }
 

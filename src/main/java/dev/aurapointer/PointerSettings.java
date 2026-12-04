@@ -19,8 +19,8 @@ public final class PointerSettings {
         phone = !AuraHardware.isPuck();
     }
 
-    int speed() { return prefs.getInt(SPEED, phone ? 6 : 10); }
-    int boost() { return prefs.getInt(BOOST, phone ? 4 : 3); }
+    int speed() { return prefs.getInt(SPEED, phone ? PointerTuning.PHONE_DEFAULT.get(PointerTuning.SPEED) : 10); }
+    int boost() { return prefs.getInt(BOOST, phone ? PointerTuning.PHONE_DEFAULT.get(PointerTuning.BOOST) : 3); }
     boolean flipEnabled() { return prefs.getBoolean(FLIP_ENABLED, true); }
     void setFlipEnabled(boolean value) { prefs.edit().putBoolean(FLIP_ENABLED, value).apply(); }
     int stability() {
@@ -31,6 +31,17 @@ public final class PointerSettings {
     int thumbSpeed() { return prefs.getInt(THUMB_SPEED, 4); }
     void setThumbSpeed(int value) { prefs.edit().putInt(THUMB_SPEED, value).apply(); }
     void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
+
+    PointerTuning profile() { return new PointerTuning(speed(), boost(), stability(), thumbSpeed()); }
+
+    void applyTuning(PointerTuning edit, int mask) {
+        SharedPreferences.Editor e = prefs.edit();
+        if ((mask & 1 << PointerTuning.SPEED) != 0) e.putInt(SPEED, edit.get(PointerTuning.SPEED));
+        if ((mask & 1 << PointerTuning.BOOST) != 0) e.putInt(BOOST, edit.get(PointerTuning.BOOST));
+        if ((mask & 1 << PointerTuning.STABILITY) != 0) e.putInt(STABILITY, edit.get(PointerTuning.STABILITY));
+        if ((mask & 1 << PointerTuning.THUMB) != 0) e.putInt(THUMB_SPEED, edit.get(PointerTuning.THUMB));
+        e.apply();
+    }
 
     void resetTuning() {
         prefs.edit().remove(SPEED).remove(BOOST).remove(STABILITY).remove(THUMB_SPEED).apply();

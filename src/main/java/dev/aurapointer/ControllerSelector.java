@@ -70,6 +70,7 @@ final class ControllerSelector extends LinearLayout {
     }
 
     void choosePhoneStop() { choose(Choice.STOP); }
+    boolean switching() { return pending != null; }
 
     private void choose(Choice choice) {
         if (pending != null) return;

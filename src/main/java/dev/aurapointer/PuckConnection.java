@@ -84,9 +84,15 @@ final class PuckConnection implements AutoCloseable {
 
     boolean pair(int port, String code) throws Exception { return manager.pair(host, port, code); }
 
-    String controllerAction(boolean leaving, java.util.UUID phoneId, java.util.UUID sessionId) throws Exception {
+    String controllerAction(boolean leaving, java.util.UUID phoneId, java.util.UUID sessionId,
+                            PointerTuning profile, long acknowledged, Integer wheel, long wheelAck) throws Exception {
         String call = "exec:content call --uri content://" + ControllerProvider.AUTHORITY
                 + " --method " + (leaving ? "leave" : "poll") + " --arg " + phoneId + "_" + sessionId;
+        if (!leaving && profile != null) call += " --extra profile:s:" + profile.encode() + " --extra ack:l:" + acknowledged;
+        if (!leaving && profile != null) {
+            call += " --extra wheelAck:l:" + wheelAck;
+            if (wheel != null) call += " --extra wheel:i:" + wheel;
+        }
         try (AdbStream stream = manager.openStream(call)) {
             byte[] buffer = new byte[160];
             ByteArrayOutputStream reply = new ByteArrayOutputStream();
@@ -100,6 +106,9 @@ final class PuckConnection implements AutoCloseable {
                     for (String action : new String[]{"wait", "start", "stop", "busy"}) {
                         if (line.trim().equals("Result: Bundle[{action=" + action + "}]")) return action;
                     }
+                    java.util.regex.Matcher tune = java.util.regex.Pattern.compile(
+                            "Result: Bundle\\[\\{action=(tune-[0-9]{1,19}-[0-9]{1,2}-[0-9.]{7,11}|wheel-[0-9]{1,19}-[0-9]{1,2})\\}\\]").matcher(line.trim());
+                    if (tune.matches()) return tune.group(1);
                     break;
                 }
             }
@@ -143,10 +152,18 @@ final class PuckConnection implements AutoCloseable {
     }
 
     private String readCommand(String command) throws Exception {
+        return readCommand(command, null, 8000);
+    }
+
+    private String readCommand(String command, String stdin, long timeoutMs) throws Exception {
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Runnable timeout = Thread.currentThread()::interrupt;
-        main.postDelayed(timeout, 8000);
+        main.postDelayed(timeout, timeoutMs);
         try (AdbStream stream = manager.openStream("exec:" + command + "; printf '\\nEND\\n'")) {
+            if (stdin != null) {
+                byte[] data = stdin.getBytes(StandardCharsets.US_ASCII);
+                stream.write(data, 0, data.length);
+            }
             ByteArrayOutputStream result = new ByteArrayOutputStream();
             byte[] bytes = new byte[128];
             int count;
@@ -165,6 +182,46 @@ final class PuckConnection implements AutoCloseable {
     void navigate(AuraNavigation action) throws Exception {
         if (LOOPBACK.equals(host) || !"ok".equals(readCommand(action.command + " && printf ok")))
             throw new IOException("Aura navigation unavailable");
+    }
+
+    boolean releasePuck() throws Exception {
+        return !LOOPBACK.equals(host) && "Result: Bundle[{released=true}]".equals(readCommand(
+                "content call --uri content://" + ControllerProvider.AUTHORITY + " --method releasePuck"));
+    }
+
+    // Only fixed shell operations and integer counts enter the command. User text travels on stdin.
+    void type(int backspaces, String insertion, boolean clipboard, boolean enter) throws Exception {
+        if (LOOPBACK.equals(host) || backspaces < 0 || backspaces > PhoneKeyboard.LIMIT
+                || insertion.length() > PhoneKeyboard.LIMIT || (!clipboard && PhoneKeyboard.needsPaste(insertion)))
+            throw new IllegalArgumentException();
+        StringBuilder script = new StringBuilder();
+        StringBuilder stdin = new StringBuilder();
+        if (clipboard) {
+            script.append("IFS= read -r encoded && content call --user \"$(am get-current-user)\" --uri content://")
+                    .append(ControllerProvider.AUTHORITY).append(" --method keyboardClip --arg \"$encoded\" ")
+                    .append("| grep -Fqx 'Result: Bundle[{copied=true}]' && ");
+            stdin.append(android.util.Base64.encodeToString(insertion.getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)).append('\n');
+        }
+        if (backspaces > 0) {
+            script.append("cmd input keyevent");
+            for (int i = 0; i < backspaces; i++) script.append(" 67");
+            script.append(" && ");
+        }
+        if (clipboard) script.append("cmd input keyevent KEYCODE_PASTE && ");
+        else if (!insertion.isEmpty()) {
+            // Android's input text command treats a literal %s within a single argument as a space.
+            for (String part : insertion.split("(?<=%)(?=s)")) {
+                stdin.append(android.util.Base64.encodeToString(part.getBytes(StandardCharsets.US_ASCII), android.util.Base64.NO_WRAP)).append('\n');
+            }
+            stdin.append('\n');
+            script.append("while IFS= read -r encoded && [ -n \"$encoded\" ]; do ")
+                    .append("text=$(printf %s \"$encoded\" | base64 -d) && cmd input text \"$text\" || exit 1; done && ");
+        }
+        if (enter) script.append("cmd input keyevent KEYCODE_ENTER && ");
+        script.append("printf ok");
+        long timeoutMs = 8000L + 500L * (backspaces + (clipboard ? 1 : insertion.length()));
+        if (!"ok".equals(readCommand(script.toString(), stdin.length() == 0 ? null : stdin.toString(), timeoutMs)))
+            throw new IOException("Keyboard input was interrupted");
     }
 
     enum Speed {

@@ -31,9 +31,19 @@ public final class PointerService extends Service {
     static final String USE_HANDS = "dev.aurapointer.USE_HANDS";
     static final String RECENTER = "dev.aurapointer.RECENTER";
     static final String HANDOFF = "dev.aurapointer.HANDOFF";
+    static final String START_FROM_PHONE = "dev.aurapointer.START_FROM_PHONE";
     static final String NAVIGATE = "dev.aurapointer.NAVIGATE";
     private final java.util.concurrent.ExecutorService navigation = java.util.concurrent.Executors.newSingleThreadExecutor();
     static volatile PhoneTrackpad.Output padOutput;
+    private static volatile PuckConnection phoneKeyboard;
+    static PuckConnection keyboardConnection() {
+        Phase phase = session.phase;
+        return phase == Phase.RUNNING || phase == Phase.PAUSED ? phoneKeyboard : null;
+    }
+    static boolean ownsPhoneMouse() {
+        Session state = session;
+        return phoneKeyboard != null && (state.running() || state.canResume());
+    }
     enum Phase { STOPPED, CONNECTING, RUNNING, PAUSED, HANDS }
     static final class Session {
         final Phase phase;
@@ -66,6 +76,7 @@ public final class PointerService extends Service {
     private volatile Thread receiverMonitor;
     private volatile AdbStream mouse;
     private long handoffUntil;
+    private boolean requestPuckRelease;
     private WristMotion motion;
     private PhoneMouse phoneMouse;
     private volatile RemoteTarget target;
@@ -131,6 +142,7 @@ public final class PointerService extends Service {
         target = RemoteTarget.active(this);
         if (target == null && (intent == null || !AuraHardware.isPuck())) { stopSelf(); return START_NOT_STICKY; }
         recoverPhone = intent == null;
+        requestPuckRelease = target != null && intent != null && START_FROM_PHONE.equals(intent.getAction());
         if (intent != null && HANDOFF.equals(intent.getAction()))
             handoffUntil = SystemClock.elapsedRealtime() + 24_000;
         if (target != null) {
@@ -176,12 +188,20 @@ public final class PointerService extends Service {
                     mouse = connection.openMouse();
                     break;
                 } catch (PuckConnection.ControllerBusy busy) {
+                    if (requestPuckRelease) {
+                        requestPuckRelease = false;
+                        if (!busy.sameController && connection.releasePuck()) {
+                            handoffUntil = SystemClock.elapsedRealtime() + 24_000;
+                            main.post(() -> { if (!stopping) announce(Phase.CONNECTING, "Switching from Aura puck to phone…"); });
+                        }
+                    }
                     // InputManager can drop a device before the receiver releases its exclusive lock.
                     if (SystemClock.elapsedRealtime() >= handoffUntil) throw busy;
                     SystemClock.sleep(250);
                 }
             }
             if (stopping) return;
+            requestPuckRelease = false;
             handoffUntil = 0;
             write(registerMouse(target != null));
             long deadline = SystemClock.elapsedRealtime() + 4000;
@@ -219,6 +239,7 @@ public final class PointerService extends Service {
                     if (stopping || mouse != connected) return;
                     phoneMouse.send(pressed, x, y, wheel);
                 });
+                phoneKeyboard = connection;
             }
             if (paused) motion.setPaused(true);
             else trackingChanged(false);
@@ -233,7 +254,7 @@ public final class PointerService extends Service {
             }
         } catch (Exception e) {
             disconnected(target == null ? "Connection failed. Check Wireless debugging, the connection port, and this app’s pairing."
-                    : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Advanced settings.");
+                    : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Connection options.");
         }
     }
 
@@ -329,6 +350,7 @@ public final class PointerService extends Service {
         if (!recoverPhone) { fail(message); return; }
         stopMonitoring();
         padOutput = null;
+        phoneKeyboard = null;
         phoneMouse = null;
         worker.removeCallbacksAndMessages(null);
         if (motion != null) getSystemService(SensorManager.class).unregisterListener(motion);
@@ -388,6 +410,7 @@ public final class PointerService extends Service {
         if (target != null) PhoneStandby.service(this, false);
         stopMonitoring();
         padOutput = null;
+        phoneKeyboard = null;
         if (target != null) getSharedPreferences("phone_pointer", 0).edit().remove("session_requested").remove("use_hands").apply();
         if (phoneWake != null && phoneWake.isHeld()) phoneWake.release();
         if (worker != null) worker.post(() -> {

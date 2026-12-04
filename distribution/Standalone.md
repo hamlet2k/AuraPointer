@@ -4,7 +4,7 @@ Download **AuraPointer.apk** from the [Aura Pointer website](https://aura-pointe
 
 ## Pair on the puck
 
-1. Connect the puck to Wi-Fi and choose **Pair this puck** in Aura Pointer.
+1. Connect the puck to Wi-Fi. In the experimental build, open **Connection options → Aura puck**. In the public release, choose **Pair this puck**.
 2. If Aura Pointer shows **Enable Developer options**, tap it to open **About this device**. Tap **Build number** seven times, confirm your screen lock if asked, and return to Aura Pointer. Choose **Open Wireless debugging** and turn it on.
 3. Choose **Pair device with pairing code**. Keep that dialog open alongside Aura Pointer. Enter the six-digit code and the pairing port shown in the dialog. The app fills the port automatically when discovery succeeds.
 4. Tap **Pair this puck**. Successful pairing returns you to the main screen. If automatic connection discovery is unavailable, open **Connection options** and enter the port shown on the main Wireless debugging page.
@@ -25,23 +25,33 @@ If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Ba
 
 On the puck, choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores the puck’s 2.5× sensitivity, 75% acceleration and Balanced stabilization.
 
-## Experimental phone controller (0.16)
+## Experimental phone controller (0.17)
 
-Install the same experimental APK on the Aura puck and an Android phone with a rotation sensor. The app recognizes the puck automatically. Connect both devices to the same Wi-Fi. On the phone, choose **Pair with Aura**. On the puck, **Advanced settings → External phone → Open Wireless debugging** shows where to get the Aura’s IP address and connection port. Copy both to the phone. On the Aura, choose **Pair device with pairing code**. Enter that dialog’s pairing port and six-digit code on the phone and choose **Pair with Aura**. Only the receiving Aura needs Wireless debugging. After pairing, use **Phone connection** on the phone to edit the connection or pair again.
+Install the same experimental APK on the Aura puck and an Android phone with a rotation sensor. The app recognizes the puck automatically. Connect both devices to the same Wi-Fi. On the phone, choose **Pair with Aura**. On the puck, **Connection options → External phone → Open Wireless debugging** shows where to get the Aura’s IP address and connection port. Copy both to the phone. On the Aura, choose **Pair device with pairing code**. Enter that dialog’s pairing port and six-digit code on the phone and choose **Pair with Aura**. Only the receiving Aura needs Wireless debugging. After pairing, use **Connection options** on the phone to edit the connection or pair again.
 
 Tap **Start phone pointer** on the phone. The trackpad opens when the connection is ready. Aim with the phone’s top edge, slide one finger for fine movement, tap to click, hold to press, hold and slide to drag, or slide two fingers to scroll. Look where you want the cursor and tap **Recenter** to send the Aura’s shake-to-recenter gesture. The trackpad and Recenter also work while wrist aiming is paused.
 
-Tap **Start menu** to open the launcher on the Aura. Swipe up on the pad with three fingers for **Recent apps**, or down with three fingers for **Quick Settings**. For **Back**, start one finger just inside the left or right edge of the trackpad and swipe toward the middle.
+Tap **Start menu** to open the launcher on the Aura. With one finger on either mint mark halfway down the sides of the phone trackpad, swipe inward for **Back**, up for **Recent apps**, or down for **Quick Settings**. Lift your finger to finish. Outside the marked section, the phone keeps its normal system edge gestures.
 
-**Thumb speed** adjusts one-finger movement on the phone. The default is 1×. For scrolling, open **Aura system speeds** and choose **Save on Aura**. On the phone this edits the Aura’s mouse scrolling speed, shared with other mice. On the puck the same page edits the system thumb and scroll speeds for the puck’s built-in trackpad.
+Three fingers up or down in the middle of the pad also open Recent apps or Quick Settings on phones that pass those gestures to apps. If your phone takes a screenshot or opens another system feature, use a side mark with one finger. Both methods keep two-finger scrolling available.
+
+To type, select a text field in the glasses, then tap **Keyboard** on the phone trackpad. Use your usual phone keyboard. Text, corrections, Backspace and Enter go to the focused Aura field. Choose **Done** to return to the trackpad. To type accents, emoji or other Unicode text, turn on **Allow Unicode paste** in the keyboard dialog. This replaces the Aura clipboard with the text being pasted and requires 0.17 on the puck. Regular typing works with a 0.16 puck.
+
+**Thumb speed** adjusts one-finger movement on the phone. The default is 1×. **System speeds**, below the app sliders, changes settings across Aura apps. With the puck selected, adjust built-in touchpad movement and scrolling. With the phone selected, adjust mouse scrolling, which other connected mice also share. Choose **Save on Aura** to apply the system changes.
 
 You can slide your thumb while aiming with your wrist. Both movements add to the same cursor. The phone defaults to **1.5× sensitivity**, **100% acceleration**, and **Strong stabilization**. Choose **Reset to defaults** on the phone to try these values after tuning it yourself.
 
-Tap **Use hands** on the phone trackpad when you want to interact with the glasses using your hands. The phone stays connected and pauses motion, touch and flip gestures until you select **Resume phone pointer**. To pause only wrist aiming and keep the trackpad active, use the usual flip gesture.
+Tap the **hand** in the phone toolbar to use your hands in the glasses. The phone stays connected. A large hand appears in the middle of the trackpad. Tap it to resume wrist tracking. A flip pause shows a large **pause** symbol there instead. Tap that symbol or repeat the flip to resume. During a flip pause you can still use the rest of the pad for thumb control.
 
-The trackpad keeps the phone screen awake while visible. You can lock it yourself. After unlocking, **Open trackpad** returns to the touch surface. If the receiving puck turns Wireless debugging off after locking or restarting, turn it on again on that puck. Your pairing usually survives. During an active session, the phone retries and looks up the current connection port at the saved Aura IP address. It also does this when you start a new session. If the Wi-Fi network blocks discovery, enter the port from the puck’s main Wireless debugging screen under **Phone connection → Save connection** on the phone.
+Tap **?** at the top of the trackpad to see the gesture guide. Long-press a toolbar icon to see its name. The square ends the phone pointer session.
+
+The trackpad keeps the phone screen awake while visible. You can lock it yourself. After unlocking, **Open trackpad** returns to the touch surface. If the receiving puck turns Wireless debugging off after locking or restarting, turn it on again on that puck. Your pairing usually survives. During an active session, the phone retries and looks up the current connection port at the saved Aura IP address. It also does this when you start a new session. If the Wi-Fi network blocks discovery, enter the port from the puck’s main Wireless debugging screen under **Connection options → Save connection** on the phone.
 
 On the Aura’s main screen, **Track with** appears the first time your paired phone connects. Choose **Aura puck** or **Phone** to start tracking with that device. You can also switch while pointing. The selected circle follows the controller that is actually driving the cursor.
+
+You can also tap **Start phone pointer** on the paired phone while the puck is pointing. Aura Pointer stops its puck session, then selects the phone when the phone mouse is ready. This works while the Aura settings window is closed.
+
+The settings heading identifies the controller you are tuning. **Aura puck settings** uses the puck’s saved sensitivity, acceleration and stabilization. While the phone is driving, **Phone settings** shows those three values plus **Thumb speed** from the phone. Edits and **Reset to defaults** apply to that device, including changes made in the puck’s pointer test. Both devices need the experimental 0.17 build to tune the phone from the puck.
 
 A previously paired phone shows **Phone · offline** when it is unavailable. Open Aura Pointer on the phone with both devices on the same Wi-Fi to make it selectable again. A running phone pointer stays selectable in the background. If you already paired with an earlier version, update both devices and open the app on the phone once.
 

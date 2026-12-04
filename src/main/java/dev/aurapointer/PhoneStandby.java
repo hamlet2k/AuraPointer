@@ -53,6 +53,9 @@ final class PhoneStandby extends Thread {
 
     @Override public void run() {
         Runnable timeout = this::interrupt;
+        PointerSettings settings = new PointerSettings(app);
+        long acknowledged = 0, wheelAck = 0;
+        Integer lastWheel = null;
         int discoveredPort = 0;
         while (current == this) {
             RemoteTarget target = RemoteTarget.active(app);
@@ -71,16 +74,46 @@ final class PhoneStandby extends Thread {
                     while (current == this) {
                         main.postDelayed(timeout, 14_000);
                         String action;
-                        try { action = connection.controllerAction(false, phoneId, sessionId); }
+                        try {
+                            PointerTuning profile = PointerService.ownsPhoneMouse() ? settings.profile() : null;
+                            Integer wheel = null;
+                            if (profile != null) {
+                                try { wheel = connection.speed(PuckConnection.Speed.MOUSE_SCROLL); }
+                                catch (Exception unavailable) { if (current != this) break; }
+                            }
+                            if (wheel != null && !wheel.equals(lastWheel) && current == this)
+                                app.sendBroadcast(new Intent(PointerService.CHANGED).setPackage(app.getPackageName())
+                                        .putExtra("mouse_scroll", wheel.intValue()).putExtra("receiver", address));
+                            lastWheel = wheel;
+                            action = connection.controllerAction(false, phoneId, sessionId, profile, acknowledged, wheel, wheelAck);
+                        }
                         finally { main.removeCallbacks(timeout); }
-                        if ("busy".equals(action)) Thread.sleep(3_000);
+                        if (action.startsWith("tune-")) {
+                            String[] parts = action.split("-");
+                            long revision = Long.parseLong(parts[1]);
+                            int mask = Integer.parseInt(parts[2]);
+                            PointerTuning edit = PointerTuning.parse(parts[3]);
+                            if (current == this && PointerService.ownsPhoneMouse() && acknowledged != revision &&
+                                    edit != null && mask > 0 && mask <= PointerTuning.ALL) {
+                                settings.applyTuning(edit, mask);
+                                acknowledged = revision;
+                            }
+                        } else if (action.startsWith("wheel-")) {
+                            String[] parts = action.split("-");
+                            long revision = Long.parseLong(parts[1]);
+                            int speed = Integer.parseInt(parts[2]) - 7;
+                            if (current == this && PointerService.ownsPhoneMouse() && revision != wheelAck) {
+                                try { connection.setSpeed(PuckConnection.Speed.MOUSE_SCROLL, speed); }
+                                finally { wheelAck = revision; }
+                            }
+                        } else if ("busy".equals(action)) Thread.sleep(3_000);
                         else if (!"wait".equals(action)) main.post(() -> apply(action));
                     }
                 } finally {
                     if (current != this) {
                         Thread.interrupted();
                         main.postDelayed(timeout, 1_500);
-                        try { connection.controllerAction(true, phoneId, sessionId); }
+                        try { connection.controllerAction(true, phoneId, sessionId, null, 0, null, 0); }
                         finally { main.removeCallbacks(timeout); }
                     }
                 }

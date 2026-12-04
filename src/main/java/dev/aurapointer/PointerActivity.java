@@ -64,7 +64,7 @@ public final class PointerActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        field.cancelDwell();
+        if (field != null) field.cancelDwell();
         super.onPause();
     }
 

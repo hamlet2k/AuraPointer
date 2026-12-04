@@ -1,10 +1,17 @@
 package dev.aurapointer;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.WindowInsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
 
 /** A relative touchpad. Output is serialized with gyroscope input by the pointer service. */
@@ -15,10 +22,14 @@ final class PhoneTrackpad extends View {
     private final PointerSettings settings;
     private final float density;
     private final int slop;
+    private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect leftZone = new Rect(), rightZone = new Rect();
     private float startX, startY, lastX, lastY, remainderX, remainderY, scrollRemainder;
     private boolean touching, moved, held, multi;
     private int edge;
+    private boolean startedOnMark;
     private boolean threeFinger, navigationConsumed;
+    private AuraNavigation pendingNavigation;
     private float threeX, threeY, thumbGain;
     private final Runnable hold = this::beginHold;
 
@@ -29,10 +40,67 @@ final class PhoneTrackpad extends View {
         settings = new PointerSettings(context);
         density = getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mark.setColor(context.getColor(R.color.mint));
+        mark.setAlpha(175);
         setBackgroundResource(R.drawable.pointer_panel);
         setContentDescription("Aura trackpad");
         setClickable(true);
         setFocusable(true);
+    }
+
+    private void updateGestureZones() {
+        if (leftZone == null) return; // View can deliver visibility callbacks during construction.
+        int w = getWidth(), h = getHeight();
+        WindowInsets insets = getRootWindowInsets();
+        int leftInset = insets == null ? 0 : insets.getSystemGestureInsets().left;
+        int rightInset = insets == null ? 0 : insets.getSystemGestureInsets().right;
+        int half = Math.min(Math.round(80 * density), h / 3);
+        int top = h / 2 - half, bottom = h / 2 + half;
+        int inner = Math.round(16 * density), minimum = Math.round(32 * density);
+        leftZone.set(0, top, Math.min(w / 5, Math.max(minimum, leftInset + inner)), bottom);
+        rightZone.set(w - Math.min(w / 5, Math.max(minimum, rightInset + inner)), top, w, bottom);
+        List<Rect> requested = isEnabled() && isShown() && hasWindowFocus() && !leftZone.isEmpty()
+                ? Arrays.asList(new Rect(leftZone), new Rect(rightZone)) : Collections.emptyList();
+        if (!requested.equals(getSystemGestureExclusionRects())) setSystemGestureExclusionRects(requested);
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        updateGestureZones();
+    }
+
+    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        updateGestureZones();
+        return super.onApplyWindowInsets(insets);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        updateGestureZones();
+        if (!focused) cancelGesture();
+    }
+
+    @Override protected void onVisibilityChanged(View view, int visibility) {
+        super.onVisibilityChanged(view, visibility);
+        updateGestureZones();
+    }
+
+    @Override public void setEnabled(boolean enabled) {
+        if (enabled == isEnabled()) return;
+        super.setEnabled(enabled);
+        if (!enabled && touching) cancelGesture();
+        updateGestureZones();
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (!isEnabled() || leftZone.isEmpty()) return;
+        float halfWidth = 2 * density;
+        // Put the marks inside the touch surface so they also work away from the system edge.
+        float left = leftZone.right - 6 * density, right = rightZone.left + 6 * density;
+        canvas.drawRoundRect(left - halfWidth, leftZone.top, left + halfWidth, leftZone.bottom, halfWidth, halfWidth, mark);
+        canvas.drawRoundRect(right - halfWidth, rightZone.top, right + halfWidth, rightZone.bottom, halfWidth, halfWidth, mark);
     }
 
     private void beginHold() {
@@ -48,6 +116,8 @@ final class PhoneTrackpad extends View {
         if (held) output.send(0, 0, 0, 0);
         touching = moved = held = multi = false;
         threeFinger = navigationConsumed = false;
+        pendingNavigation = null;
+        startedOnMark = false;
         edge = 0;
         remainderX = remainderY = scrollRemainder = 0;
         setPressed(false);
@@ -63,6 +133,11 @@ final class PhoneTrackpad extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (!isEnabled()) return false;
+        if ((e.getFlags() & MotionEvent.FLAG_CANCELED) != 0 || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+            cancelGesture();
+            return true;
+        }
+        if (e.getActionMasked() != MotionEvent.ACTION_DOWN && !touching) return false;
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -71,7 +146,10 @@ final class PhoneTrackpad extends View {
                 startX = lastX = x;
                 startY = lastY = y;
                 thumbGain = 1.6f * settings.thumbSpeed() / 4f;
-                if (getWidth() > 0) {
+                startedOnMark = leftZone.contains((int)x, (int)y) || rightZone.contains((int)x, (int)y);
+                if (startedOnMark) {
+                    edge = x < getWidth() / 2f ? 1 : -1;
+                } else if (getWidth() > 0) {
                     float band = Math.min(28 * density, getWidth() / 5f);
                     edge = x < band ? 1 : x > getWidth() - band ? -1 : 0;
                 }
@@ -80,6 +158,7 @@ final class PhoneTrackpad extends View {
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
                 removeCallbacks(hold);
+                pendingNavigation = null;
                 if (held) output.send(0, 0, 0, 0);
                 held = false;
                 multi = true;
@@ -120,10 +199,9 @@ final class PhoneTrackpad extends View {
                     if (!navigationConsumed) moveFinger(x, y);
                     if (!navigationConsumed && touching && !held && !moved) performClick();
                 }
+                AuraNavigation completed = pendingNavigation;
                 cancelGesture();
-                return true;
-            case MotionEvent.ACTION_CANCEL:
-                cancelGesture();
+                if (completed != null) navigate.accept(completed);
                 return true;
             default: return true;
         }
@@ -135,7 +213,7 @@ final class PhoneTrackpad extends View {
         float dx = (e.getX() + e.getX(1) + e.getX(2)) / 3f - threeX;
         if (Math.abs(dy) >= 48 * density && Math.abs(dy) > 1.5f * Math.abs(dx)) {
             navigationConsumed = true;
-            navigate.accept(dy < 0 ? AuraNavigation.RECENTS : AuraNavigation.QUICK_SETTINGS);
+            pendingNavigation = dy < 0 ? AuraNavigation.RECENTS : AuraNavigation.QUICK_SETTINGS;
         }
     }
 
@@ -145,10 +223,17 @@ final class PhoneTrackpad extends View {
         float inward = (x - startX) * edge, vertical = Math.abs(y - startY);
         if (Math.max(Math.abs(inward), vertical) <= slop) return true;
         removeCallbacks(hold);
+        if (startedOnMark && vertical > 1.5f * Math.abs(inward)) {
+            if (vertical >= 48 * density) {
+                navigationConsumed = true;
+                pendingNavigation = y < startY ? AuraNavigation.RECENTS : AuraNavigation.QUICK_SETTINGS;
+            }
+            return true;
+        }
         if (inward <= 1.5f * vertical) { edge = 0; return false; }
         if (inward >= 48 * density) {
             navigationConsumed = true;
-            navigate.accept(AuraNavigation.BACK);
+            pendingNavigation = AuraNavigation.BACK;
         }
         return true;
     }
@@ -175,6 +260,7 @@ final class PhoneTrackpad extends View {
 
     @Override protected void onDetachedFromWindow() {
         cancelGesture();
+        setSystemGestureExclusionRects(Collections.emptyList());
         super.onDetachedFromWindow();
     }
 }

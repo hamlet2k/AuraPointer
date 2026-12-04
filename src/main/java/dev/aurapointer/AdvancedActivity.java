@@ -14,16 +14,12 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.TextView;
 
 public final class AdvancedActivity extends Activity {
     private LinearLayout card, form, pairingFields;
     private EditText address, connectPort, pairPort, code;
     private Button submit, replace, sourceAction;
-    private RadioGroup sources;
-    private RadioButton phoneOption, puckOption;
     private TextView help, status;
     private boolean pairing, busy;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -32,9 +28,14 @@ public final class AdvancedActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (AuraHardware.isPuck()) {
+            startActivity(new Intent(this, PairActivity.class));
+            finish();
+            return;
+        }
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(18));
-        page.addView(new ScreenHeader(this, AuraHardware.isPuck() ? "Advanced settings" : "Phone connection"));
+        page.addView(new ScreenHeader(this, "Connection options"));
         ScrollView scroll = new ScrollView(this);
         page.addView(scroll);
         LinearLayout center = column();
@@ -48,21 +49,11 @@ public final class AdvancedActivity extends Activity {
             if (r - l != or - ol) card.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
         });
         setContentView(page);
-        if (AuraHardware.isPuck()) {
-            text("Pointer controller", 21).setAccessibilityHeading(true);
-            sources = new RadioGroup(this);
-            sources.setOrientation(LinearLayout.HORIZONTAL);
-            card.addView(sources);
-            puckOption = sourceOption("Aura puck");
-            phoneOption = sourceOption("External phone");
-            sources.check(state != null && state.getBoolean("phone_view") ? phoneOption.getId() : puckOption.getId());
-        }
         help = text("", 16);
-        if (!AuraHardware.isPuck()) buildPhoneForm(state);
-        sourceAction = button("", this::openSource);
+        buildPhoneForm(state);
+        sourceAction = button("Open trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)));
         status = text("", 16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        if (sources != null) sources.setOnCheckedChangeListener((group, id) -> { status.setText(""); refresh(); });
         refresh();
     }
 
@@ -86,37 +77,8 @@ public final class AdvancedActivity extends Activity {
         replace = button("Pair again or change Aura", () -> { pairing = true; refresh(); });
     }
 
-    private RadioButton sourceOption(String label) {
-        RadioButton option = new RadioButton(this);
-        option.setId(View.generateViewId());
-        option.setText(label);
-        sources.addView(option);
-        return option;
-    }
-
-    private void openSource() {
-        if (!AuraHardware.isPuck()) {
-            startActivity(new Intent(this, PhonePadActivity.class));
-        } else if (phoneOption.isChecked()) {
-            PairActivity.openWirelessDebugging(this, status);
-        } else {
-            if (!RemoteTarget.ready(this)) startActivity(new Intent(this, PairActivity.class));
-            finish();
-        }
-    }
-
     private void refresh() {
         boolean started = PointerService.session.started();
-        if (AuraHardware.isPuck()) {
-            if (phoneOption.isChecked()) {
-                help.setText("On your phone, open Aura Pointer and choose Pair with Aura. Find the ports and pairing code in this puck’s Wireless debugging settings. After pairing, choose Phone under Track with on the puck.");
-                sourceAction.setText("Open Wireless debugging");
-            } else {
-                help.setText("Aim with the puck and click with its touchpad. Start this controller from the puck’s main screen.");
-                sourceAction.setText(RemoteTarget.ready(this) ? "Go to puck controls" : "Pair this puck");
-            }
-            return;
-        }
         form.setVisibility(started ? View.GONE : View.VISIBLE);
         address.setEnabled(pairing && !busy);
         connectPort.setEnabled(!busy);
@@ -126,7 +88,6 @@ public final class AdvancedActivity extends Activity {
         if (started) {
             help.setText(PointerService.session.phase == PointerService.Phase.CONNECTING
                     ? PointerService.session.message : "Use this phone’s trackpad to click, drag or scroll on the Aura.");
-            sourceAction.setText("Open trackpad");
         } else {
             help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the Aura, copy the IP address and connection port from Wireless debugging. Open Pair device with pairing code for the separate pairing port and six-digit code."
                     : "Turn on Wireless debugging on the receiving Aura. The phone looks up a changed port on the same Wi-Fi. If your network blocks discovery, enter the port shown on the Aura here.");
@@ -189,6 +150,7 @@ public final class AdvancedActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        if (form == null) return;
         IntentFilter filter = new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, filter);
@@ -196,16 +158,13 @@ public final class AdvancedActivity extends Activity {
     }
 
     @Override protected void onStop() {
-        unregisterReceiver(changes);
+        if (form != null) unregisterReceiver(changes);
         super.onStop();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        if (sources != null) {
-            state.putBoolean("phone_view", phoneOption.isChecked());
-            return;
-        }
+        if (form == null) return;
         state.putBoolean("pairing", pairing);
         state.putString("address", address.getText().toString());
         state.putString("port", connectPort.getText().toString());

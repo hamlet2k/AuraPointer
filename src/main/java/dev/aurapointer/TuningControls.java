@@ -1,7 +1,12 @@
 package dev.aurapointer;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.hardware.input.InputManager;
+import android.os.Build;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -12,65 +17,127 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
-/** The two screens edit the same live pointer settings, including in separate XR windows. */
-final class TuningControls extends LinearLayout implements SharedPreferences.OnSharedPreferenceChangeListener {
+/** Main and test windows follow the mouse that is actually registered on the Aura. */
+final class TuningControls extends LinearLayout implements SharedPreferences.OnSharedPreferenceChangeListener,
+        InputManager.InputDeviceListener {
     private final PointerSettings settings;
-    private final SeekBar sensitivity, acceleration, stabilization, thumb;
-    private final boolean compact;
+    private final boolean compact, puck;
+    private final SeekBar[] bars = new SeekBar[4];
+    private String bound;
+    private boolean switching;
+    private SystemSpeedControls systemSpeeds;
+    private final Runnable expiry = this::refresh;
+    private final BroadcastReceiver changes = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent.hasExtra("mouse_scroll") && systemSpeeds != null) {
+                RemoteTarget target = RemoteTarget.active(context);
+                if (target != null && target.address.equals(intent.getStringExtra("receiver")))
+                    systemSpeeds.phoneWheel(intent.getIntExtra("mouse_scroll", 8));
+            } else refresh();
+        }
+    };
 
     TuningControls(Context context, boolean compact) {
         super(context);
         this.compact = compact;
-        setOrientation(VERTICAL);
-        if (compact) {
-            TextView heading = label("Adjustments", 21, R.color.ink);
-            heading.setAccessibilityHeading(true);
-            heading.setPadding(0, 0, 0, Math.round(12 * getResources().getDisplayMetrics().density));
-            addView(heading);
-        }
+        puck = AuraHardware.isPuck();
         settings = new PointerSettings(context);
-        sensitivity = slider("Sensitivity", "Distance per wrist turn",
-                PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, settings.speed(),
-                value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0), settings::setSpeed);
-        acceleration = slider("Acceleration", "Extra speed on quick turns",
-                0, PointerSettings.MAX_BOOST, settings.boost(),
-                value -> (value * 25) + "%", settings::setBoost);
-        String[] levels = getResources().getStringArray(R.array.stability_levels);
-        stabilization = slider("Stabilization", "Reduce small wrist movements while aiming and tapping",
-                0, PointerSettings.MAX_STABILITY, settings.stability(),
-                value -> levels[value], settings::setStability);
-        thumb = AuraHardware.isPuck() ? null : slider("Thumb speed", "Distance per finger slide on the phone trackpad",
-                1, 12, settings.thumbSpeed(), value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
-                settings::setThumbSpeed);
-        Button reset = new Button(context);
-        reset.setText(R.string.reset_tuning);
-        reset.setOnClickListener(v -> settings.resetTuning());
-        LayoutParams resetLayout = new LayoutParams(compact ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT,
-                LayoutParams.WRAP_CONTENT);
-        resetLayout.gravity = Gravity.END;
-        addView(reset, resetLayout);
+        setOrientation(VERTICAL);
+        refresh();
+    }
+
+    void switching(boolean value) {
+        if (switching != value) { switching = value; refresh(); }
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         settings.registerListener(this);
+        if (puck) getContext().getSystemService(InputManager.class).registerInputDeviceListener(this, null);
+        IntentFilter filter = new IntentFilter(PointerService.CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
+        else getContext().registerReceiver(changes, filter);
         refresh();
     }
 
     @Override protected void onDetachedFromWindow() {
+        removeCallbacks(expiry);
+        getContext().unregisterReceiver(changes);
+        if (puck) getContext().getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         settings.unregisterListener(this);
         super.onDetachedFromWindow();
     }
 
-    @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-        refresh();
-    }
+    @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) { refresh(); }
+    @Override public void onInputDeviceAdded(int id) { refresh(); }
+    @Override public void onInputDeviceRemoved(int id) { refresh(); }
+    @Override public void onInputDeviceChanged(int id) { refresh(); }
 
     private void refresh() {
-        sensitivity.setProgress(settings.speed());
-        acceleration.setProgress(settings.boost());
-        stabilization.setProgress(settings.stability());
-        if (thumb != null) thumb.setProgress(settings.thumbSpeed());
+        boolean remote = puck && PointerService.hasMouse(getContext(), PointerService.PHONE_MOUSE);
+        ControllerProvider.PhoneProfile phone = remote ? ControllerProvider.phoneProfile() : null;
+        String id = switching ? "switching" : !remote ? "local" : phone == null ? "unavailable" : phone.session;
+        PointerTuning values = remote ? (phone == null ? null : phone.values) : settings.profile();
+        removeCallbacks(expiry);
+        if (phone != null && isAttachedToWindow()) postDelayed(expiry, ControllerProvider.remaining() + 100);
+        if (!id.equals(bound)) {
+            bound = id;
+            removeAllViews();
+            systemSpeeds = null;
+            java.util.Arrays.fill(bars, null);
+            String title = switching ? "Switching controllers…" : (remote || !puck ? "Phone settings" : "Aura puck settings");
+            TextView heading = label(title, 21, R.color.ink);
+            heading.setAccessibilityHeading(true);
+            heading.setPadding(0, 0, 0, Math.round(8 * getResources().getDisplayMetrics().density));
+            addView(heading);
+            if (switching) return;
+            if (values == null) {
+                addView(label("Waiting for the phone’s settings. Both devices need version 0.17 or later.", 15, R.color.muted));
+                return;
+            }
+            buildControls(phone, values);
+            systemSpeeds = new SystemSpeedControls(getContext(), phone);
+            addView(systemSpeeds);
+        }
+        if (systemSpeeds != null && phone != null) systemSpeeds.remote(phone);
+        if (values != null) for (int i = 0; i < bars.length; i++)
+            if (bars[i] != null) bars[i].setProgress(values.get(i));
+    }
+
+    private void buildControls(ControllerProvider.PhoneProfile phone, PointerTuning values) {
+        bars[PointerTuning.SPEED] = slider("Sensitivity", "Distance per wrist turn",
+                PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, values.get(PointerTuning.SPEED),
+                value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
+                value -> save(phone, PointerTuning.SPEED, value));
+        bars[PointerTuning.BOOST] = slider("Acceleration", "Extra speed on quick turns",
+                0, PointerSettings.MAX_BOOST, values.get(PointerTuning.BOOST),
+                value -> (value * 25) + "%", value -> save(phone, PointerTuning.BOOST, value));
+        String[] levels = getResources().getStringArray(R.array.stability_levels);
+        bars[PointerTuning.STABILITY] = slider("Stabilization", "Reduce small wrist movements while aiming and tapping",
+                0, PointerSettings.MAX_STABILITY, values.get(PointerTuning.STABILITY),
+                value -> levels[value], value -> save(phone, PointerTuning.STABILITY, value));
+        if (!puck || phone != null)
+            bars[PointerTuning.THUMB] = slider("Thumb speed", "Distance per finger slide on the phone trackpad",
+                    1, 12, values.get(PointerTuning.THUMB), value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
+                    value -> save(phone, PointerTuning.THUMB, value));
+        Button reset = new Button(getContext());
+        reset.setText(R.string.reset_tuning);
+        reset.setOnClickListener(v -> save(phone, -1, 0));
+        LayoutParams params = new LayoutParams(compact ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT);
+        params.gravity = Gravity.END;
+        addView(reset, params);
+    }
+
+    private void save(ControllerProvider.PhoneProfile phone, int field, int value) {
+        if (!switching) {
+            if (phone != null) ControllerProvider.editPhone(getContext(), phone, field, value);
+            else if (!puck || !PointerService.hasMouse(getContext(), PointerService.PHONE_MOUSE)) {
+                if (field < 0) settings.resetTuning();
+                else settings.applyTuning(settings.profile().with(field, value), 1 << field);
+            }
+        }
+        refresh();
     }
 
     private SeekBar slider(String name, String hint, int min, int max, int current,

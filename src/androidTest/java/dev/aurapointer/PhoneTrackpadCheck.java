@@ -3,6 +3,7 @@ package dev.aurapointer;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
@@ -60,8 +61,9 @@ final class PhoneTrackpadCheck {
             check.require(check.reports.size() == 1 && check.buttons(0) == 0 && check.reports.get(0)[1] == 0
                     && check.reports.get(0)[2] == 0 && check.reports.get(0)[3] > 0, "two-finger scroll without click");
             test.runOnMainSync(() -> check.checkNavigation());
+            test.runOnMainSync(check::checkProtectedEdges);
             test.runOnMainSync(check::checkThumbSpeed);
-            result.putString("phone-trackpad", "Tap, fine movement, drag, scrolling, Back from both edges and three-finger navigation passed");
+            result.putString("phone-trackpad", "Pointer, scrolling, scoped edge exclusions, one- and three-finger navigation and gesture cancellation passed");
         } catch (RuntimeException error) {
             result.putString("error", error.toString());
         } finally {
@@ -117,6 +119,46 @@ final class PhoneTrackpadCheck {
         }
         require(reports.isEmpty() && navigation.equals(java.util.Arrays.asList(AuraNavigation.BACK, AuraNavigation.BACK,
                 AuraNavigation.RECENTS, AuraNavigation.QUICK_SETTINGS)), "one action per gesture without mouse input");
+    }
+
+    private void checkProtectedEdges() {
+        java.util.List<Rect> zones = pad.getSystemGestureExclusionRects();
+        require(zones.size() == 2, "two protected edges on active pad");
+        Rect left = zones.get(0), right = zones.get(1);
+        require(left.left == 0 && right.right == pad.getWidth() && left.right < right.left
+                && left.top > 0 && left.bottom < pad.getHeight()
+                && left.height() <= 2 * Math.round(80 * pad.getResources().getDisplayMetrics().density),
+                "only a short part of each edge is reserved");
+        reports.clear();
+        navigation.clear();
+        for (Rect zone : zones) {
+            for (int sign : new int[]{-1, 1}) {
+                int x = zone.centerX(), y = zone.centerY(), end = y + sign * zone.height();
+                one(MotionEvent.ACTION_DOWN, x, y);
+                int before = navigation.size();
+                one(MotionEvent.ACTION_MOVE, x, end);
+                require(navigation.size() == before, "navigation waits for release");
+                one(MotionEvent.ACTION_UP, x, end);
+                require(navigation.size() == before + 1 && navigation.get(before) ==
+                        (sign < 0 ? AuraNavigation.RECENTS : AuraNavigation.QUICK_SETTINGS), "single-finger side swipe");
+            }
+        }
+        navigation.clear();
+        int x = left.centerX(), y = left.centerY();
+        one(MotionEvent.ACTION_DOWN, x, y);
+        one(MotionEvent.ACTION_MOVE, x, y + left.height());
+        one(MotionEvent.ACTION_CANCEL, x, y + left.height());
+        one(MotionEvent.ACTION_DOWN, 80, 500);
+        two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 500);
+        fingers(MotionEvent.ACTION_POINTER_DOWN | (2 << 8), 3, 500);
+        fingers(MotionEvent.ACTION_MOVE, 3, 100);
+        fingers(MotionEvent.ACTION_CANCEL, 3, 100);
+        one(MotionEvent.ACTION_UP, 80, 100);
+        require(reports.isEmpty() && navigation.isEmpty(), "intercepted gestures emit no mouse or navigation action");
+        pad.setEnabled(false);
+        require(pad.getSystemGestureExclusionRects().isEmpty(), "hands mode releases edges");
+        pad.setEnabled(true);
+        require(pad.getSystemGestureExclusionRects().equals(zones), "active pad reclaims its edges");
     }
     private void require(boolean ok, String gesture) {
         if (!ok) throw new IllegalStateException("Unexpected reports for " + gesture);

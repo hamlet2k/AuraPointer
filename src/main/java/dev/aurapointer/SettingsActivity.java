@@ -28,7 +28,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private TextView session;
     private TextView detail;
     private ControllerSelector selector;
-    private Button run, resume, connectionOptions, openPad, advanced, speeds;
+    private TuningControls adjustments;
+    private LinearLayout aimingTips;
+    private Button run, resume, connectionOptions, openPad;
     private boolean openPadWhenReady, resumed;
     private Switch flipControl;
     private Button addTile;
@@ -95,6 +97,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                 selector.choosePhoneStop();
             } else if (RemoteTarget.ready(this)) {
                 openPadWhenReady = RemoteTarget.active(this) != null;
+                if (openPadWhenReady) service.setAction(PointerService.START_FROM_PHONE);
                 startForegroundService(service);
             } else startActivity(new Intent(this, AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class));
         });
@@ -107,12 +110,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         resume.setText(R.string.resume_pointer);
         resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
         addSpaced(pointer, resume, 4);
-        if (AuraHardware.isPuck()) {
-            connectionOptions = new Button(this);
-            connectionOptions.setText("Connection options");
-            connectionOptions.setOnClickListener(v -> startActivity(new Intent(this, PairActivity.class)));
-            addSpaced(pointer, connectionOptions, 8);
-        }
+        connectionOptions = new Button(this);
+        connectionOptions.setText("Connection options");
+        connectionOptions.setOnClickListener(v -> startActivity(new Intent(this,
+                AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class)));
+        addSpaced(pointer, connectionOptions, 8);
         if (Build.VERSION.SDK_INT >= 33) {
             addTile = new Button(this);
             addTile.setText(R.string.add_wrist_tile);
@@ -121,26 +123,19 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         }
 
         addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
-        updates = new UpdatePanel(this);
-        addSpaced(pointer, updates, 16);
-        advanced = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        advanced.setText(AuraHardware.isPuck() ? "Advanced settings" : "Phone connection");
-        advanced.setAllCaps(false);
-        advanced.setOnClickListener(v -> startActivity(new Intent(this, AdvancedActivity.class)));
-        pointer.addView(advanced, -2, -2);
 
-        tuning.addView(new TuningControls(this, false));
-        speeds = new Button(this);
-        speeds.setText("Aura system speeds");
-        speeds.setOnClickListener(v -> startActivity(new Intent(this, TrackpadSpeedsActivity.class)));
-        addSpaced(tuning, speeds, 8);
+        adjustments = new TuningControls(this, false);
+        tuning.addView(adjustments);
         if (AuraHardware.isPuck()) {
             Button aimTest = new Button(this);
             aimTest.setText(R.string.test_pointer_settings);
             aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
             addSpaced(tuning, aimTest, 8);
         }
-        TextView tips = label(tuning, getString(R.string.aiming_tips), 18, R.color.ink);
+        aimingTips = new LinearLayout(this);
+        aimingTips.setOrientation(LinearLayout.VERTICAL);
+        tuning.addView(aimingTips);
+        TextView tips = label(aimingTips, getString(R.string.aiming_tips), 18, R.color.ink);
         tips.setPadding(0, dp(12), 0, dp(4));
         PointerSettings pointerSettings = new PointerSettings(this);
         flipControl = new Switch(this);
@@ -148,16 +143,18 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         flipControl.setMinHeight(dp(48));
         flipControl.setChecked(pointerSettings.flipEnabled());
         flipControl.setOnCheckedChangeListener((button, checked) -> pointerSettings.setFlipEnabled(checked));
-        tuning.addView(flipControl);
-        label(tuning, AuraHardware.isPuck() ? getString(R.string.flip_tip)
+        aimingTips.addView(flipControl);
+        label(aimingTips, AuraHardware.isPuck() ? getString(R.string.flip_tip)
                 : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.", 16, R.color.muted);
         if (AuraHardware.isPuck()) {
-            label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
-            TextView fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
+            label(aimingTips, getString(R.string.recenter_tip), 16, R.color.muted);
+            TextView fineAim = label(aimingTips, getString(R.string.touchpad_tip), 16, R.color.muted);
             fineAim.setPadding(0, dp(4), 0, dp(4));
         }
 
         addSpaced(tuning, new WebLinkButton(this, R.string.support_label, R.string.support_url), 4);
+        updates = new UpdatePanel(this);
+        addSpaced(panel, updates, 4);
     }
 
     private int dp(int value) {
@@ -275,7 +272,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         boolean puck = AuraHardware.isPuck();
         boolean legacy = puck && PointerService.hasLegacyMouse(this);
         boolean paired = RemoteTarget.ready(this);
-        speeds.setEnabled(paired);
         PointerService.Session pointer = PointerService.session;
         String status = pointer.message;
         boolean active = pointer.started();
@@ -314,7 +310,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         }
         if (target != null) run.setText(active ? "Stop phone pointer" : "Start phone pointer");
         else if (!puck) run.setText("Pair with Aura");
-        else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
+        else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Connection options");
         run.setEnabled(!paired || active || (!peer && !legacy));
         boolean padReady = target != null && (pointer.running() || pointer.canResume());
         openPad.setVisibility(padReady ? View.VISIBLE : View.GONE);
@@ -324,10 +320,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         } else if (!active && !status.isEmpty()) openPadWhenReady = false;
         resume.setText(pointer.phase == PointerService.Phase.HANDS ? "Resume phone pointer" : getString(R.string.resume_pointer));
         resume.setVisibility(pointer.canResume() ? View.VISIBLE : View.GONE);
-        if (connectionOptions != null) connectionOptions.setVisibility(paired && !active ? View.VISIBLE : View.GONE);
-        advanced.setVisibility(puck || paired ? View.VISIBLE : View.GONE);
         if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
         if (selector != null) selector.render(paired, peer, legacy, session, detail, run);
+        connectionOptions.setVisibility(paired || (puck && (peer || run.getVisibility() == View.GONE)) ? View.VISIBLE : View.GONE);
+        boolean switching = selector != null && selector.switching();
+        adjustments.switching(switching);
+        aimingTips.setVisibility(peer || switching ? View.GONE : View.VISIBLE);
     }
 
     @Override public void onInputDeviceAdded(int id) { showSession(); }

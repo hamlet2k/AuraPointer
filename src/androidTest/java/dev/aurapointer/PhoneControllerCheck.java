@@ -38,6 +38,14 @@ final class PhoneControllerCheck {
             require(reopened.speed() == 20 && reopened.boost() == 1 && reopened.stability() == 0, "custom tuning lost");
             reopened.resetTuning();
             checkDefaults(reopened, phone);
+            PointerTuning original = reopened.profile();
+            PointerTuning edited = new PointerTuning(22, 8, 1, 11);
+            int mask = (1 << PointerTuning.STABILITY) | (1 << PointerTuning.THUMB);
+            reopened.applyTuning(edited, mask);
+            require(reopened.profile().equals(original.overlay(edited, mask)), "applying a phone edit changed another setting");
+            require(edited.equals(PointerTuning.parse(edited.encode())) && PointerTuning.parse("22.8.1.13") == null,
+                    "profile transport validation");
+            reopened.resetTuning();
 
             List<String> reports = new ArrayList<>();
             PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, w) ->
@@ -68,6 +76,10 @@ final class PhoneControllerCheck {
                     "1,0,0,0", "0,0,0,0", "0,2,3,0")), "unexpected mouse reports " + reports);
             checkTouchDuringRotation(test, reopened);
             checkRecenter(test);
+            require(PhoneKeyboard.commonPrefix("teh ", "the ") == 1, "correction erased the shared prefix");
+            require(PhoneKeyboard.commonPrefix("a\u0301", "a\u0300") == 0, "correction split a grapheme");
+            require(PhoneKeyboard.deletions("x\ud83d\ude42a\u0301", 1) == 2, "wrong number of Backspaces");
+            require(!PhoneKeyboard.needsPaste("100%s $5") && PhoneKeyboard.needsPaste("caf\u00e9"), "wrong typing mode");
             result.putString("phone-controller", "Combined travel, drag, hands mute, recenter, resume and device defaults passed");
         } catch (RuntimeException | InterruptedException error) {
             result.putString("error", error.toString());

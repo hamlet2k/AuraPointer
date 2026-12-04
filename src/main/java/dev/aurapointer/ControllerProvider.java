@@ -17,6 +17,63 @@ public final class ControllerProvider extends ContentProvider {
     private static final Object lock = new Object();
     private static String link, command;
     private static long lastPoll, commandUntil;
+    private static PointerTuning reported, wanted;
+    private static int editMask;
+    private static long revision;
+    private static Integer reportedWheel, requestedWheel;
+    private static long wheelRevision;
+
+    static final class PhoneProfile {
+        final String session;
+        final PointerTuning values;
+        final Integer wheel;
+        final boolean savingWheel;
+        PhoneProfile(String session, PointerTuning values) {
+            this.session = session;
+            this.values = values;
+            savingWheel = requestedWheel != null;
+            wheel = savingWheel ? requestedWheel : reportedWheel;
+        }
+    }
+
+    static PhoneProfile phoneProfile() {
+        synchronized (lock) {
+            if (!online() || reported == null) return null;
+            return new PhoneProfile(link, editMask == 0 ? reported : reported.overlay(wanted, editMask));
+        }
+    }
+
+    static boolean editPhone(Context context, PhoneProfile shown, int field, int value) {
+        synchronized (lock) {
+            PhoneProfile current = phoneProfile();
+            if (shown == null || current == null || !current.session.equals(shown.session) ||
+                    !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)) return false;
+            wanted = field < 0 ? PointerTuning.PHONE_DEFAULT : current.values.with(field, value);
+            editMask |= field < 0 ? PointerTuning.ALL : 1 << field;
+            revision = SystemClock.elapsedRealtimeNanos();
+            lock.notifyAll();
+        }
+        changed(context);
+        return true;
+    }
+
+    private static void clearProfile() {
+        reported = wanted = null;
+        reportedWheel = requestedWheel = null;
+        editMask = 0;
+    }
+
+    static boolean editWheel(Context context, String session, int speed) {
+        synchronized (lock) {
+            if (!online() || !session.equals(link) || reported == null || reportedWheel == null ||
+                    speed < -7 || speed > 7 || !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)) return false;
+            requestedWheel = speed;
+            wheelRevision = SystemClock.elapsedRealtimeNanos();
+            lock.notifyAll();
+        }
+        changed(context);
+        return true;
+    }
 
     @Override public boolean onCreate() { return true; }
 
@@ -51,6 +108,30 @@ public final class ControllerProvider extends ContentProvider {
     @Override public Bundle call(String method, String id, Bundle extras) {
         Context context = getContext();
         context.enforceCallingPermission(Manifest.permission.DUMP, "An authorized debugging connection is required");
+        if ("releasePuck".equals(method)) {
+            boolean available = AuraHardware.isPuck() && !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)
+                    && !PointerService.hasLegacyMouse(context);
+            if (available && PointerService.session.started()) context.stopService(new Intent(context, PointerService.class));
+            Bundle reply = new Bundle();
+            // The service may already be stopping while its exclusive mouse lock is still held.
+            reply.putBoolean("released", available);
+            return reply;
+        }
+        if ("keyboardClip".equals(method)) {
+            if (!AuraHardware.isPuck() || !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)
+                    || id == null || id.length() > PhoneKeyboard.LIMIT * 6) throw new IllegalArgumentException();
+            String text = new String(android.util.Base64.decode(id, android.util.Base64.NO_WRAP),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            if (text.isEmpty() || text.length() > PhoneKeyboard.LIMIT) throw new IllegalArgumentException();
+            android.content.ClipData clip = android.content.ClipData.newPlainText("Aura Pointer", text);
+            android.os.PersistableBundle flags = new android.os.PersistableBundle();
+            flags.putBoolean("android.content.extra.IS_SENSITIVE", true);
+            clip.getDescription().setExtras(flags);
+            context.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
+            Bundle copied = new Bundle();
+            copied.putBoolean("copied", true);
+            return copied;
+        }
         if (!AuraHardware.isPuck() || id == null || !id.matches("[a-f0-9-]{36}_[a-f0-9-]{36}"))
             throw new IllegalArgumentException("Invalid controller");
         Bundle result = new Bundle();
@@ -58,6 +139,7 @@ public final class ControllerProvider extends ContentProvider {
             if ("leave".equals(method)) {
                 if (id.equals(link)) {
                     link = command = null;
+                    clearProfile();
                     lock.notifyAll();
                     changed(context);
                 }
@@ -71,22 +153,45 @@ public final class ControllerProvider extends ContentProvider {
                 }
                 boolean joined = !online() || !id.equals(link);
                 if (!samePhone || !online()) command = null;
+                if (joined) clearProfile();
                 link = id;
                 lastPoll = SystemClock.elapsedRealtime();
+                PointerTuning profile = extras == null ? null : PointerTuning.parse(extras.getString("profile"));
+                boolean profileChanged = !java.util.Objects.equals(reported, profile);
+                if (profile == null) clearProfile();
+                else {
+                    reported = profile;
+                    int wheel = extras.getInt("wheel", 8);
+                    Integer nextWheel = wheel >= -7 && wheel <= 7 ? wheel : null;
+                    profileChanged |= !java.util.Objects.equals(reportedWheel, nextWheel);
+                    reportedWheel = nextWheel;
+                    if (requestedWheel != null && extras.getLong("wheelAck", 0) == wheelRevision) {
+                        requestedWheel = null;
+                        profileChanged = true;
+                    }
+                    if (editMask != 0 && extras.getLong("ack", 0) == revision) {
+                        editMask = 0;
+                        profileChanged = true;
+                    }
+                }
                 if (joined) {
                     lock.notifyAll();
                     remember(context);
                     changed(context);
-                }
+                } else if (profileChanged) changed(context);
                 long until = lastPoll + POLL_MS;
                 try {
                     long left;
-                    while (id.equals(link) && command == null && (left = until - SystemClock.elapsedRealtime()) > 0)
+                    while (id.equals(link) && command == null && editMask == 0 && requestedWheel == null &&
+                            (left = until - SystemClock.elapsedRealtime()) > 0)
                         lock.wait(left);
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 String action = "wait";
                 if (id.equals(link)) {
                     if (command != null && SystemClock.elapsedRealtime() < commandUntil) action = command;
+                    else if (editMask != 0)
+                        action = "tune-" + revision + "-" + editMask + "-" + wanted.encode();
+                    else if (requestedWheel != null) action = "wheel-" + wheelRevision + "-" + (requestedWheel + 7);
                     command = null;
                 }
                 result.putString("action", action);

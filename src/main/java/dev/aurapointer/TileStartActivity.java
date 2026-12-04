@@ -11,7 +11,9 @@ public final class TileStartActivity extends Activity {
         try {
             if (!PointerService.session.started() && RemoteTarget.ready(this)
                     && (!AuraHardware.isPuck() || !PointerService.hasLegacyMouse(this))) {
-                startForegroundService(new Intent(this, PointerService.class));
+                Intent start = new Intent(this, PointerService.class);
+                if (RemoteTarget.active(this) != null) start.setAction(PointerService.START_FROM_PHONE);
+                startForegroundService(start);
                 if (RemoteTarget.active(this) != null) {
                     startActivity(new Intent(this, SettingsActivity.class).setAction(SettingsActivity.OPEN_TRACKPAD)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));

@@ -15,6 +15,8 @@ import android.service.quicksettings.TileService;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
@@ -33,6 +35,7 @@ public final class PairActivity extends Activity {
     private TextView setupHint;
     private Button enableDeveloperOptions, openWireless;
     private boolean paired;
+    private RadioButton phoneConnection;
     private boolean observingDeveloperOptions;
     private final ContentObserver developerOptionsObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
         @Override public void onChange(boolean selfChange) { refreshSetup(); }
@@ -52,7 +55,7 @@ public final class PairActivity extends Activity {
         page.setBackgroundResource(R.color.surface);
         int pad = Math.round(18 * getResources().getDisplayMetrics().density);
         page.setPadding(pad, pad, pad, pad);
-        page.addView(new ScreenHeader(this, paired ? "Connection options" : "Pair Aura Pointer"));
+        page.addView(new ScreenHeader(this, "Connection options"));
         ScrollView scroll = new ScrollView(this);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout panel = new LinearLayout(this);
@@ -61,6 +64,11 @@ public final class PairActivity extends Activity {
         panel.setPadding(0, pad, 0, 0);
         scroll.addView(panel);
         setContentView(page);
+        RadioGroup connections = new RadioGroup(this);
+        connections.setOrientation(LinearLayout.HORIZONTAL);
+        panel.addView(connections);
+        RadioButton puckConnection = option(connections, "Aura puck");
+        phoneConnection = option(connections, "External phone");
         columns = new LinearLayout(this);
         panel.addView(columns);
         systemStep = card("Android settings");
@@ -119,8 +127,40 @@ public final class PairActivity extends Activity {
             }
             finish();
         });
+        LinearLayout external = card("Pair an external phone");
+        panel.addView(external, new LinearLayout.LayoutParams(-1, -2));
+        TextView phoneHelp = text(external, "On the phone, open Aura Pointer and choose Pair with Aura. "
+                + "Open Wireless debugging on this puck for its IP address and connection port. "
+                + "Choose Pair device with pairing code for the pairing port and six-digit code.", 17);
+        button(external, "Open Wireless debugging", () -> openWirelessDebugging(this, phoneHelp));
+        external.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
+        panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol) external.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
+        });
+        connections.setOnCheckedChangeListener((group, id) -> {
+            boolean phone = id == phoneConnection.getId();
+            columns.setVisibility(phone ? View.GONE : View.VISIBLE);
+            external.setVisibility(phone ? View.VISIBLE : View.GONE);
+            if (!phone) arrangeCards(panel.getWidth());
+        });
+        boolean phone = state == null ? PointerService.hasMouse(this, PointerService.PHONE_MOUSE) : state.getBoolean("phone_connection");
+        connections.check(phone ? phoneConnection.getId() : puckConnection.getId());
         pairingDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_PAIRING, pairPort);
         connectDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT, connectPort);
+    }
+
+    private RadioButton option(RadioGroup group, String label) {
+        RadioButton button = new RadioButton(this);
+        button.setId(View.generateViewId());
+        button.setText(label);
+        button.setMinHeight(dp(48));
+        group.addView(button);
+        return button;
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (phoneConnection != null) state.putBoolean("phone_connection", phoneConnection.isChecked());
     }
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
@@ -224,6 +264,7 @@ public final class PairActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        if (columns == null) return;
         try {
             getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
                     false, developerOptionsObserver);
@@ -237,7 +278,7 @@ public final class PairActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        refreshSetup();
+        if (columns != null) refreshSetup();
     }
 
     @Override protected void onStop() {
@@ -245,8 +286,8 @@ public final class PairActivity extends Activity {
             getContentResolver().unregisterContentObserver(developerOptionsObserver);
             observingDeveloperOptions = false;
         }
-        pairingDiscovery.stop();
-        connectDiscovery.stop();
+        if (pairingDiscovery != null) pairingDiscovery.stop();
+        if (connectDiscovery != null) connectDiscovery.stop();
         super.onStop();
     }
 
