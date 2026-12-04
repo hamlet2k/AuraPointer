@@ -28,9 +28,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private TextView session;
     private TextView detail;
     private ControllerSelector selector;
-    private Button run, resume, connectionOptions, aimTest, openPad;
+    private Button run, resume, connectionOptions, openPad, advanced;
     private boolean openPadWhenReady, resumed;
-    private TextView fineAim, recenter, flipTip;
     private Switch flipControl;
     private Button addTile;
     private UpdatePanel updates;
@@ -75,7 +74,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         mark.setBounds(0, 0, dp(32), dp(32));
         title.setCompoundDrawablesRelative(mark, null, null, null);
         title.setCompoundDrawablePadding(dp(10));
-        if (RemoteTarget.isXr(this)) {
+        if (AuraHardware.isPuck()) {
             selector = new ControllerSelector(this, state, this::showSession);
             addSpaced(pointer, selector, 10);
         }
@@ -92,12 +91,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                 openPadWhenReady = false;
                 stopService(service);
             }
-            else if (selector != null && RemoteTarget.active(this) == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
+            else if (selector != null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
                 selector.choosePhoneStop();
             } else if (RemoteTarget.ready(this)) {
                 openPadWhenReady = RemoteTarget.active(this) != null;
                 startForegroundService(service);
-            } else startActivity(new Intent(this, RemoteTarget.needsPhoneSetup(this) ? AdvancedActivity.class : PairActivity.class));
+            } else startActivity(new Intent(this, AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class));
         });
         pointer.addView(run);
         openPad = new Button(this);
@@ -108,10 +107,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         resume.setText(R.string.resume_pointer);
         resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
         addSpaced(pointer, resume, 4);
-        connectionOptions = new Button(this);
-        connectionOptions.setText("Connection options");
-        connectionOptions.setOnClickListener(v -> startActivity(new Intent(this, PairActivity.class)));
-        addSpaced(pointer, connectionOptions, 8);
+        if (AuraHardware.isPuck()) {
+            connectionOptions = new Button(this);
+            connectionOptions.setText("Connection options");
+            connectionOptions.setOnClickListener(v -> startActivity(new Intent(this, PairActivity.class)));
+            addSpaced(pointer, connectionOptions, 8);
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             addTile = new Button(this);
             addTile.setText(R.string.add_wrist_tile);
@@ -122,17 +123,19 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
         updates = new UpdatePanel(this);
         addSpaced(pointer, updates, 16);
-        Button advanced = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        advanced.setText("Advanced settings");
+        advanced = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        advanced.setText(AuraHardware.isPuck() ? "Advanced settings" : "Phone connection");
         advanced.setAllCaps(false);
         advanced.setOnClickListener(v -> startActivity(new Intent(this, AdvancedActivity.class)));
         pointer.addView(advanced, -2, -2);
 
         tuning.addView(new TuningControls(this, false));
-        aimTest = new Button(this);
-        aimTest.setText(R.string.test_pointer_settings);
-        aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
-        addSpaced(tuning, aimTest, 8);
+        if (AuraHardware.isPuck()) {
+            Button aimTest = new Button(this);
+            aimTest.setText(R.string.test_pointer_settings);
+            aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
+            addSpaced(tuning, aimTest, 8);
+        }
         TextView tips = label(tuning, getString(R.string.aiming_tips), 18, R.color.ink);
         tips.setPadding(0, dp(12), 0, dp(4));
         PointerSettings pointerSettings = new PointerSettings(this);
@@ -142,10 +145,13 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         flipControl.setChecked(pointerSettings.flipEnabled());
         flipControl.setOnCheckedChangeListener((button, checked) -> pointerSettings.setFlipEnabled(checked));
         tuning.addView(flipControl);
-        flipTip = label(tuning, getString(R.string.flip_tip), 16, R.color.muted);
-        recenter = label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
-        fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
-        fineAim.setPadding(0, dp(4), 0, dp(4));
+        label(tuning, AuraHardware.isPuck() ? getString(R.string.flip_tip)
+                : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.", 16, R.color.muted);
+        if (AuraHardware.isPuck()) {
+            label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
+            TextView fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
+            fineAim.setPadding(0, dp(4), 0, dp(4));
+        }
 
         addSpaced(tuning, new WebLinkButton(this, R.string.support_label, R.string.support_url), 4);
     }
@@ -238,7 +244,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     private void offerTileAfterPairing() {
-        if (Build.VERSION.SDK_INT < 33 || addTile == null || !hasWindowFocus()) return;
+        if (!AuraHardware.isPuck() || Build.VERSION.SDK_INT < 33 || addTile == null || !hasWindowFocus()) return;
         SharedPreferences prefs = getSharedPreferences("local_pairing", MODE_PRIVATE);
         if (!prefs.getBoolean(WristPointerTile.OFFER_AFTER_PAIRING, false)) return;
         prefs.edit().remove(WristPointerTile.OFFER_AFTER_PAIRING).apply();
@@ -262,13 +268,13 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     private void showSession() {
         RemoteTarget target = RemoteTarget.active(this);
-        boolean legacy = target == null && PointerService.hasLegacyMouse(this);
+        boolean puck = AuraHardware.isPuck();
+        boolean legacy = puck && PointerService.hasLegacyMouse(this);
         boolean paired = RemoteTarget.ready(this);
         PointerService.Session pointer = PointerService.session;
         String status = pointer.message;
         boolean active = pointer.started();
-        boolean peer = !active && target == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
-        boolean newPhone = RemoteTarget.needsPhoneSetup(this);
+        boolean peer = !active && puck && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
         run.setVisibility(View.VISIBLE);
         if (peer) {
             session.setText("External phone active");
@@ -294,16 +300,15 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             session.setText("Paired · Ready to start");
             detail.setText(target == null ? "After a puck restart, start the pointer here. Keep Wireless debugging on."
                     : "This phone controls the Aura at " + target.address + ".");
-        } else if (newPhone) {
+        } else if (!puck) {
             session.setText("Set up phone control");
-            detail.setText(RemoteTarget.saved(this) == null ? "Pair this phone with your Aura to use it as a pointer and trackpad."
-                    : "Choose the saved Aura connection to use this phone as its controller.");
+            detail.setText("Pair this phone with your Aura to use it as a pointer and trackpad.");
         } else {
             session.setText("Set up wrist control");
             detail.setText("Pair once on this puck to use its motion as the system mouse.");
         }
         if (target != null) run.setText(active ? "Stop phone pointer" : "Start phone pointer");
-        else if (newPhone) run.setText(RemoteTarget.saved(this) == null ? "Pair with Aura" : "Choose saved Aura");
+        else if (!puck) run.setText("Pair with Aura");
         else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
         run.setEnabled(!paired || active || (!peer && !legacy));
         boolean padReady = target != null && (pointer.running() || pointer.canResume());
@@ -314,15 +319,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         } else if (!active && !status.isEmpty()) openPadWhenReady = false;
         resume.setText(pointer.phase == PointerService.Phase.HANDS ? "Resume phone pointer" : getString(R.string.resume_pointer));
         resume.setVisibility(pointer.canResume() ? View.VISIBLE : View.GONE);
-        connectionOptions.setVisibility(target == null && paired && !active ? View.VISIBLE : View.GONE);
-        boolean puckControls = target == null && !newPhone;
-        aimTest.setVisibility(puckControls ? View.VISIBLE : View.GONE);
-        recenter.setVisibility(puckControls ? View.VISIBLE : View.GONE);
-        fineAim.setVisibility(puckControls ? View.VISIBLE : View.GONE);
-        flipTip.setText(puckControls ? getString(R.string.flip_tip)
-                : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.");
+        if (connectionOptions != null) connectionOptions.setVisibility(paired && !active ? View.VISIBLE : View.GONE);
+        advanced.setVisibility(puck || paired ? View.VISIBLE : View.GONE);
         if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
-        if (selector != null && target == null) selector.render(paired, peer, legacy, session, detail, run);
+        if (selector != null) selector.render(paired, peer, legacy, session, detail, run);
     }
 
     @Override public void onInputDeviceAdded(int id) { showSession(); }

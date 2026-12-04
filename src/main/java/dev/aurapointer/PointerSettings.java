@@ -15,7 +15,7 @@ public final class PointerSettings {
 
     public PointerSettings(Context context) {
         prefs = context.getSharedPreferences("system_pointer", Context.MODE_PRIVATE);
-        phone = !RemoteTarget.isXr(context);
+        phone = !AuraHardware.isPuck();
     }
 
     int speed() { return prefs.getInt(SPEED, phone ? 6 : 10); }

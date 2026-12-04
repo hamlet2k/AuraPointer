@@ -14,6 +14,8 @@ import android.view.MotionEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 final class PhoneControllerCheck {
     static void run(Instrumentation test) {
@@ -27,7 +29,7 @@ final class PhoneControllerCheck {
         try {
             prefs.edit().clear().commit();
             PointerSettings settings = new PointerSettings(isolated);
-            boolean phone = !RemoteTarget.isXr(isolated);
+            boolean phone = !AuraHardware.isPuck();
             checkDefaults(settings, phone);
             settings.setSpeed(20);
             settings.setBoost(1);
@@ -65,13 +67,46 @@ final class PhoneControllerCheck {
             require(reports.equals(Arrays.asList("0,12,9,0", "1,0,0,0", "1,7,8,0", "0,0,0,0",
                     "1,0,0,0", "0,0,0,0", "0,2,3,0")), "unexpected mouse reports " + reports);
             checkTouchDuringRotation(test, reopened);
-            result.putString("phone-controller", "Combined travel, held drag, hands mute, release, resume and device defaults passed");
-        } catch (RuntimeException error) {
+            checkRecenter(test);
+            result.putString("phone-controller", "Combined travel, drag, hands mute, recenter, resume and device defaults passed");
+        } catch (RuntimeException | InterruptedException error) {
             result.putString("error", error.toString());
         } finally {
             prefs.edit().clear().commit();
         }
         test.finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
+    private static void checkRecenter(Instrumentation test) throws InterruptedException {
+        List<int[]> reports = new ArrayList<>();
+        CountDownLatch complete = new CountDownLatch(24);
+        PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, wheel) -> {
+            reports.add(new int[]{b, x, y, wheel});
+            complete.countDown();
+        });
+        test.runOnMainSync(() -> {
+            mouse.recenter();
+            mouse.aim(0, 90);
+            mouse.recenter();
+        });
+        require(complete.await(3, TimeUnit.SECONDS), "incomplete shake gesture");
+        test.runOnMainSync(() -> {
+            int total = 0, changes = 0, last = 0;
+            for (int[] r : reports) {
+                require(r[0] == 0 && r[2] == 0 && r[3] == 0, "unexpected click, vertical travel or scroll");
+                int direction = Integer.signum(r[1]);
+                if (last != 0 && last != direction) changes++;
+                last = direction;
+                total += r[1];
+            }
+            require(total == 0 && changes >= 5 && reports.size() == 24, "expected one balanced shake");
+            reports.clear();
+            mouse.recenter();
+            mouse.setMuted(true);
+            mouse.recenter();
+        });
+        SystemClock.sleep(100);
+        test.runOnMainSync(() -> require(reports.size() == 1, "recenter continued in hands mode"));
     }
 
     private static void checkTouchDuringRotation(Instrumentation test, PointerSettings settings) {

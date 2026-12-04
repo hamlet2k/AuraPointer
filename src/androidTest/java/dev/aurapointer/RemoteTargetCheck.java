@@ -29,18 +29,22 @@ final class RemoteTargetCheck {
             local.edit().clear().commit();
             phone.edit().clear().commit();
             require(RemoteTarget.active(isolated) == null && !RemoteTarget.ready(isolated), "fresh install");
+            require(AuraHardware.matches("XREAL", "axrpuck"), "Aura puck identifiers");
+            require(!AuraHardware.matches("XREAL", "other") && !AuraHardware.matches("other", "axrpuck"),
+                    "only the XREAL puck uses local controls");
             for (String invalid : new String[]{"", "my-aura", "192.168.1.3:43000", "127.0.0.1", "::", "224.0.0.1"}) {
                 require(RemoteTarget.parseAddress(invalid) == null, "invalid address " + invalid);
             }
             require(RemoteTarget.parseAddress("fd12::1") != null, "IPv6 address");
             RemoteTarget remote = new RemoteTarget(RemoteTarget.parseAddress(" 192.168.1.3 "), 43210);
-            remote.select(isolated);
-            require(RemoteTarget.ready(isolated) && !local.contains("paired"), "remote-only pairing");
-            RemoteTarget.useLocal(isolated);
-            require(!RemoteTarget.ready(isolated), "unpaired local target");
             local.edit().putBoolean("paired", true).putInt("port", 32145).commit();
-            RemoteTarget.saved(isolated).select(isolated);
-            require(RemoteTarget.active(isolated).port == 43210, "saved remote port");
+            require(RemoteTarget.ready(isolated) == AuraHardware.isPuck(), "local pairing applies only to puck");
+            local.edit().remove("paired").commit();
+            remote.select(isolated);
+            phone.edit().putBoolean("enabled", false).commit();
+            require(RemoteTarget.ready(isolated) != AuraHardware.isPuck(), "saved phone pairing follows hardware");
+            require((RemoteTarget.active(isolated) == null) == AuraHardware.isPuck(), "legacy mode cannot override hardware");
+            local.edit().putBoolean("paired", true).commit();
             NsdServiceInfo announced = new NsdServiceInfo();
             java.net.InetAddress aura = InetAddresses.parseNumericAddress(remote.address);
             java.net.InetAddress other = InetAddresses.parseNumericAddress("192.168.1.9");
@@ -51,12 +55,11 @@ final class RemoteTargetCheck {
             require(AuraPortDiscovery.matchingPort(other, announced) == 0, "ignore a different receiver");
             require(AuraPortDiscovery.matchingPort(aura, announced) == 43211, "match Aura among all advertised addresses");
             remote.rememberPort(isolated, 43211);
-            require(RemoteTarget.active(isolated).port == 43211, "save authenticated replacement port");
+            int expectedPort = AuraHardware.isPuck() ? 43210 : 43211;
+            require(RemoteTarget.saved(isolated).port == expectedPort, "only the external controller updates the remote port");
             remote.rememberPort(isolated, 43212);
-            require(RemoteTarget.active(isolated).port == 43211, "ignore a superseded connection");
-            RemoteTarget.useLocal(isolated);
-            require(RemoteTarget.ready(isolated) && RemoteTarget.active(isolated) == null
-                    && local.getInt("port", 0) == 32145, "existing standalone pairing preserved");
+            require(RemoteTarget.saved(isolated).port == expectedPort, "ignore a superseded connection");
+            require(RemoteTarget.ready(isolated) && local.getInt("port", 0) == 32145, "existing pairings preserved");
             checkRegistrationProbe(true);
             checkRegistrationProbe(false);
             checkOwnership(test.getTargetContext());

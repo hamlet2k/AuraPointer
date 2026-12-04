@@ -41,6 +41,11 @@ public final class PairActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!AuraHardware.isPuck()) {
+            startActivity(new Intent(this, AdvancedActivity.class));
+            finish();
+            return;
+        }
         paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);

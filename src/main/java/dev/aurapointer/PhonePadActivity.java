@@ -15,7 +15,7 @@ import android.widget.TextView;
 public final class PhonePadActivity extends Activity {
     private PhoneTrackpad pad;
     private TextView status;
-    private Button hands;
+    private Button hands, recenter;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { refresh(); }
     };
@@ -41,13 +41,24 @@ public final class PhonePadActivity extends Activity {
             if (sink != null) sink.send(buttons, x, y, wheel);
         });
         page.addView(pad, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout actions = new LinearLayout(this);
+        page.addView(actions);
+        recenter = new Button(this);
+        recenter.setText("Recenter");
+        recenter.setOnClickListener(v -> {
+            pad.cancelGesture();
+            startService(new Intent(this, PointerService.class).setAction(PointerService.RECENTER));
+        });
+        actions.addView(recenter, new LinearLayout.LayoutParams(0, -2, 1));
         hands = new Button(this);
         hands.setOnClickListener(v -> {
             pad.cancelGesture();
             String action = PointerService.session.phase == PointerService.Phase.HANDS ? PointerService.RESUME : PointerService.USE_HANDS;
             startService(new Intent(this, PointerService.class).setAction(action));
         });
-        page.addView(hands);
+        LinearLayout.LayoutParams handsLayout = new LinearLayout.LayoutParams(0, -2, 1);
+        handsLayout.setMarginStart(inset / 2);
+        actions.addView(hands, handsLayout);
         Button stop = new Button(this);
         stop.setText("Stop phone pointer");
         stop.setOnClickListener(v -> { pad.cancelGesture(); stopService(new Intent(this, PointerService.class)); finish(); });
@@ -63,6 +74,7 @@ public final class PhonePadActivity extends Activity {
         if (!padActive) pad.cancelGesture();
         pad.setEnabled(padActive);
         pad.setAlpha(padActive ? 1f : .45f);
+        recenter.setEnabled(padActive);
         hands.setText(usingHands ? "Resume phone pointer" : "Use hands");
         hands.setEnabled(padActive || usingHands);
         if (usingHands) status.setText("Using hands · Phone movement and touch are paused");

@@ -67,18 +67,18 @@ public final class WristPointerTile extends TileService implements InputManager.
         if (tile == null) return;
         PointerService.Session session = PointerService.session;
         boolean active = session.started();
-        boolean legacy = !active && RemoteTarget.active(this) == null && PointerService.hasLegacyMouse(this);
+        boolean legacy = !active && AuraHardware.isPuck() && PointerService.hasLegacyMouse(this);
         boolean paired = RemoteTarget.ready(this);
         int state = session.running() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         String detail = session.message.isEmpty() ? getString(R.string.wrist_control_off) : session.message;
-        if (!active && RemoteTarget.active(this) == null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
+        if (!active && AuraHardware.isPuck() && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "External phone active";
         } else if (legacy) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "Developer test running";
         } else if (!active && !paired) {
-            detail = RemoteTarget.needsPhoneSetup(this) ? "Pair with Aura" : "Pair this puck";
+            detail = AuraHardware.isPuck() ? "Pair this puck" : "Pair with Aura";
         }
         tile.setLabel(getString(R.string.app_name));
         tile.setState(state);
@@ -99,7 +99,7 @@ public final class WristPointerTile extends TileService implements InputManager.
             startService(service.setAction(PointerService.RESUME));
         } else if (session.started()) {
             stopService(service);
-        } else if (RemoteTarget.active(this) == null && (PointerService.hasLegacyMouse(this)
+        } else if (AuraHardware.isPuck() && (PointerService.hasLegacyMouse(this)
                 || PointerService.hasMouse(this, PointerService.PHONE_MOUSE))) {
             updateState();
         } else if (!RemoteTarget.ready(this)) {

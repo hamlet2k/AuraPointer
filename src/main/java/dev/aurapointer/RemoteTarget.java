@@ -37,20 +37,13 @@ final class RemoteTarget {
     }
 
     static RemoteTarget active(Context context) {
-        return preferences(context).getBoolean("enabled", false) ? saved(context) : null;
+        return AuraHardware.isPuck() ? null : saved(context);
     }
 
     static boolean ready(Context context) {
-        return active(context) != null || context.getSharedPreferences("local_pairing", Context.MODE_PRIVATE)
-                .getBoolean("paired", false);
-    }
-
-    static boolean isXr(Context context) {
-        return context.getPackageManager().hasSystemFeature("android.software.xr.api.spatial");
-    }
-
-    static boolean needsPhoneSetup(Context context) {
-        return !isXr(context) && !ready(context);
+        if (AuraHardware.isPuck())
+            return context.getSharedPreferences("local_pairing", Context.MODE_PRIVATE).getBoolean("paired", false);
+        return saved(context) != null;
     }
 
     void select(Context context) {
@@ -67,7 +60,4 @@ final class RemoteTarget {
         return updated;
     }
 
-    static void useLocal(Context context) {
-        preferences(context).edit().putBoolean("enabled", false).apply();
-    }
 }

@@ -51,7 +51,7 @@ public final class ControllerProvider extends ContentProvider {
     @Override public Bundle call(String method, String id, Bundle extras) {
         Context context = getContext();
         context.enforceCallingPermission(Manifest.permission.DUMP, "An authorized debugging connection is required");
-        if (!RemoteTarget.isXr(context) || id == null || !id.matches("[a-f0-9-]{36}_[a-f0-9-]{36}"))
+        if (!AuraHardware.isPuck() || id == null || !id.matches("[a-f0-9-]{36}_[a-f0-9-]{36}"))
             throw new IllegalArgumentException("Invalid controller");
         Bundle result = new Bundle();
         synchronized (lock) {

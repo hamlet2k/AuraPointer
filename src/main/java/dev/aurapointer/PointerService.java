@@ -29,6 +29,7 @@ public final class PointerService extends Service {
     static final String CHANGED = "dev.aurapointer.STATE_CHANGED";
     static final String RESUME = "dev.aurapointer.RESUME";
     static final String USE_HANDS = "dev.aurapointer.USE_HANDS";
+    static final String RECENTER = "dev.aurapointer.RECENTER";
     static volatile PhoneTrackpad.Output padOutput;
     enum Phase { STOPPED, CONNECTING, RUNNING, PAUSED, HANDS }
     static final class Session {
@@ -81,6 +82,13 @@ public final class PointerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (intent != null && RECENTER.equals(intent.getAction())) {
+            if (thread == null) stopSelf();
+            else worker.post(() -> {
+                if (!stopping && phoneMouse != null && !hands) phoneMouse.recenter();
+            });
+            return target == null ? START_NOT_STICKY : START_STICKY;
+        }
         if (intent != null && (RESUME.equals(intent.getAction()) || USE_HANDS.equals(intent.getAction()))) {
             boolean useHands = USE_HANDS.equals(intent.getAction());
             if (thread == null) stopSelf();
@@ -100,7 +108,7 @@ public final class PointerService extends Service {
         }
         if (thread != null) return target == null ? START_NOT_STICKY : START_STICKY;
         target = RemoteTarget.active(this);
-        if (intent == null && target == null) { stopSelf(); return START_NOT_STICKY; }
+        if (target == null && (intent == null || !AuraHardware.isPuck())) { stopSelf(); return START_NOT_STICKY; }
         recoverPhone = intent == null;
         if (target != null) {
             hands = recoverPhone && getSharedPreferences("phone_pointer", 0).getBoolean("use_hands", false);
