@@ -26,7 +26,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private InputManager input;
     private TextView session;
     private TextView detail;
-    private Button run, resume, connectionOptions;
+    private Button run, resume, connectionOptions, aimTest;
+    private TextView fineAim, recenter, flipTip;
     private Switch flipControl;
     private Button addTile;
     private UpdatePanel updates;
@@ -80,7 +81,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         run.setOnClickListener(v -> {
             Intent service = new Intent(this, PointerService.class);
             if (PointerService.session.started()) stopService(service);
-            else if (getSharedPreferences("local_pairing", 0).getBoolean("paired", false)) startForegroundService(service);
+            else if (RemoteTarget.ready(this)) startForegroundService(service);
             else startActivity(new Intent(this, PairActivity.class));
         });
         pointer.addView(run);
@@ -102,9 +103,14 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
         updates = new UpdatePanel(this);
         addSpaced(pointer, updates, 16);
+        Button advanced = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        advanced.setText("Advanced settings");
+        advanced.setAllCaps(false);
+        advanced.setOnClickListener(v -> startActivity(new Intent(this, AdvancedActivity.class)));
+        pointer.addView(advanced, -2, -2);
 
         tuning.addView(new TuningControls(this, false));
-        Button aimTest = new Button(this);
+        aimTest = new Button(this);
         aimTest.setText(R.string.test_pointer_settings);
         aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
         addSpaced(tuning, aimTest, 8);
@@ -117,9 +123,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         flipControl.setChecked(pointerSettings.flipEnabled());
         flipControl.setOnCheckedChangeListener((button, checked) -> pointerSettings.setFlipEnabled(checked));
         tuning.addView(flipControl);
-        label(tuning, getString(R.string.flip_tip), 16, R.color.muted);
-        label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
-        TextView fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
+        flipTip = label(tuning, getString(R.string.flip_tip), 16, R.color.muted);
+        recenter = label(tuning, getString(R.string.recenter_tip), 16, R.color.muted);
+        fineAim = label(tuning, getString(R.string.touchpad_tip), 16, R.color.muted);
         fineAim.setPadding(0, dp(4), 0, dp(4));
 
         addSpaced(tuning, new WebLinkButton(this, R.string.support_label, R.string.support_url), 4);
@@ -205,8 +211,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     private void showSession() {
-        boolean legacy = PointerService.hasLegacyMouse(this);
-        boolean paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
+        RemoteTarget target = RemoteTarget.active(this);
+        boolean legacy = target == null && PointerService.hasLegacyMouse(this);
+        boolean paired = RemoteTarget.ready(this);
         PointerService.Session pointer = PointerService.session;
         String status = pointer.message;
         boolean active = pointer.started();
@@ -215,16 +222,19 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             detail.setText("You can start the standalone pointer when the test ends.");
         } else if (pointer.phase == PointerService.Phase.PAUSED) {
             session.setText(status);
-            detail.setText("The touchpad still works. Resume here or in Quick Settings.");
+            detail.setText(target == null ? "The touchpad still works. Resume here or in Quick Settings."
+                    : "Phone aiming is paused. Resume here or in Quick Settings.");
         } else if (active) {
             session.setText(status.isEmpty() ? "Starting pointer…" : status);
-            detail.setText("You can leave this window and point in other apps.");
+            detail.setText(target == null ? "You can leave this window and point in other apps."
+                    : "Aim this phone at the Aura (" + target.address + "). Tap Click on Aura in Advanced settings.");
         } else if (!status.isEmpty()) {
             session.setText("Pointer stopped");
             detail.setText(status);
         } else if (paired) {
             session.setText("Paired · Ready to start");
-            detail.setText("After a puck restart, start the pointer here. Keep Wireless debugging on.");
+            detail.setText(target == null ? "After a puck restart, start the pointer here. Keep Wireless debugging on."
+                    : "This phone controls the Aura at " + target.address + ".");
         } else {
             session.setText("Set up wrist control");
             detail.setText("Pair once on this puck to use its motion as the system mouse.");
@@ -232,7 +242,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Pair this puck");
         run.setEnabled(active || !legacy || !paired);
         resume.setVisibility(pointer.phase == PointerService.Phase.PAUSED ? View.VISIBLE : View.GONE);
-        connectionOptions.setVisibility(paired && !active ? View.VISIBLE : View.GONE);
+        connectionOptions.setVisibility(target == null && paired && !active ? View.VISIBLE : View.GONE);
+        aimTest.setVisibility(target == null ? View.VISIBLE : View.GONE);
+        recenter.setVisibility(target == null ? View.VISIBLE : View.GONE);
+        fineAim.setVisibility(target == null ? View.VISIBLE : View.GONE);
+        flipTip.setText(target == null ? getString(R.string.flip_tip)
+                : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.");
         if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
     }
 

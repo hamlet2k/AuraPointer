@@ -9,8 +9,8 @@ public final class TileStartActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         try {
-            if (!PointerService.session.started() && !PointerService.hasLegacyMouse(this)
-                    && getSharedPreferences("local_pairing", MODE_PRIVATE).getBoolean("paired", false)) {
+            if (!PointerService.session.started() && RemoteTarget.ready(this)
+                    && (RemoteTarget.active(this) != null || !PointerService.hasLegacyMouse(this))) {
                 startForegroundService(new Intent(this, PointerService.class));
             }
         } catch (IllegalStateException restricted) {

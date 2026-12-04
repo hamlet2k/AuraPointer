@@ -24,6 +24,7 @@
                 android:value="User-started motion pointer uses puck rotation to aim while other XR apps are visible." />
         </service>
         <activity android:name=".PairActivity" android:exported="false" />
+        <activity android:name=".AdvancedActivity" android:exported="false" />
         <activity android:name=".TileStartActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity="" android:noHistory="true" android:excludeFromRecents="true" />

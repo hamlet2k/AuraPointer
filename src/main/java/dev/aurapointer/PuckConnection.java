@@ -19,31 +19,42 @@ import io.github.muntashirakon.adb.AbsAdbConnectionManager;
 import io.github.muntashirakon.adb.AdbStream;
 import io.github.muntashirakon.adb.android.AdbMdns;
 
-/** The app authenticates only to this puck. Its key stays in Android Keystore. */
+/** Both the standalone puck and the optional phone controller keep their keys in Android Keystore. */
 final class PuckConnection implements AutoCloseable {
     private static final String LOOPBACK = "127.0.0.1";
     static final String ALIAS = "aura-pointer-local-tls";
+    // ADB exec merges stderr into stdout. Drain the entire dump and keep diagnostics
+    // out of the one-byte result: an early grep exit makes the Aura print "Broken pipe".
+    static final String PHONE_MOUSE_PROBE = "(dumpsys -t 2 input | grep -E '^  Device [0-9]+: "
+            + PointerService.PHONE_MOUSE + "$') >/dev/null 2>&1 && printf 1 || printf 0";
     private final AbsAdbConnectionManager manager;
+    private final String host;
 
     PuckConnection() throws Exception {
-        KeyStore.PrivateKeyEntry identity = identity();
+        this(LOOPBACK);
+    }
+
+    PuckConnection(String host) throws Exception {
+        this.host = host;
+        boolean local = LOOPBACK.equals(host);
+        KeyStore.PrivateKeyEntry identity = identity(local ? ALIAS : "aura-pointer-phone-tls");
         manager = new AbsAdbConnectionManager() {
             @Override protected PrivateKey getPrivateKey() { return identity.getPrivateKey(); }
             @Override protected Certificate getCertificate() { return identity.getCertificate(); }
-            @Override protected String getDeviceName() { return "Aura Pointer"; }
+            @Override protected String getDeviceName() { return local ? "Aura Pointer" : "Aura Pointer phone"; }
         };
-        manager.setHostAddress(LOOPBACK);
+        manager.setHostAddress(host);
         manager.setApi(Build.VERSION.SDK_INT);
         manager.setTimeout(6, TimeUnit.SECONDS);
         manager.setThrowOnUnauthorised(true);
     }
 
-    private static synchronized KeyStore.PrivateKeyEntry identity() throws Exception {
+    private static synchronized KeyStore.PrivateKeyEntry identity(String alias) throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        if (!store.containsAlias(ALIAS)) {
+        if (!store.containsAlias(alias)) {
             KeyPairGenerator keys = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore");
-            keys.initialize(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
+            keys.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
                     .setKeySize(2048)
                     .setCertificateSubject(new X500Principal("CN=Aura Pointer"))
                     .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256,
@@ -53,14 +64,22 @@ final class PuckConnection implements AutoCloseable {
                     .build());
             keys.generateKeyPair();
         }
-        return (KeyStore.PrivateKeyEntry) store.getEntry(ALIAS, null);
+        return (KeyStore.PrivateKeyEntry) store.getEntry(alias, null);
     }
 
-    boolean pair(int port, String code) throws Exception { return manager.pair(LOOPBACK, port, code); }
+    boolean pair(int port, String code) throws Exception { return manager.pair(host, port, code); }
 
     AdbStream openMouse(int port) throws Exception {
-        if (!manager.connect(LOOPBACK, port)) throw new java.io.IOException("Local debugging did not connect");
+        if (!manager.connect(host, port)) throw new java.io.IOException("Wireless debugging did not connect");
         return manager.openStream("exec:hid -");
+    }
+
+    boolean remoteMouseRegistered() throws Exception {
+        // Query the target's current input devices. The phone's InputManager only sees its own devices.
+        try (AdbStream probe = manager.openStream("exec:" + PHONE_MOUSE_PROBE)) {
+            byte[] answer = new byte[1];
+            return probe.read(answer, 0, 1) == 1 && answer[0] == '1';
+        }
     }
 
     static int connectionPort(Context context) throws InterruptedException {

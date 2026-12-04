@@ -1,0 +1,74 @@
+package dev.aurapointer;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+final class RemoteTargetCheck {
+    static void run(Instrumentation test) {
+        Context isolated = new ContextWrapper(test.getTargetContext()) {
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences("remote_test_" + name, mode);
+            }
+        };
+        SharedPreferences local = isolated.getSharedPreferences("local_pairing", 0);
+        SharedPreferences phone = isolated.getSharedPreferences("phone_pointer", 0);
+        Bundle result = new Bundle();
+        try {
+            local.edit().clear().commit();
+            phone.edit().clear().commit();
+            require(RemoteTarget.active(isolated) == null && !RemoteTarget.ready(isolated), "fresh install");
+            for (String invalid : new String[]{"", "my-aura", "192.168.1.3:43000", "127.0.0.1", "::", "224.0.0.1"}) {
+                require(RemoteTarget.parseAddress(invalid) == null, "invalid address " + invalid);
+            }
+            require(RemoteTarget.parseAddress("fd12::1") != null, "IPv6 address");
+            RemoteTarget remote = new RemoteTarget(RemoteTarget.parseAddress(" 192.168.1.3 "), 43210);
+            remote.select(isolated);
+            require(RemoteTarget.ready(isolated) && !local.contains("paired"), "remote-only pairing");
+            RemoteTarget.useLocal(isolated);
+            require(!RemoteTarget.ready(isolated), "unpaired local target");
+            local.edit().putBoolean("paired", true).putInt("port", 32145).commit();
+            RemoteTarget.saved(isolated).select(isolated);
+            require(RemoteTarget.active(isolated).port == 43210, "saved remote port");
+            RemoteTarget.useLocal(isolated);
+            require(RemoteTarget.ready(isolated) && RemoteTarget.active(isolated) == null
+                    && local.getInt("port", 0) == 32145, "existing standalone pairing preserved");
+            checkRegistrationProbe(true);
+            checkRegistrationProbe(false);
+            result.putString("remote-target", "Validated addresses, independent pairings and the mouse registration probe");
+        } catch (Exception error) {
+            result.putString("error", error.toString());
+        } finally {
+            local.edit().clear().commit();
+            phone.edit().clear().commit();
+        }
+        test.finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
+    private static void checkRegistrationProbe(boolean present) throws Exception {
+        String name = present ? PointerService.PHONE_MOUSE : PointerService.MOUSE;
+        // The physical Aura can write diagnostics to the same exec stream before the result.
+        String dump = "dumpsys() { echo 'Failed to write while dumping service input: Broken pipe' >&2; "
+                + "echo '  Device 21: " + name + "'; }; ";
+        Process process = new ProcessBuilder("sh", "-c", dump + PuckConnection.PHONE_MOUSE_PROBE)
+                .redirectErrorStream(true).start();
+        try (BufferedReader output = new BufferedReader(new InputStreamReader(
+                process.getInputStream(), StandardCharsets.US_ASCII))) {
+            require((present ? "1" : "0").equals(output.readLine()) && output.readLine() == null
+                    && process.waitFor() == 0, "registration result with diagnostic, present=" + present);
+        } finally {
+            process.destroy();
+        }
+    }
+
+    private static void require(boolean condition, String detail) {
+        if (!condition) throw new IllegalStateException(detail);
+    }
+}

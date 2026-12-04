@@ -12,8 +12,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.service.quicksettings.TileService;
-import android.text.InputFilter;
-import android.text.InputType;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -23,6 +21,9 @@ import android.view.View;
 import android.view.Gravity;
 
 import io.github.muntashirakon.adb.android.AdbMdns;
+
+import static dev.aurapointer.ConnectionFields.number;
+import static dev.aurapointer.ConnectionFields.port;
 
 public final class PairActivity extends Activity {
     private LinearLayout columns, systemStep, connectionFields;
@@ -271,28 +272,6 @@ public final class PairActivity extends Activity {
             edit.putBoolean(WristPointerTile.OFFER_AFTER_PAIRING, true);
         }
         edit.apply();
-    }
-
-    private int port(EditText field) {
-        String value = field.getText().toString().trim();
-        int port = value.isEmpty() ? 0 : Integer.parseInt(value);
-        if (port < 1 || port > 65535) { field.setError("Enter a port between 1 and 65535."); return 0; }
-        return port;
-    }
-
-    private EditText number(LinearLayout parent, String label, int digits, boolean secret) {
-        TextView caption = text(parent, label, 14);
-        caption.setTextColor(getColor(R.color.muted));
-        caption.setPadding(0, dp(8), 0, 0);
-        EditText field = new EditText(this);
-        field.setId(View.generateViewId());
-        caption.setLabelFor(field.getId());
-        field.setSingleLine(true);
-        field.setContentDescription(label);
-        field.setInputType(InputType.TYPE_CLASS_NUMBER | (secret ? InputType.TYPE_NUMBER_VARIATION_PASSWORD : 0));
-        field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(digits)});
-        parent.addView(field);
-        return field;
     }
 
     private TextView text(LinearLayout panel, String value, int size) {

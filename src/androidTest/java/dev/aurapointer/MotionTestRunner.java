@@ -24,6 +24,10 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("remote-target".equals(check)) {
+            RemoteTargetCheck.run(this);
+            return;
+        }
         if ("flip".equals(check)) {
             FlipCheck.run(this);
             return;

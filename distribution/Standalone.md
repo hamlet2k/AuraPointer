@@ -25,6 +25,14 @@ If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Ba
 
 Choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores 2.5× sensitivity, 75% acceleration and Balanced stabilization.
 
+## Optional phone controller in 0.11
+
+Install the APK on an Android phone with a rotation sensor and connect the phone and Aura to the same Wi-Fi. On the phone, open **Advanced settings**. On the Aura, open **Wireless debugging** and copy its IP address and connection port into the phone. Next, choose **Pair device with pairing code** on the Aura. Enter that dialog’s separate pairing port and six-digit code on the phone and choose **Pair with Aura**. Developer options are needed on the Aura only.
+
+Tap **Start pointer** on the phone. Hold it screen-up and point its top edge toward the display. Aim with your wrist and use **Advanced settings → Click on Aura** or the puck’s touchpad to click. After a restart, check the connection port on the Aura. You can update it under **Advanced settings → Use this Aura**. If the IP address changes, choose **Pair again or change Aura**.
+
+To switch back, stop the pointer and choose **Advanced settings → Use this device instead**. Each installation remembers its own pairing.
+
 ## Update on the puck
 
 From version 0.6, open Aura Pointer to see the installed version and any available update. Select **Check for updates** for an immediate check, then choose **Download** when a newer release appears. Open the APK from Downloads and approve the update over the installed copy. For earlier versions, use the [download page](https://aura-pointer.vercel.app/).

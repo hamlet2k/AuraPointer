@@ -60,8 +60,8 @@ public final class WristPointerTile extends TileService {
         if (tile == null) return;
         PointerService.Session session = PointerService.session;
         boolean active = session.started();
-        boolean legacy = !active && PointerService.hasLegacyMouse(this);
-        boolean paired = getSharedPreferences("local_pairing", MODE_PRIVATE).getBoolean("paired", false);
+        boolean legacy = !active && RemoteTarget.active(this) == null && PointerService.hasLegacyMouse(this);
+        boolean paired = RemoteTarget.ready(this);
         int state = session.running() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         String detail = session.message.isEmpty() ? getString(R.string.wrist_control_off) : session.message;
         if (legacy) {
@@ -89,9 +89,9 @@ public final class WristPointerTile extends TileService {
             startService(service.setAction(PointerService.RESUME));
         } else if (session.started()) {
             stopService(service);
-        } else if (PointerService.hasLegacyMouse(this)) {
+        } else if (RemoteTarget.active(this) == null && PointerService.hasLegacyMouse(this)) {
             updateState();
-        } else if (!getSharedPreferences("local_pairing", MODE_PRIVATE).getBoolean("paired", false)) {
+        } else if (!RemoteTarget.ready(this)) {
             launch(SettingsActivity.class);
         } else {
             launch(TileStartActivity.class);
