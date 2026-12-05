@@ -24,11 +24,11 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Bluetooth is the default phone connection in the 0.24 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
+Bluetooth is the default phone connection in the 0.25 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
 
 1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
-3. The trackpad connects to the newly paired Aura. On later sessions it reconnects to the last receiver. For an existing Android bond, the app also recognizes a single stock-named Aura. Use **Choose paired Aura** if your receiver was renamed or more than one Aura matches. While connected, open **Trackpad help → Change receiver** to switch. Use **Stop phone pointer** to disconnect.
+3. After you confirm the code, the phone opens the trackpad automatically. Next time it reconnects to the same Aura. If the Aura is asleep, wake it and tap **Reconnect**. If several Auras match, choose the one you want. For a renamed Aura previously paired outside the app, or to change receivers, open **Trackpad help → Choose paired Aura**. Use **Stop phone pointer** to disconnect.
 
 Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. To type, click a field on the Aura and tap the keyboard icon on the phone. Your installed keyboard opens below the trackpad. Click another field to continue typing there. Tap the keyboard icon again to hide it.
 

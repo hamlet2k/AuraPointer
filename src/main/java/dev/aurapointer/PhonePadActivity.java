@@ -27,7 +27,7 @@ public final class PhonePadActivity extends Activity {
     private BluetoothController bluetooth;
     private LinearLayout connection, actions;
     private TextView connectionStatus;
-    private Button connect, discover;
+    private Button connect;
     private PhoneTrackpad pad;
     private TextView status;
     private ImageButton hands, recenter, home, keyboardButton, resume;
@@ -84,10 +84,6 @@ public final class PhonePadActivity extends Activity {
             connectionStatus = new TextView(this);
             connectionStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             connection.addView(connectionStatus);
-            discover = new Button(this);
-            discover.setText(R.string.bluetooth_discoverable);
-            discover.setOnClickListener(v -> bluetooth.discover());
-            connection.addView(discover);
             connect = new Button(this);
             connect.setOnClickListener(v -> bluetooth.primary());
             connection.addView(connect);
@@ -231,9 +227,9 @@ public final class PhonePadActivity extends Activity {
             });
             help.setView(paste);
         }
-        if (bluetooth != null && (bluetooth.state == BluetoothController.State.ACTIVE
+        if (bluetooth != null && (bluetooth.state == BluetoothController.State.READY || bluetooth.state == BluetoothController.State.ACTIVE
                 || bluetooth.state == BluetoothController.State.CONNECTING))
-            help.setNeutralButton("Change receiver", (dialog, which) -> bluetooth.chooseHost());
+            help.setNeutralButton("Choose paired Aura", (dialog, which) -> bluetooth.chooseHost());
         help.show();
     }
 
@@ -259,13 +255,12 @@ public final class PhonePadActivity extends Activity {
             switch (bluetooth.state) {
                 case PERMISSION: button = "Allow Nearby devices"; break;
                 case RADIO_OFF: button = "Turn on Bluetooth"; break;
-                case READY: button = "Choose paired Aura"; break;
+                case READY: button = bluetooth.setupButton(); break;
                 case ERROR: button = "Retry"; break;
                 default: break;
             }
             connect.setVisibility(button == null ? View.GONE : View.VISIBLE);
             if (button != null) connect.setText(button);
-            discover.setVisibility(bluetooth.state == BluetoothController.State.READY ? View.VISIBLE : View.GONE);
             tidy.setVisibility(active ? View.VISIBLE : View.GONE);
             microphone.setVisibility(active ? View.VISIBLE : View.GONE);
             microphone.setEnabled(active && !bluetooth.hands);
