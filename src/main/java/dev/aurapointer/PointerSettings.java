@@ -28,7 +28,7 @@ public final class PointerSettings {
     }
     void setStability(int value) { prefs.edit().putInt(STABILITY, value).apply(); }
     void setSpeed(int value) { prefs.edit().putInt(SPEED, value).apply(); }
-    int thumbSpeed() { return prefs.getInt(THUMB_SPEED, 4); }
+    int thumbSpeed() { return prefs.getInt(THUMB_SPEED, phone ? PointerTuning.PHONE_DEFAULT.get(PointerTuning.THUMB) : 4); }
     void setThumbSpeed(int value) { prefs.edit().putInt(THUMB_SPEED, value).apply(); }
     void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
 

@@ -34,8 +34,10 @@ final class PhoneControllerCheck {
             settings.setSpeed(20);
             settings.setBoost(1);
             settings.setStability(0);
+            settings.setThumbSpeed(4);
             PointerSettings reopened = new PointerSettings(isolated);
-            require(reopened.speed() == 20 && reopened.boost() == 1 && reopened.stability() == 0, "custom tuning lost");
+            require(reopened.speed() == 20 && reopened.boost() == 1 && reopened.stability() == 0
+                    && reopened.thumbSpeed() == 4, "custom tuning lost");
             reopened.resetTuning();
             checkDefaults(reopened, phone);
             PointerTuning original = reopened.profile();
@@ -153,7 +155,8 @@ final class PhoneControllerCheck {
 
     private static void checkDefaults(PointerSettings settings, boolean phone) {
         require(settings.speed() == (phone ? 6 : 10) && settings.boost() == (phone ? 4 : 3)
-                && settings.stability() == (phone ? 3 : 2), "wrong device defaults");
+                && settings.stability() == (phone ? 3 : 2) && settings.thumbSpeed() == (phone ? 10 : 4), "wrong device defaults");
+        if (phone) require(settings.profile().equals(PointerTuning.PHONE_DEFAULT), "phone and remote reset defaults differ");
     }
 
     private static void require(boolean ok, String message) {

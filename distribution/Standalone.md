@@ -43,7 +43,7 @@ Three fingers up or down in the middle of the pad also open Recent apps or Quick
 
 To type, select a text field in the glasses, then tap **Keyboard** on the phone trackpad. Use your usual phone keyboard. Text, corrections, Backspace and Enter go to the focused Aura field. Choose **Done** to return to the trackpad. To type accents, emoji or other Unicode text, turn on **Allow Unicode paste** in the keyboard dialog. This replaces the Aura clipboard with the text being pasted and requires 0.17 on the puck. Regular typing works with a 0.16 puck.
 
-**Thumb speed** adjusts one-finger movement on the phone. The default is 1×. **System speeds**, below the app sliders, changes settings across Aura apps. With the puck selected, adjust built-in touchpad movement and scrolling. With the phone selected, adjust mouse scrolling, which other connected mice also share. Choose **Save on Aura** to apply the system changes.
+**Thumb speed** adjusts one-finger movement on the phone. The default is 2.5×. **System speeds**, below the app sliders, changes settings across Aura apps. With the puck selected, adjust built-in touchpad movement and scrolling. With the phone selected, adjust mouse scrolling, which other connected mice also share. Choose **Save on Aura** to apply the system changes.
 
 You can slide your thumb while aiming with your wrist. Both movements add to the same cursor. The phone defaults to **1.5× sensitivity**, **100% acceleration**, and **Strong stabilization**. Choose **Reset to defaults** on the phone to try these values after tuning it yourself.
 
