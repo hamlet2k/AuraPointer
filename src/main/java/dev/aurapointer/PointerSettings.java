@@ -8,6 +8,7 @@ public final class PointerSettings {
     private static final String BOOST = "boost_quarters";
     private static final String STABILITY = "stabilization";
     private static final String THUMB_SPEED = "thumb_speed_quarters";
+    private static final String SCROLL = "bluetooth_scroll_quarters";
     private static final String FLIP_ENABLED = "flip_to_pause";
     static final int DEFAULT_STABILITY = 2, MAX_STABILITY = 3;
     static final int MIN_SPEED = 2, MAX_SPEED = 24, MAX_BOOST = 8;
@@ -31,6 +32,8 @@ public final class PointerSettings {
     int thumbSpeed() { return prefs.getInt(THUMB_SPEED, phone ? PointerTuning.PHONE_DEFAULT.get(PointerTuning.THUMB) : 4); }
     void setThumbSpeed(int value) { prefs.edit().putInt(THUMB_SPEED, value).apply(); }
     void setBoost(int value) { prefs.edit().putInt(BOOST, value).apply(); }
+    int scrollSpeed() { return prefs.getInt(SCROLL, 4); }
+    void setScrollSpeed(int value) { prefs.edit().putInt(SCROLL, Math.max(1, Math.min(12, value))).apply(); }
 
     PointerTuning profile() { return new PointerTuning(speed(), boost(), stability(), thumbSpeed()); }
 
@@ -44,7 +47,7 @@ public final class PointerSettings {
     }
 
     void resetTuning() {
-        prefs.edit().remove(SPEED).remove(BOOST).remove(STABILITY).remove(THUMB_SPEED).apply();
+        prefs.edit().remove(SPEED).remove(BOOST).remove(STABILITY).remove(THUMB_SPEED).remove(SCROLL).apply();
     }
 
     void registerListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {

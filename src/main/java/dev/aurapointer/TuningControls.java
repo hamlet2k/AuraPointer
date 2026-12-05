@@ -23,6 +23,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     private final PointerSettings settings;
     private final boolean compact, puck;
     private final SeekBar[] bars = new SeekBar[4];
+    private SeekBar scrollSpeed;
     private String bound;
     private boolean switching;
     private SystemSpeedControls systemSpeeds;
@@ -86,6 +87,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             bound = id;
             removeAllViews();
             systemSpeeds = null;
+            scrollSpeed = null;
             java.util.Arrays.fill(bars, null);
             String title = switching ? "Switching controllers…" : (remote || !puck ? "Phone settings" : "Aura puck settings");
             TextView heading = label(title, 21, R.color.ink);
@@ -103,6 +105,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
                 addView(systemSpeeds);
             }
         }
+        if (scrollSpeed != null) scrollSpeed.setProgress(settings.scrollSpeed());
         if (systemSpeeds != null && phone != null) systemSpeeds.remote(phone);
         if (values != null) for (int i = 0; i < bars.length; i++)
             if (bars[i] != null) bars[i].setProgress(values.get(i));
@@ -124,6 +127,9 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             bars[PointerTuning.THUMB] = slider("Thumb speed", "Distance per finger slide on the phone trackpad",
                     1, 12, values.get(PointerTuning.THUMB), value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
                     value -> save(phone, PointerTuning.THUMB, value));
+        if (!puck && !PointerService.session.started())
+            scrollSpeed = slider("Scroll speed", "Distance per two-finger swipe", 1, 12, settings.scrollSpeed(),
+                    value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0), settings::setScrollSpeed);
         Button reset = new Button(getContext());
         reset.setText(R.string.reset_tuning);
         reset.setOnClickListener(v -> save(phone, -1, 0));

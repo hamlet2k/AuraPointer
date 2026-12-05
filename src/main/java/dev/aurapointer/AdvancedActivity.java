@@ -41,6 +41,7 @@ public final class AdvancedActivity extends Activity {
             finish();
             return;
         }
+        if (RemoteTarget.saved(this) == null) { finish(); return; }
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(18));
         page.addView(new ScreenHeader(this, "Advanced connections"));
@@ -99,11 +100,11 @@ public final class AdvancedActivity extends Activity {
         pairPort = ConnectionFields.number(pairingFields, "Pairing port", 5, false);
         code = ConnectionFields.number(pairingFields, "Six-digit pairing code", 6, true);
         code.setSaveEnabled(false);
-        address.setText(state != null ? state.getString("address") : saved == null ? "" : saved.address);
+        address.setText(saved.address);
         connectPort.setText(state != null ? state.getString("port") : saved == null ? "" : Integer.toString(saved.port));
         if (state != null) pairPort.setText(state.getString("pair_port"));
         submit = button("", this::submit);
-        replace = button("Pair again or change Aura", () -> { pairing = true; refresh(); });
+        replace = button("Repair existing Wi-Fi pairing", () -> { pairing = true; refresh(); });
         if (saved != null) unpair = PairingAccess.addUnpair(this, card, saved);
     }
 
@@ -112,7 +113,7 @@ public final class AdvancedActivity extends Activity {
         wifi.setText(started ? "Stop Wi-Fi pointer" : "Start Wi-Fi pointer");
         wifi.setVisibility(started || (!pairing && RemoteTarget.saved(this) != null) ? View.VISIBLE : View.GONE);
         wifi.setEnabled(!busy);
-        address.setEnabled(pairing && !busy && !started);
+        address.setEnabled(false);
         connectPort.setEnabled(!busy && !started);
         pairingFields.setVisibility(pairing && !started ? View.VISIBLE : View.GONE);
         pairPort.setEnabled(!busy);

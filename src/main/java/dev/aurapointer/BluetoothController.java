@@ -314,8 +314,11 @@ final class BluetoothController {
 
     private void connected(BluetoothDevice device) {
         main.removeCallbacks(timeout);
+        if (link != null && link.host.equals(device)) return;
+        if (link != null) stopInput();
         Link active = new Link(hid, device);
         link = active;
+        active.controls.start();
         mouse = new PhoneMouse(main, (buttons, x, y, wheel) -> BluetoothReports.mouse(active::send, buttons, x, y, wheel));
         motion = new WristMotion(new PointerSettings(page), mouse::aim, value -> { paused = value; page.refresh(); });
         hands = resumeHands;
@@ -344,6 +347,54 @@ final class BluetoothController {
     }
 
     PhoneKeyboard.Output keyboard() { return hands ? null : link; }
+    boolean nativeTyping() { return link != null && link.controls.ready(); }
+
+    static void stopPuck(android.app.Activity page) {
+        BluetoothManager manager = page.getSystemService(BluetoothManager.class);
+        String address = page.getSharedPreferences("bluetooth_pointer", Context.MODE_PRIVATE).getString("receiver", "");
+        if (manager == null || manager.getAdapter() == null || address.isEmpty()) return;
+        try {
+            boolean[] acknowledged = {false};
+            PhoneControlLink request = new PhoneControlLink(manager.getAdapter().getRemoteDevice(address), true, () -> {
+                acknowledged[0] = true;
+                Toast.makeText(page, "Pointer stopped", Toast.LENGTH_SHORT).show();
+            });
+            request.start();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                request.close();
+                if (!acknowledged[0] && !page.isDestroyed()) Toast.makeText(page, "Couldn’t reach phone controls on the Aura.", Toast.LENGTH_SHORT).show();
+            }, 8000);
+        } catch (SecurityException revoked) {
+            Toast.makeText(page, "Allow Nearby devices to contact the Aura.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void tidy() { companionAction(PhoneControlLink.TIDY); }
+
+    private void companionAction(int command) {
+        Link active = link;
+        if (active == null) return;
+        if (!active.controls.ready()) { actionUnavailable(command); return; }
+        new Thread(() -> {
+            boolean ok;
+            try { ok = active.controls.request(command, 0, "", false); }
+            catch (IOException disconnected) { ok = false; }
+            if (!ok) main.post(() -> {
+                if (link != active) return;
+                if (command == PhoneControlLink.TIDY)
+                    Toast.makeText(page, "Select Tidy up on the Aura Home screen.", Toast.LENGTH_LONG).show();
+                else actionUnavailable(command);
+            });
+        }, "Phone navigation").start();
+    }
+
+    private void actionUnavailable(int command) {
+        if (command == PhoneControlLink.TIDY) {
+            navigate(AuraNavigation.HOME);
+            Toast.makeText(page, "Select Tidy up on the Aura Home screen.", Toast.LENGTH_LONG).show();
+        } else Toast.makeText(page, "Action unavailable. Check Phone connection on the Aura.", Toast.LENGTH_LONG).show();
+    }
+
     void navigate(AuraNavigation action) {
         Link active = link;
         if (active == null || hands) return;
@@ -351,7 +402,8 @@ final class BluetoothController {
         switch (action) {
             case HOME: mask = 1; break;
             case BACK: mask = 2; break;
-            case RECENTS: mask = 4; break;
+            case RECENTS: companionAction(PhoneControlLink.RECENTS); return;
+            case QUICK_SETTINGS: companionAction(PhoneControlLink.QUICK); return;
             default:
                 Toast.makeText(page, "Open Quick Settings on the Aura in Bluetooth mode.", Toast.LENGTH_SHORT).show();
                 return;
@@ -443,12 +495,17 @@ final class BluetoothController {
     private final class Link implements PhoneKeyboard.Output {
         final BluetoothHidDevice profile;
         final BluetoothDevice host;
+        final PhoneControlLink controls;
         volatile byte leds;
         private boolean closed;
         private byte buttons;
         private byte[] keys = new byte[8], nav = new byte[1];
 
-        Link(BluetoothHidDevice profile, BluetoothDevice host) { this.profile = profile; this.host = host; }
+        Link(BluetoothHidDevice profile, BluetoothDevice host) {
+            this.profile = profile;
+            this.host = host;
+            controls = new PhoneControlLink(host, false, () -> { if (link == this) page.finish(); });
+        }
 
         synchronized boolean send(int id, byte[] data) {
             if (closed) return false;
@@ -474,6 +531,7 @@ final class BluetoothController {
         }
 
         synchronized void close() {
+            controls.close();
             if (!closed) {
                 send(BluetoothReports.KEYBOARD, new byte[8]);
                 send(BluetoothReports.NAVIGATION, new byte[1]);
@@ -488,6 +546,11 @@ final class BluetoothController {
         }
 
         @Override public void type(int remove, String text, boolean clipboard, boolean enter) throws IOException {
+            if (controls.ready()) {
+                if (!controls.request(PhoneControlLink.EDIT, remove, text, enter)) throw new IOException("No focused editor");
+                return;
+            }
+            if (PhoneKeyboard.needsPaste(text)) throw new IOException("Enable phone controls on the Aura for international typing");
             if (clipboard || !BluetoothKeyboardLayout.supports(text)) throw new IOException("Unsupported Bluetooth text");
             for (int i = 0; i < remove; i++) stroke(BluetoothReports.key(42, false));
             for (int i = 0; i < text.length(); i++) {

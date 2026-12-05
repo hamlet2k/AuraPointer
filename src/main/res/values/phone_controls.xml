@@ -1,0 +1,4 @@
+<resources>
+    <string name="phone_controls_title">Aura Pointer phone controls</string>
+    <string name="phone_controls_disclosure">Let your chosen paired phone type into the focused field and open Recent apps and Quick Settings on this Aura. When you tap Tidy up, Aura Pointer finds and presses the Tidy up button in Android XR’s system interface. Text travels over Bluetooth and is not saved by Aura Pointer.</string>
+</resources>

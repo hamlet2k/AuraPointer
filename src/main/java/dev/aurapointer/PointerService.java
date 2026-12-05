@@ -144,6 +144,7 @@ public final class PointerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (target == null && AuraPhoneControls.tracking()) AuraPhoneControls.stopTracking();
         recoverPhone = intent == null;
         requestPuckRelease = target != null && intent != null && START_FROM_PHONE.equals(intent.getAction());
         if (intent != null && HANDOFF.equals(intent.getAction()))

@@ -30,7 +30,7 @@ final class PhoneTrackpad extends View {
     private boolean startedOnMark;
     private boolean threeFinger, navigationConsumed;
     private AuraNavigation pendingNavigation;
-    private float threeX, threeY, thumbGain;
+    private float threeX, threeY, thumbGain, scrollGain = 1f;
     private final Runnable hold = this::beginHold;
 
     PhoneTrackpad(Context context, Output output, Consumer<AuraNavigation> navigate) {
@@ -146,6 +146,7 @@ final class PhoneTrackpad extends View {
                 startX = lastX = x;
                 startY = lastY = y;
                 thumbGain = 1.6f * settings.thumbSpeed() / 4f;
+                scrollGain = PointerService.session.started() ? 1f : settings.scrollSpeed() / 4f;
                 startedOnMark = leftZone.contains((int)x, (int)y) || rightZone.contains((int)x, (int)y);
                 if (startedOnMark) {
                     edge = x < getWidth() / 2f ? 1 : -1;
@@ -184,7 +185,7 @@ final class PhoneTrackpad extends View {
                     checkThreeFingers(e);
                 } else if (multi && e.getPointerCount() == 2) {
                     float center = centroidY(e, -1);
-                    scrollRemainder += (center - lastY) / (density * 22);
+                    scrollRemainder += scrollGain * (center - lastY) / (density * 22);
                     lastY = center;
                     int wheel = (int) scrollRemainder;
                     scrollRemainder -= wheel;

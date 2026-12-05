@@ -24,7 +24,7 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Bluetooth is the default phone connection in the 0.23 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
+Bluetooth is the default phone connection in the 0.24 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
 
 1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
@@ -32,13 +32,17 @@ Bluetooth is the default phone connection in the 0.23 preview. Install the previ
 
 Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. To type, click a field on the Aura and tap the keyboard icon on the phone. Your installed keyboard opens below the trackpad. Click another field to continue typing there. Tap the keyboard icon again to hide it.
 
-For English and Spanish, set the physical keyboard layout **once on the Aura**. While the phone is connected, open **Settings → System → Keyboard → Physical keyboard**, select the phone (Android may label it as a mouse), and under the active input method select **English (US), International style**. This layout covers both languages, including *¿Mañana?*, *¡Sí!* and *pingüino*. Keep using your usual phone keyboard. If the puck also has 0.23 installed, **Phone keyboard layout** in Aura Pointer checks the active mapping for the connected device. Bluetooth typing supports English and Spanish, including uppercase accents, inverted punctuation and straight quotes. The Android International layout cannot produce an exact ASCII caret, grave accent or tilde. The app flags these characters. The advanced Wi-Fi keyboard can send them and offers optional Unicode paste for other scripts and emoji.
+In the Bluetooth preview, install the same APK on the Aura and phone for international typing and XR controls. On the Aura, choose **Track with → Phone → Phone connection**. Select your bonded phone, review what it can control, and enable **Aura Pointer phone controls** in Android Accessibility settings. Start the trackpad on the phone. Basic Bluetooth mouse input also works without the companion. Wireless debugging is needed only for the puck’s own wrist pointer and existing Wi-Fi controllers.
 
-The crosshair sends the recenter gesture. The hand pauses input until you tap the trackpad’s resume icon. Launcher, Back and Recent apps use Bluetooth consumer keys, whose handling depends on the receiver. Open Quick Settings directly on the puck. If puck wrist control is already active, pause it before aiming with the phone. Bluetooth sessions work independently of the Wi-Fi controller selector.
+Choose the typing language on your **phone keyboard**. The companion sends its text to the focused Aura field, including Spanish accents and punctuation. Tap another field to continue there. Use the keyboard’s microphone or the trackpad microphone button for dictation. The latter uses your phone’s speech recognition service and asks for microphone access on first use.
 
-### Advanced Wi-Fi connection
+Swipe three fingers up for Recent apps or down for Quick Settings. A vertical swipe from a marked edge also works when a phone reserves three-finger gestures. **Tidy up windows** on the trackpad activates Android XR’s system control. If the system button is unavailable, select **Tidy up** on the Aura Home screen. Adjust two-finger **Scroll speed** beside Thumb speed on the phone. Its default is 1×.
 
-For a phone that cannot act as a Bluetooth mouse, install the app on both devices and open **Advanced connections** on the phone. Pair over the same Wi-Fi using the puck’s Wireless debugging details, then choose **Start Wi-Fi pointer**. Existing Wi-Fi pairings are retained. The puck’s **Track with** selector can reach the Wi-Fi phone while its advanced connection screen is open or its Wi-Fi session is running. [Illustrated Wi-Fi pairing guide](https://aura-pointer.vercel.app/#phone)
+**Stop pointer** ends tracking and keeps the Bluetooth pairing. Stopping an approved phone from the puck returns the phone to its main screen. The puck’s built-in touchpad stays available.
+
+### Existing Wi-Fi controllers
+
+New phone setups use Bluetooth. Phones with an existing Wi-Fi pairing can still start, repair, or remove that saved connection under **Existing Wi-Fi connection** during this transition release.
 
 ## Build and release
 

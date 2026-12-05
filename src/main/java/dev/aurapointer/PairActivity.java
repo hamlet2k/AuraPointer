@@ -70,7 +70,7 @@ public final class PairActivity extends Activity {
         connections.setOrientation(LinearLayout.HORIZONTAL);
         panel.addView(connections);
         RadioButton puckConnection = option(connections, "Aura puck");
-        phoneConnection = option(connections, "External phone");
+        phoneConnection = option(connections, "Phone");
         columns = new LinearLayout(this);
         panel.addView(columns);
         systemStep = card("Android settings");
@@ -148,18 +148,13 @@ public final class PairActivity extends Activity {
             finish();
         });
         if (paired) unpair = PairingAccess.addUnpair(this, connectionFields, null);
-        LinearLayout external = card("Pair an external phone");
+        LinearLayout external = card("Bluetooth phone");
         panel.addView(external, new LinearLayout.LayoutParams(-1, -2));
-        TextView phoneHelp = text(external, "On the phone, open Aura Pointer and enter the values shown on this puck.", 17);
-        button(external, "Open Wireless debugging", () -> openWirelessDebugging(this, phoneHelp));
-        external.addView(new ConnectionExample(this, ConnectionExample.Screen.CONNECTION));
-        external.addView(new ConnectionExample(this, ConnectionExample.Screen.PAIRING));
-        button(external, "Unpair an external phone…", () -> new android.app.AlertDialog.Builder(this)
-                .setTitle("Unpair an external phone")
-                .setMessage("Under Paired devices on this puck, select the phone you want to remove and tap Forget.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Open Wireless debugging", (dialog, which) -> openWirelessDebugging(this, phoneHelp)).show());
-        external.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.phone_guide_url), -2, -2);
+        button(external, "Set up Bluetooth phone", () -> PhoneControlSetup.open(this));
+        if (ControllerProvider.known(this)) {
+            TextView old = text(external, "Existing Wi-Fi connection", 17);
+            button(external, "Manage saved Wi-Fi pairing", () -> openWirelessDebugging(this, old));
+        }
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) external.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
         });
@@ -169,7 +164,8 @@ public final class PairActivity extends Activity {
             external.setVisibility(phone ? View.VISIBLE : View.GONE);
             if (!phone) arrangeCards(panel.getWidth());
         });
-        boolean phone = state == null ? PointerService.hasMouse(this, PointerService.PHONE_MOUSE) : state.getBoolean("phone_connection");
+        boolean phone = state == null ? AuraPhoneControls.tracking() || AuraPhoneControls.prefs(this).getBoolean("phone_selected", false)
+                : state.getBoolean("phone_connection");
         connections.check(phone ? phoneConnection.getId() : puckConnection.getId());
         pairingDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_PAIRING, pairPort);
         connectDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT, connectPort);
@@ -182,6 +178,12 @@ public final class PairActivity extends Activity {
         button.setMinHeight(dp(48));
         group.addView(button);
         return button;
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == PhoneControlSetup.PERMISSION && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            PhoneControlSetup.open(this);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {

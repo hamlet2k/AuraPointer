@@ -33,8 +33,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private Button run, resume, connectionOptions, openPad;
     private boolean openPadWhenReady, resumed;
     private Switch flipControl;
-    private Button addTile;
-    private Button physicalKeyboard;
+    private Button addTile, stopRemote;
+    private LinearLayout tuningCard;
     private UpdatePanel updates;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { showSession(); }
@@ -57,6 +57,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         panel.addView(columns);
         LinearLayout pointer = card();
         LinearLayout tuning = card();
+        tuningCard = tuning;
         columns.addView(pointer);
         columns.addView(tuning);
         scroll.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -89,6 +90,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         run.setBackgroundResource(R.drawable.control_primary);
         run.setTextColor(getColor(R.color.deep));
         run.setOnClickListener(v -> {
+            if (selector != null && AuraPhoneControls.tracking()) { AuraPhoneControls.stopTracking(); return; }
             Intent service = new Intent(this, PointerService.class);
             if (PointerService.session.started()) {
                 openPadWhenReady = false;
@@ -96,6 +98,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             }
             else if (selector != null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
                 selector.choosePhoneStop();
+            } else if (selector != null && selector.phoneSelected()) {
+                PhoneControlSetup.open(this);
             } else if (!AuraHardware.isPuck()) {
                 startActivity(new Intent(this, PhonePadActivity.class).setAction(PhonePadActivity.BLUETOOTH));
             } else if (RemoteTarget.ready(this)) {
@@ -112,7 +116,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
         addSpaced(pointer, resume, 4);
         connectionOptions = new Button(this);
-        connectionOptions.setText(AuraHardware.isPuck() ? "Connection options" : "Advanced connections");
+        connectionOptions.setText(AuraHardware.isPuck() ? "Connection options" : "Existing Wi-Fi connection");
         connectionOptions.setOnClickListener(v -> startActivity(new Intent(this,
                 AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class)));
         addSpaced(pointer, connectionOptions, 8);
@@ -125,20 +129,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
         if (AuraHardware.isPuck()) {
             addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
-            physicalKeyboard = new Button(this, null, android.R.attr.borderlessButtonStyle);
-            physicalKeyboard.setText("Phone keyboard layout");
-            physicalKeyboard.setOnClickListener(v -> {
-                String mapping = BluetoothKeyboardLayout.receiverStatus();
-                new android.app.AlertDialog.Builder(this).setTitle("Phone keyboard layout")
-                        .setMessage(mapping.isEmpty() ? "Connect the phone’s Bluetooth trackpad to check its layout." : mapping)
-                        .setPositiveButton("Physical keyboard settings", (d, which) -> {
-                            try { startActivity(new Intent(android.provider.Settings.ACTION_HARD_KEYBOARD_SETTINGS)); }
-                            catch (android.content.ActivityNotFoundException missing) {
-                                Toast.makeText(this, "Open Settings → System → Keyboard → Physical keyboard.", Toast.LENGTH_LONG).show();
-                            }
-                        }).setNegativeButton("Done", null).show();
-            });
-            addSpaced(pointer, physicalKeyboard, 0);
         } else {
             Button guide = new Button(this, null, android.R.attr.borderlessButtonStyle);
             guide.setText(R.string.setup_guide_label);
@@ -146,6 +136,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                     .setMessage("Open the Bluetooth trackpad and make your phone discoverable. On the Aura, open Settings → Connected devices → Pair new device. Select your phone and confirm the matching code on both devices.\n\nNext time, open the trackpad to reconnect. If you have more than one Aura, use Trackpad help to change receivers.")
                     .setPositiveButton("Done", null).show());
             addSpaced(pointer, guide, 4);
+            stopRemote = new Button(this, null, android.R.attr.borderlessButtonStyle);
+            stopRemote.setText("Stop Aura pointer");
+            stopRemote.setOnClickListener(v -> BluetoothController.stopPuck(this));
+            addSpaced(pointer, stopRemote, 0);
         }
 
         adjustments = new TuningControls(this, false);
@@ -211,7 +205,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onStart() {
         super.onStart();
-        if (selector != null) selector.listen(true);
         input.registerInputDeviceListener(this, null);
         IntentFilter filter = new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
@@ -221,7 +214,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     @Override protected void onStop() {
-        if (selector != null) selector.listen(false);
         input.unregisterInputDeviceListener(this);
         unregisterReceiver(changes);
         super.onStop();
@@ -251,7 +243,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean("open_pad", openPadWhenReady);
-        if (selector != null) selector.save(state);
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -283,7 +274,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     private void showSession() {
-        if (physicalKeyboard != null) physicalKeyboard.setVisibility(BluetoothKeyboardLayout.receiverStatus().isEmpty() ? View.GONE : View.VISIBLE);
         RemoteTarget target = RemoteTarget.active(this);
         boolean puck = AuraHardware.isPuck();
         boolean legacy = puck && PointerService.hasLegacyMouse(this);
@@ -336,11 +326,19 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         resume.setText(pointer.phase == PointerService.Phase.HANDS ? "Resume phone pointer" : getString(R.string.resume_pointer));
         resume.setVisibility(pointer.canResume() ? View.VISIBLE : View.GONE);
         if (addTile != null) addTile.setVisibility(puck && paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
-        if (selector != null) selector.render(paired, peer, legacy, session, detail, run);
-        connectionOptions.setVisibility(!puck || paired || peer || run.getVisibility() == View.GONE ? View.VISIBLE : View.GONE);
-        boolean switching = selector != null && selector.switching();
-        adjustments.switching(switching);
-        aimingTips.setVisibility(peer || switching ? View.GONE : View.VISIBLE);
+        if (selector != null) selector.render(peer, session, detail, run);
+        boolean phoneView = selector != null && selector.phoneSelected();
+        if (stopRemote != null) stopRemote.setVisibility(getSharedPreferences("bluetooth_pointer", MODE_PRIVATE).contains("receiver") ? View.VISIBLE : View.GONE);
+        connectionOptions.setVisibility(puck ? ((paired && !phoneView) || peer || (phoneView && AuraPhoneControls.tracking()) ? View.VISIBLE : View.GONE)
+                : RemoteTarget.saved(this) != null ? View.VISIBLE : View.GONE);
+        tuningCard.setVisibility(phoneView ? View.GONE : View.VISIBLE);
+        aimingTips.setVisibility(peer ? View.GONE : View.VISIBLE);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == PhoneControlSetup.PERMISSION && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            PhoneControlSetup.open(this);
     }
 
     @Override public void onInputDeviceAdded(int id) { showSession(); }

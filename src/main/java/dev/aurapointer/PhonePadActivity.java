@@ -32,6 +32,8 @@ public final class PhonePadActivity extends Activity {
     private TextView status;
     private ImageButton hands, recenter, home, keyboardButton, resume;
     private PhoneKeyboard keyboard;
+    private PhoneDictation dictation;
+    private ImageButton tidy, microphone;
     private FrameLayout surface;
     private boolean allowPaste;
     private int padButtons;
@@ -55,6 +57,24 @@ public final class PhonePadActivity extends Activity {
         heading.setPadding(inset, 0, inset, 0);
         page.addView(heading);
         ImageButton help = icon("Trackpad help", R.drawable.ic_pad_help, this::showHelp);
+        if (bluetooth != null) {
+            dictation = new PhoneDictation(this);
+            tidy = icon("Tidy up windows", R.drawable.ic_pad_tidy, bluetooth::tidy);
+            heading.addView(tidy, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            microphone = icon("Dictate on the Aura", R.drawable.ic_pad_mic, () -> {
+                if (!bluetooth.nativeTyping()) {
+                    android.widget.Toast.makeText(this, "Set up Phone connection on the Aura for dictation.", android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (keyboard == null) {
+                    PhoneKeyboard.Output peer = keyboardOutput();
+                    if (peer == null) return;
+                    keyboard = new PhoneKeyboard(this, surface, peer, true);
+                }
+                dictation.start(keyboard);
+            });
+            heading.addView(microphone, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
         heading.addView(help, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         if (bluetooth != null) {
@@ -142,13 +162,19 @@ public final class PhonePadActivity extends Activity {
         if (keyboard == source) closeKeyboard();
     }
 
+    boolean nativeTyping() { return bluetooth != null && bluetooth.nativeTyping(); }
+
     private void closeKeyboard() {
+        if (dictation != null) dictation.cancel();
         if (keyboard != null) keyboard.close();
         keyboard = null;
     }
 
     private void sendPad(int buttons, int x, int y, int wheel) {
-        if (buttons != 0 && padButtons == 0 && keyboard != null) keyboard.newTarget();
+        if (buttons != 0 && padButtons == 0 && keyboard != null) {
+            if (dictation != null) dictation.cancel();
+            keyboard.newTarget();
+        }
         padButtons = buttons;
         Runnable move = () -> {
             if (bluetooth != null) bluetooth.pad(buttons, x, y, wheel);
@@ -189,8 +215,8 @@ public final class PhonePadActivity extends Activity {
                 "Slide one finger to aim, tap to click, or hold and slide to drag. Scroll with two fingers.\n\n"
                 + (bluetooth == null ? "From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. "
                 + "You can also swipe up or down with three fingers in the middle.\n\n"
-                : "Swipe inward from a side mark for Back, or up for Recent apps. Open Quick Settings on the Aura. "
-                + "For English and Spanish, set the phone’s physical keyboard on the Aura to " + BluetoothKeyboardLayout.NAME + ".\n\n")
+                : "Swipe up with three fingers for Recent apps or down for Quick Settings. You can also swipe up or down from a side mark. Swipe inward for Back. "
+                + "For international typing, dictation and system actions, choose this phone under Phone connection on the Aura. Use the language on your phone keyboard.\n\n")
                 + "The hand switches to hands mode. After a flip pause or hands mode, tap the symbol in the middle to resume.\n\n"
                 + "Use the crosshair to recenter and the home icon for the Aura launcher. "
                 + "Tap Keyboard to type. The trackpad stays active above your phone keyboard. Click another field to continue there. Tap Keyboard again to hide it.")
@@ -212,6 +238,7 @@ public final class PhonePadActivity extends Activity {
     }
 
     private void navigate(AuraNavigation action) {
+        if (dictation != null) dictation.cancel();
         Runnable navigation = () -> {
             if (bluetooth != null) bluetooth.navigate(action);
             else startService(new Intent(this, PointerService.class).setAction(PointerService.NAVIGATE)
@@ -239,6 +266,10 @@ public final class PhonePadActivity extends Activity {
             connect.setVisibility(button == null ? View.GONE : View.VISIBLE);
             if (button != null) connect.setText(button);
             discover.setVisibility(bluetooth.state == BluetoothController.State.READY ? View.VISIBLE : View.GONE);
+            tidy.setVisibility(active ? View.VISIBLE : View.GONE);
+            microphone.setVisibility(active ? View.VISIBLE : View.GONE);
+            microphone.setEnabled(active && !bluetooth.hands);
+            tidy.setEnabled(active && !bluetooth.hands);
             actions.setVisibility(active ? View.VISIBLE : View.GONE);
             pad.setVisibility(active ? View.VISIBLE : View.GONE);
             status.setVisibility(View.GONE);
@@ -282,6 +313,7 @@ public final class PhonePadActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (dictation != null && code == PhoneDictation.PERMISSION) dictation.permissionResult(results);
         if (bluetooth != null && code == BluetoothController.PERMISSIONS) bluetooth.permissionResult();
     }
 

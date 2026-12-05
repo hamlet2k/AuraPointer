@@ -46,6 +46,14 @@ final class PhoneKeyboard {
         ime = page.getSystemService(InputMethodManager.class);
     }
 
+    void dictate(String finalText) {
+        if (closed || finalText.isEmpty()) return;
+        if (field != null) {
+            int pos = Math.max(0, field.getSelectionEnd());
+            field.getText().insert(pos, finalText);
+        } else write(0, finalText, false);
+    }
+
     void allowPaste(boolean value) { allowPaste = value; }
     boolean editing() { return field != null; }
 
@@ -132,7 +140,7 @@ final class PhoneKeyboard {
     }
 
     private void changed(String text) {
-        String next = bluetooth ? BluetoothKeyboardLayout.normalize(text) : text;
+        String next = bluetooth && !page.nativeTyping() ? BluetoothKeyboardLayout.normalize(text) : text;
         int prefix = commonPrefix(shadow, next);
         write(deletions(shadow, prefix), next.substring(prefix), false);
         shadow = next;
@@ -168,7 +176,7 @@ final class PhoneKeyboard {
             setSingleLine(true);
             setInputType(InputType.TYPE_CLASS_TEXT);
             setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                    | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+                    | EditorInfo.IME_FLAG_NO_FULLSCREEN);
             setImeActionLabel("Enter", EditorInfo.IME_ACTION_GO);
             setContentDescription("Type on the Aura");
             setSaveEnabled(false);
@@ -182,8 +190,8 @@ final class PhoneKeyboard {
                 String candidate = dest.subSequence(0, from).toString() + src.subSequence(start, end) + dest.subSequence(to, dest.length());
                 String error = null;
                 if (candidate.length() > LIMIT) error = "This edit is too long. Hide and reopen the keyboard, or send shorter pieces.";
-                else if (bluetooth && !BluetoothKeyboardLayout.supports(BluetoothKeyboardLayout.normalize(candidate)))
-                    error = "This character is unavailable over the Bluetooth keyboard.";
+                else if (bluetooth && !page.nativeTyping() && (needsPaste(candidate) || !BluetoothKeyboardLayout.supports(candidate)))
+                    error = "Choose this phone in Phone connection on the Aura for international typing.";
                 else if (!bluetooth && !allowPaste && needsPaste(src.subSequence(start, end)))
                     error = "Enable Unicode paste in Trackpad help to send this character.";
                 if (error == null) return null;

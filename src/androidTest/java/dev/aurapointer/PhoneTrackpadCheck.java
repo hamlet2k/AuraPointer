@@ -63,6 +63,7 @@ final class PhoneTrackpadCheck {
             test.runOnMainSync(() -> check.checkNavigation());
             test.runOnMainSync(check::checkProtectedEdges);
             test.runOnMainSync(check::checkThumbSpeed);
+            test.runOnMainSync(check::checkScrollSpeed);
             result.putString("phone-trackpad", "Pointer, scrolling, scoped edge exclusions, one- and three-finger navigation and gesture cancellation passed");
         } catch (RuntimeException error) {
             result.putString("error", error.toString());
@@ -96,6 +97,25 @@ final class PhoneTrackpadCheck {
                     "doubling thumb speed doubles pointer travel without changing scroll");
         } finally { settings.setThumbSpeed(before); }
     }
+    private void checkScrollSpeed() {
+        PointerSettings settings = new PointerSettings(pad.getContext());
+        int previous = settings.scrollSpeed();
+        int[] wheel = new int[2];
+        try {
+            for (int i = 0; i < 2; i++) {
+                settings.setScrollSpeed(4 * (i + 1));
+                reports.clear();
+                one(MotionEvent.ACTION_DOWN, 80, 80);
+                two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 80);
+                two(MotionEvent.ACTION_MOVE, 440);
+                wheel[i] = reports.get(0)[3];
+                pad.cancelGesture();
+            }
+            require(wheel[0] > 0 && Math.abs(wheel[1] - 2 * wheel[0]) <= 1,
+                    "doubling Bluetooth scroll speed doubles wheel travel");
+        } finally { settings.setScrollSpeed(previous); }
+    }
+
     private void checkNavigation() {
         reports.clear();
         for (boolean left : new boolean[]{true, false}) {
