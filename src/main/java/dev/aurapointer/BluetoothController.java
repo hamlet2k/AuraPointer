@@ -452,8 +452,8 @@ final class BluetoothController {
     private void actionUnavailable(int command) {
         if (command == PhoneControlLink.TIDY) {
             new AlertDialog.Builder(page)
-                    .setTitle("Connect phone controls for Tidy up")
-                    .setMessage("On the Aura, open Aura Pointer → Phone → Phone connection. Choose this phone and enable Aura Pointer phone controls in Accessibility. Once connected, tap Tidy up again.")
+                    .setTitle("Tidy up needs Aura phone controls")
+                    .setMessage("On the puck, open Aura Pointer → Phone → Phone connection to check whether your Aura supports setup. You can also use Tidy up in the Aura Home menu.")
                     .setPositiveButton("OK", null).show();
         } else Toast.makeText(page, "Action unavailable. Check Phone connection on the Aura.", Toast.LENGTH_LONG).show();
     }

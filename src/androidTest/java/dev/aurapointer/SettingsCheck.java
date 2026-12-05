@@ -13,6 +13,30 @@ import java.util.ArrayList;
 
 /** Exercises the native aiming controls and the settings read by a live motion session. */
 final class SettingsCheck {
+    /** Run on an Aura build whose Settings app hides downloaded services. */
+    static void checkHiddenPhoneControls(Instrumentation test) {
+        Bundle result = new Bundle();
+        if (!PhoneControlSetup.downloadedServicesHidden(test.getTargetContext()) || AuraPhoneControls.enabled()) {
+            result.putString("error", "This check requires hidden downloaded services and inactive phone controls.");
+            test.finish(Activity.RESULT_CANCELED, result);
+            return;
+        }
+        Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        test.runOnMainSync(() -> {
+            PhoneControlSetup.open(activity);
+            for (View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                android.widget.TextView message = root.findViewById(android.R.id.message);
+                if (message != null && message.getText().toString().contains("hides downloaded accessibility services")) {
+                    result.putBoolean("shows_firmware_limit", true);
+                    break;
+                }
+            }
+            activity.finish();
+        });
+        test.finish(result.getBoolean("shows_firmware_limit") ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+    }
+
     static void run(Instrumentation test) {
         Intent intent = new Intent(test.getTargetContext(), SettingsActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

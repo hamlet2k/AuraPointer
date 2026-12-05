@@ -24,7 +24,7 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Bluetooth is the default phone connection in the 0.26 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
+Bluetooth is the default phone connection in the 0.27 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
 
 1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
@@ -32,7 +32,7 @@ Bluetooth is the default phone connection in the 0.26 preview. Install the previ
 
 Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. To type, click a field on the Aura and tap the keyboard icon on the phone. Your installed keyboard opens below the trackpad. Click another field to continue typing there. Tap the keyboard icon again to hide it.
 
-In the Bluetooth preview, install the same APK on the Aura and phone for international typing and XR controls. On the Aura, choose **Track with → Phone → Phone connection**. Select your bonded phone, review what it can control, and enable **Aura Pointer phone controls** in Android Accessibility settings. Start the trackpad on the phone. Basic Bluetooth mouse input also works without the companion. Wireless debugging is needed only for the puck’s own wrist pointer and existing Wi-Fi controllers.
+For international typing and XR shortcuts, install the same preview APK on both devices and open **Track with → Phone → Phone connection** on the Aura. On firmware that offers downloaded accessibility services, select your paired phone, review what it can control, and enable **Aura Pointer phone controls** in Accessibility. The tested Aura build UXP4.261012.001.O5 hides that section. On that build you can aim, click and scroll from the Bluetooth trackpad, and use **Home → Tidy up** on the Aura to arrange windows. Wireless debugging is needed only for the puck’s own wrist pointer and existing Wi-Fi controllers.
 
 Choose the typing language on your **phone keyboard**. The companion sends its text to the focused Aura field, including Spanish accents and punctuation. Tap another field to continue there. Use the keyboard’s microphone or the trackpad microphone button for dictation. The latter uses your phone’s speech recognition service and asks for microphone access on first use.
 
