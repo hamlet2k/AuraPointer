@@ -24,11 +24,11 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Bluetooth is the default phone connection in the 0.29 preview. Install the preview APK on the phone. The Aura receives Bluetooth mouse, keyboard, and touchpad input. Wireless debugging can stay off on both devices.
+Bluetooth is the default phone connection in the 0.30 preview. Install the preview APK on the phone. The Aura receives Bluetooth mouse, keyboard, and touchpad input. Wireless debugging can stay off on both devices.
 
 1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
-3. After you confirm the code, the phone opens the trackpad automatically. Next time it reconnects to the same Aura. If the Aura is asleep, wake it and tap **Reconnect**. If several Auras match, choose the one you want. For a renamed Aura previously paired outside the app, or to change receivers, open **Trackpad help → Choose paired Aura**. Use **Stop phone pointer** to disconnect.
+3. After you confirm the code, the phone opens the trackpad automatically. Next time it reconnects to the same Aura. If the Aura is asleep, wake it and tap **Reconnect**. If several Auras match, choose the one you want. For a renamed Aura previously paired outside the app, or to change receivers, open **Trackpad help → Choose paired Aura**. Tap the top-left arrow to leave the trackpad and stop tracking. The Bluetooth pairing stays saved.
 
 Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. To type, click a field on the Aura and tap the keyboard icon on the phone. Your installed keyboard opens below the trackpad. Click another field to continue typing there. Tap the keyboard icon again to hide it.
 
@@ -40,7 +40,9 @@ On the Bluetooth trackpad, tap with two fingers to right-click. Slide both finge
 
 Fresh pairings use native touchpad pinch. An upgrade with a saved receiver starts with **Use keyboard zoom shortcuts for pinch** enabled, so you can zoom in apps such as Chrome using the existing pairing. Switch modes in **Trackpad help** on the phone. To use native pinch with an older pairing, you may need to forget the phone in the Aura’s Bluetooth settings and pair it again once.
 
-Swipe three fingers up for Recent apps or down for Quick Settings. If your phone uses those gestures for a screenshot or split screen, swipe one finger up or down on either pair of arrows on the trackpad.
+The three icons below the trackpad control the Aura. The triangle goes back, the circle opens Home, and the square opens Recent apps. Inside the pad, the bottom controls are Recenter on the left, Keyboard in the middle, and Use hands on the right. Tap the center hand to resume aiming.
+
+Swipe one finger up on either pair of side arrows for Recent apps or down for Quick Settings. Three-finger swipes do the same on phones that pass those gestures to the trackpad.
 
 **Stop pointer** ends tracking and keeps the Bluetooth pairing. Stopping an approved phone from the puck returns the phone to its main screen. The puck’s built-in touchpad stays available.
 

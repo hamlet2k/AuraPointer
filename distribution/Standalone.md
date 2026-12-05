@@ -37,7 +37,7 @@ Install the same APK on the Aura puck and an Android phone with a rotation senso
 
 Tap **Start phone pointer** on the phone. The trackpad opens when the connection is ready. Aim with the phone’s top edge, slide one finger for fine movement, tap to click, hold to press, hold and slide to drag, or slide two fingers to scroll. Look where you want the cursor and tap **Recenter** to send the Aura’s shake-to-recenter gesture. The trackpad and Recenter also work while wrist aiming is paused.
 
-Tap **Start menu** to open the launcher on the Aura. With one finger on either mint mark halfway down the sides of the phone trackpad, swipe inward for **Back**, up for **Recent apps**, or down for **Quick Settings**. Lift your finger to finish. Outside the marked section, the phone keeps its normal system edge gestures.
+Below the trackpad, the triangle goes back on the Aura, the circle opens its launcher, and the square opens Recent apps. Recenter, Keyboard, and Use hands are inside the pad along the bottom. Tap the top-left arrow to leave the phone trackpad and stop tracking. With one finger on either mint mark halfway down the sides of the phone trackpad, swipe inward for **Back**, up for **Recent apps**, or down for **Quick Settings**. Lift your finger to finish.
 
 Three fingers up or down in the middle of the pad also open Recent apps or Quick Settings on phones that pass those gestures to apps. If your phone takes a screenshot or opens another system feature, use a side mark with one finger. Both methods keep two-finger scrolling available.
 

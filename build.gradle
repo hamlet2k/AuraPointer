@@ -11,8 +11,8 @@ android {
         applicationId 'dev.aurapointer.prototype'
         minSdk 29
         targetSdk 34
-        versionCode 35
-        versionName '0.29'
+        versionCode 36
+        versionName '0.30'
         testInstrumentationRunner 'dev.aurapointer.MotionTestRunner'
     }
     buildFeatures {
