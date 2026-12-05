@@ -28,6 +28,18 @@ Install the same APK on the puck and an Android phone with a rotation sensor. Co
 
 Choose **Start phone pointer** to aim with the phone. Slide one finger to fine-tune, tap to click, or scroll with two fingers. The keyboard button lets you type into a focused Aura text field. Phone thumb speed defaults to **2.5×**. To switch controllers, use **Track with** on the puck.
 
+### Bluetooth phone controller (development branch)
+
+Only the phone needs this build for Bluetooth control. Its Bluetooth radio must support acting as a mouse and keyboard. Wireless debugging can stay off on both devices.
+
+1. On the phone, open **Pair with Aura** (or **Connection options** if you already use Wi-Fi) and choose **Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
+2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
+3. On the phone, tap **Choose paired Aura** and select the puck. Keep the trackpad open. On subsequent sessions, choose the already-paired puck. Use **Stop phone pointer** to disconnect.
+
+Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, and scroll with two fingers. To type, focus a field on the Aura and tap the phone’s keyboard icon. This build sends printable US English keys, Backspace and Enter. Choose the US English physical keyboard layout on the Aura for matching punctuation.
+
+The crosshair sends the recenter gesture. The hand pauses input until you tap the trackpad’s resume icon. Launcher, Back and Recent apps use Bluetooth consumer keys, whose handling depends on the receiver. Open Quick Settings directly on the puck. If puck wrist control is already active, pause it before aiming with the phone. Bluetooth sessions work independently of the Wi-Fi controller selector.
+
 ## Build and release
 
 Use JDK 17, Android SDK Platform 34 and Build Tools 35.0.0. Run `./gradlew assembleStandalone` (on Windows, `.\gradlew.bat assembleStandalone`). The APK is written to `build/outputs/apk/standalone/`. The Gradle wrapper resolves project dependencies from the repositories listed in `settings.gradle`.

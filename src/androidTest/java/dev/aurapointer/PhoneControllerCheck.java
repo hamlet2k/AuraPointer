@@ -27,6 +27,7 @@ final class PhoneControllerCheck {
         };
         SharedPreferences prefs = isolated.getSharedPreferences("system_pointer", 0);
         try {
+            BluetoothReportsCheck.run();
             prefs.edit().clear().commit();
             PointerSettings settings = new PointerSettings(isolated);
             boolean phone = !AuraHardware.isPuck();

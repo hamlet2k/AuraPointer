@@ -19,7 +19,7 @@ import android.widget.TextView;
 public final class AdvancedActivity extends Activity {
     private LinearLayout card, form, pairingFields;
     private EditText address, connectPort, pairPort, code;
-    private Button submit, replace, sourceAction, unpair;
+    private Button submit, replace, sourceAction, unpair, bluetooth;
     private TextView help, status;
     private boolean pairing, busy;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -49,6 +49,9 @@ public final class AdvancedActivity extends Activity {
             if (r - l != or - ol) card.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
         });
         setContentView(page);
+        bluetooth = button("Bluetooth trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)
+                .setAction(PhonePadActivity.BLUETOOTH)));
+        text("Wi-Fi connection", 20);
         help = text("", 16);
         buildPhoneForm(state);
         sourceAction = button("Open trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)));
@@ -82,6 +85,7 @@ public final class AdvancedActivity extends Activity {
 
     private void refresh() {
         boolean started = PointerService.session.started();
+        bluetooth.setEnabled(!started && !busy);
         address.setEnabled(pairing && !busy && !started);
         connectPort.setEnabled(!busy && !started);
         pairingFields.setVisibility(pairing && !started ? View.VISIBLE : View.GONE);

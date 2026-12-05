@@ -24,9 +24,12 @@ import java.util.concurrent.Executors;
 
 /** A normal phone text field drives the focused Aura field through the current paired session. */
 final class PhoneKeyboard {
+    interface Output {
+        void type(int backspaces, String insertion, boolean clipboard, boolean enter) throws Exception;
+    }
     static final int LIMIT = 1024;
     private final PhonePadActivity page;
-    private final PuckConnection peer;
+    private final Output peer;
     private final AlertDialog dialog;
     private final CheckBox unicode;
     private final Field field;
@@ -46,7 +49,7 @@ final class PhoneKeyboard {
         }
     }
 
-    PhoneKeyboard(PhonePadActivity page, PuckConnection peer) {
+    PhoneKeyboard(PhonePadActivity page, Output peer, boolean allowClipboard) {
         this.page = page;
         this.peer = peer;
         LinearLayout body = new LinearLayout(page);
@@ -55,6 +58,7 @@ final class PhoneKeyboard {
         body.setPadding(inset, 0, inset, 0);
         unicode = new CheckBox(page);
         unicode.setText("Allow Unicode paste (replaces the Aura clipboard)");
+        unicode.setVisibility(allowClipboard ? View.VISIBLE : View.GONE);
         TextView hint = new TextView(page);
         hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         hint.setVisibility(View.GONE);
@@ -72,7 +76,8 @@ final class PhoneKeyboard {
             if (dest.length() - (to - from) + (end - start) > LIMIT) {
                 error = "This entry is full. Tap Done and reopen Keyboard to keep typing.";
             } else if (!unicode.isChecked() && needsPaste(src.subSequence(start, end))) {
-                error = "Turn on Unicode paste for this character, then type it again.";
+                error = allowClipboard ? "Turn on Unicode paste for this character, then type it again."
+                        : "Bluetooth typing supports printable US English characters.";
             }
             if (error == null) return null;
             hint.setText(error);
@@ -176,7 +181,6 @@ final class PhoneKeyboard {
         String previous = delivered;
         io.execute(() -> {
             try {
-                if (peer != PointerService.keyboardConnection()) throw new IllegalStateException();
                 int prefix = commonPrefix(previous, edit.text);
                 String insert = edit.text.substring(prefix);
                 boolean paste = needsPaste(insert);

@@ -1,4 +1,7 @@
 <resources>
+    <string name="bluetooth_discoverable">Make phone discoverable</string>
+    <string name="bluetooth_phone_control">Bluetooth phone control</string>
+    <string name="bluetooth_phone_ready">Open the trackpad and choose your paired Aura.</string>
     <string name="test_pointer_settings">Test pointer settings</string>
     <string name="back_to_main">Back to main screen</string>
     <string name="reset_tuning">Reset to defaults</string>
