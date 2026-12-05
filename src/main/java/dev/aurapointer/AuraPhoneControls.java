@@ -14,10 +14,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.accessibility.AccessibilityWindowInfo;
-import android.util.SparseArray;
-import java.util.List;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 import android.view.inputmethod.EditorInfo;
 import java.io.DataInputStream;
@@ -136,12 +132,11 @@ public final class AuraPhoneControls extends AccessibilityService {
                 if (remove > PhoneKeyboard.LIMIT || text.length() > PhoneKeyboard.LIMIT) return;
                 ok = onMain(socket, token, () -> edit(remove, text, enter));
             } else if (command == PhoneControlLink.TIDY) {
-                ok = onMain(socket, token, this::pressTidy);
-                if (!ok && onMain(socket, token, () -> performGlobalAction(GLOBAL_ACTION_HOME))) {
-                    for (int attempt = 0; attempt < 10 && !ok; attempt++) {
-                        Thread.sleep(150);
-                        ok = onMain(socket, token, this::pressTidy);
-                    }
+                ok = onMain(socket, token, this::performSystemTidy);
+                if (!ok && Build.VERSION.SDK_INT >= 31) {
+                    ok = XrTidyUp.run(
+                            () -> onMain(socket, token, () -> XrTidyUp.pressButton(getWindowsOnAllDisplays())),
+                            () -> onMain(socket, token, () -> performGlobalAction(GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS)));
                 }
             } else {
                 if (command != PhoneControlLink.RECENTS && command != PhoneControlLink.QUICK) return;
@@ -188,26 +183,10 @@ public final class AuraPhoneControls extends AccessibilityService {
         return false;
     }
 
-    private boolean pressTidy() {
+    private boolean performSystemTidy() {
         if (Build.VERSION.SDK_INT < 30) return false;
         for (AccessibilityAction action : getSystemActions()) {
             if ("Tidy up".equalsIgnoreCase(String.valueOf(action.getLabel())) && performGlobalAction(action.getId())) return true;
-        }
-        SparseArray<List<AccessibilityWindowInfo>> displays = getWindowsOnAllDisplays();
-        for (int display = 0; display < displays.size(); display++) {
-            for (AccessibilityWindowInfo window : displays.valueAt(display)) {
-                AccessibilityNodeInfo root = window.getRoot();
-                if (root == null || !"com.android.systemui".contentEquals(String.valueOf(root.getPackageName()))) continue;
-                for (String id : new String[]{"com.android.systemui:id/tidy_up_button", "com.android.systemui:id/taskbar_tidy_up"}) {
-                    for (AccessibilityNodeInfo button : root.findAccessibilityNodeInfosByViewId(id)) {
-                        if (!button.isVisibleToUser() || !button.isEnabled()) continue;
-                        AccessibilityNodeInfo control = button;
-                        for (int depth = 0; control != null && depth < 3; depth++, control = control.getParent()) {
-                            if (control.isClickable() && control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
-                        }
-                    }
-                }
-            }
         }
         return false;
     }

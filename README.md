@@ -24,7 +24,7 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Bluetooth is the default phone connection in the 0.25 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
+Bluetooth is the default phone connection in the 0.26 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
 
 1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
@@ -36,7 +36,7 @@ In the Bluetooth preview, install the same APK on the Aura and phone for interna
 
 Choose the typing language on your **phone keyboard**. The companion sends its text to the focused Aura field, including Spanish accents and punctuation. Tap another field to continue there. Use the keyboard’s microphone or the trackpad microphone button for dictation. The latter uses your phone’s speech recognition service and asks for microphone access on first use.
 
-Swipe three fingers up for Recent apps or down for Quick Settings. A vertical swipe from a marked edge also works when a phone reserves three-finger gestures. **Tidy up windows** on the trackpad activates Android XR’s system control. If the system button is unavailable, select **Tidy up** on the Aura Home screen. Adjust two-finger **Scroll speed** beside Thumb speed on the phone. Its default is 1×.
+Swipe three fingers up for Recent apps or down for Quick Settings. A vertical swipe from a marked edge also works when a phone reserves three-finger gestures. With **Aura Pointer phone controls** connected, tap **Tidy up windows** once on the phone to arrange your windows. The shortcut presses the Aura’s native Tidy up button for you. Adjust two-finger **Scroll speed** beside Thumb speed on the phone. Its default is 1×.
 
 **Stop pointer** ends tracking and keeps the Bluetooth pairing. Stopping an approved phone from the puck returns the phone to its main screen. The puck’s built-in touchpad stays available.
 

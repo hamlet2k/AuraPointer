@@ -430,23 +430,31 @@ final class BluetoothController {
         Link active = link;
         if (active == null) return;
         if (!active.controls.ready()) { actionUnavailable(command); return; }
+        if (command == PhoneControlLink.TIDY) {
+            if (active.tidyPending) return;
+            active.tidyPending = true;
+        }
         new Thread(() -> {
             boolean ok;
             try { ok = active.controls.request(command, 0, "", false); }
             catch (IOException disconnected) { ok = false; }
-            if (!ok) main.post(() -> {
-                if (link != active) return;
-                if (command == PhoneControlLink.TIDY)
-                    Toast.makeText(page, "Select Tidy up on the Aura Home screen.", Toast.LENGTH_LONG).show();
-                else actionUnavailable(command);
+            boolean completed = ok;
+            main.post(() -> {
+                if (command == PhoneControlLink.TIDY) active.tidyPending = false;
+                if (completed || link != active || page.isFinishing() || page.isDestroyed()) return;
+                if (command == PhoneControlLink.TIDY && active.controls.ready()) {
+                    Toast.makeText(page, "Android XR couldn’t activate Tidy up in this space.", Toast.LENGTH_LONG).show();
+                } else actionUnavailable(command);
             });
         }, "Phone navigation").start();
     }
 
     private void actionUnavailable(int command) {
         if (command == PhoneControlLink.TIDY) {
-            navigate(AuraNavigation.HOME);
-            Toast.makeText(page, "Select Tidy up on the Aura Home screen.", Toast.LENGTH_LONG).show();
+            new AlertDialog.Builder(page)
+                    .setTitle("Connect phone controls for Tidy up")
+                    .setMessage("On the Aura, open Aura Pointer → Phone → Phone connection. Choose this phone and enable Aura Pointer phone controls in Accessibility. Once connected, tap Tidy up again.")
+                    .setPositiveButton("OK", null).show();
         } else Toast.makeText(page, "Action unavailable. Check Phone connection on the Aura.", Toast.LENGTH_LONG).show();
     }
 
@@ -557,6 +565,7 @@ final class BluetoothController {
         final BluetoothHidDevice profile;
         final BluetoothDevice host;
         final PhoneControlLink controls;
+        boolean tidyPending;
         volatile byte leds;
         private boolean closed;
         private byte buttons;
