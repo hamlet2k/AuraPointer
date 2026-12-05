@@ -95,13 +95,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             }
             else if (selector != null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
                 selector.choosePhoneStop();
-            } else if (RemoteTarget.ready(this)) {
-                openPadWhenReady = RemoteTarget.active(this) != null;
-                if (openPadWhenReady) service.setAction(PointerService.START_FROM_PHONE);
-                startForegroundService(service);
-            } else if (bluetoothOnly()) {
+            } else if (!AuraHardware.isPuck()) {
                 startActivity(new Intent(this, PhonePadActivity.class).setAction(PhonePadActivity.BLUETOOTH));
-            } else startActivity(new Intent(this, AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class));
+            } else if (RemoteTarget.ready(this)) {
+                startForegroundService(service);
+            } else startActivity(new Intent(this, PairActivity.class));
         });
         pointer.addView(run);
         openPad = new Button(this);
@@ -113,7 +111,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
         addSpaced(pointer, resume, 4);
         connectionOptions = new Button(this);
-        connectionOptions.setText("Connection options");
+        connectionOptions.setText(AuraHardware.isPuck() ? "Connection options" : "Advanced connections");
         connectionOptions.setOnClickListener(v -> startActivity(new Intent(this,
                 AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class)));
         addSpaced(pointer, connectionOptions, 8);
@@ -124,8 +122,16 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             addSpaced(pointer, addTile, 8);
         }
 
-        int guide = AuraHardware.isPuck() ? R.string.setup_guide_url : R.string.phone_guide_url;
-        addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, guide), 4);
+        if (AuraHardware.isPuck()) {
+            addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
+        } else {
+            Button guide = new Button(this, null, android.R.attr.borderlessButtonStyle);
+            guide.setText(R.string.setup_guide_label);
+            guide.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Pair over Bluetooth")
+                    .setMessage("Open the Bluetooth trackpad and make your phone discoverable. On the Aura, open Settings → Connected devices → Pair new device. Select your phone and confirm the matching code on both devices.\n\nNext time, open the trackpad to reconnect. If you have more than one Aura, use Trackpad help to change receivers.")
+                    .setPositiveButton("Done", null).show());
+            addSpaced(pointer, guide, 4);
+        }
 
         adjustments = new TuningControls(this, false);
         tuning.addView(adjustments);
@@ -209,7 +215,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        if (selector == null) PhoneStandby.screen(this, true);
         flipControl.setChecked(new PointerSettings(this).flipEnabled());
         showSession();
         offerTileAfterPairing();
@@ -225,7 +230,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onPause() {
         resumed = false;
-        if (selector == null) PhoneStandby.screen(this, false);
         super.onPause();
     }
 
@@ -233,13 +237,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         super.onSaveInstanceState(state);
         state.putBoolean("open_pad", openPadWhenReady);
         if (selector != null) selector.save(state);
-    }
-
-    void startPhonePointer() {
-        if (resumed && RemoteTarget.active(this) != null && !PointerService.session.started()) {
-            openPadWhenReady = true;
-            startForegroundService(new Intent(this, PointerService.class).setAction(PointerService.HANDOFF));
-        }
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -270,11 +267,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                 });
     }
 
-    private boolean bluetoothOnly() {
-        return !AuraHardware.isPuck() && RemoteTarget.saved(this) == null
-                && getSharedPreferences("bluetooth_pointer", MODE_PRIVATE).getBoolean("used", false);
-    }
-
     private void showSession() {
         RemoteTarget target = RemoteTarget.active(this);
         boolean puck = AuraHardware.isPuck();
@@ -302,6 +294,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             session.setText(status.isEmpty() ? "Starting pointer…" : status);
             detail.setText(target == null ? "You can leave this window and point in other apps."
                     : "Aim with this phone. Use its trackpad for fine movement, clicks and scrolling.");
+        } else if (!puck) {
+            session.setText(R.string.bluetooth_phone_control);
+            detail.setText(R.string.bluetooth_phone_ready);
         } else if (!status.isEmpty()) {
             session.setText("Pointer stopped");
             detail.setText(status);
@@ -309,18 +304,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             session.setText("Paired · Ready to start");
             detail.setText(target == null ? "After a puck restart, start the pointer here. Keep Wireless debugging on."
                     : "This phone controls the Aura at " + target.address + ".");
-        } else if (bluetoothOnly()) {
-            session.setText(R.string.bluetooth_phone_control);
-            detail.setText(R.string.bluetooth_phone_ready);
-        } else if (!puck) {
-            session.setText("Set up phone control");
-            detail.setText("Pair this phone with your Aura to use it as a pointer and trackpad.");
         } else {
             session.setText("Set up wrist control");
             detail.setText("Pair once on this puck to use its motion as the system mouse.");
         }
-        if (target != null) run.setText(active ? "Stop phone pointer" : "Start phone pointer");
-        else if (!puck) run.setText(bluetoothOnly() ? "Open Bluetooth trackpad" : "Pair with Aura");
+        if (!puck) run.setText(active ? "Stop Wi-Fi pointer" : "Open Bluetooth trackpad");
         else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Connection options");
         run.setEnabled(!paired || active || (!peer && !legacy));
         boolean padReady = target != null && (pointer.running() || pointer.canResume());
@@ -331,9 +319,9 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         } else if (!active && !status.isEmpty()) openPadWhenReady = false;
         resume.setText(pointer.phase == PointerService.Phase.HANDS ? "Resume phone pointer" : getString(R.string.resume_pointer));
         resume.setVisibility(pointer.canResume() ? View.VISIBLE : View.GONE);
-        if (addTile != null) addTile.setVisibility(paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
+        if (addTile != null) addTile.setVisibility(puck && paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
         if (selector != null) selector.render(paired, peer, legacy, session, detail, run);
-        connectionOptions.setVisibility(paired || bluetoothOnly() || (puck && (peer || run.getVisibility() == View.GONE)) ? View.VISIBLE : View.GONE);
+        connectionOptions.setVisibility(!puck || paired || peer || run.getVisibility() == View.GONE ? View.VISIBLE : View.GONE);
         boolean switching = selector != null && selector.switching();
         adjustments.switching(switching);
         aimingTips.setVisibility(peer || switching ? View.GONE : View.VISIBLE);

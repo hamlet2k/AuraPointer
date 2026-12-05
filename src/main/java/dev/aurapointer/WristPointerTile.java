@@ -77,8 +77,10 @@ public final class WristPointerTile extends TileService implements InputManager.
         } else if (legacy) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "Developer test running";
+        } else if (!active && !AuraHardware.isPuck()) {
+            detail = "Open Bluetooth trackpad";
         } else if (!active && !paired) {
-            detail = AuraHardware.isPuck() ? "Pair this puck" : "Pair with Aura";
+            detail = "Pair this puck";
         }
         tile.setLabel(getString(R.string.app_name));
         tile.setState(state);
@@ -102,6 +104,8 @@ public final class WristPointerTile extends TileService implements InputManager.
         } else if (AuraHardware.isPuck() && (PointerService.hasLegacyMouse(this)
                 || PointerService.hasMouse(this, PointerService.PHONE_MOUSE))) {
             updateState();
+        } else if (!AuraHardware.isPuck()) {
+            launch(PhonePadActivity.class);
         } else if (!RemoteTarget.ready(this)) {
             launch(SettingsActivity.class);
         } else {
@@ -113,6 +117,7 @@ public final class WristPointerTile extends TileService implements InputManager.
     private void launch(Class<? extends Activity> activity) {
         Intent intent = new Intent(this, activity)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        if (activity == PhonePadActivity.class) intent.setAction(PhonePadActivity.BLUETOOTH);
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE));
         } else {

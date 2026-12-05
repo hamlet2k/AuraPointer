@@ -76,7 +76,9 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     private void refresh() {
         boolean remote = puck && PointerService.hasMouse(getContext(), PointerService.PHONE_MOUSE);
         ControllerProvider.PhoneProfile phone = remote ? ControllerProvider.phoneProfile() : null;
-        String id = switching ? "switching" : !remote ? "local" : phone == null ? "unavailable" : phone.session;
+        boolean wifiActive = !puck && PointerService.session.started();
+        String local = wifiActive ? "phone-wifi" : "local";
+        String id = switching ? "switching" : !remote ? local : phone == null ? "unavailable" : phone.session;
         PointerTuning values = remote ? (phone == null ? null : phone.values) : settings.profile();
         removeCallbacks(expiry);
         if (phone != null && isAttachedToWindow()) postDelayed(expiry, ControllerProvider.remaining() + 100);
@@ -96,8 +98,10 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
                 return;
             }
             buildControls(phone, values);
-            systemSpeeds = new SystemSpeedControls(getContext(), phone);
-            addView(systemSpeeds);
+            if (puck || wifiActive) {
+                systemSpeeds = new SystemSpeedControls(getContext(), phone);
+                addView(systemSpeeds);
+            }
         }
         if (systemSpeeds != null && phone != null) systemSpeeds.remote(phone);
         if (values != null) for (int i = 0; i < bars.length; i++)

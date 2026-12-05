@@ -10,7 +10,7 @@ import java.util.UUID;
 final class PhoneStandby extends Thread {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static volatile PhoneStandby current;
-    private static SettingsActivity screen;
+    private static AdvancedActivity screen;
     private static boolean serving;
     private final Context app;
     private final String address;
@@ -27,7 +27,7 @@ final class PhoneStandby extends Thread {
         if (saved == null) prefs.edit().putString("controller_id", phoneId.toString()).apply();
     }
 
-    static void screen(SettingsActivity activity, boolean visible) {
+    static void screen(AdvancedActivity activity, boolean visible) {
         if (visible) screen = activity;
         else if (screen == activity) screen = null;
         update(activity);

@@ -118,7 +118,7 @@ public final class PhonePadActivity extends Activity {
         if (bluetooth != null) return bluetooth.keyboard();
         PuckConnection peer = PointerService.keyboardConnection();
         if (peer == null) return null;
-        return (remove, text, paste, enter) -> {
+        return (remove, text, paste, enter, layout) -> {
             if (peer != PointerService.keyboardConnection()) throw new IllegalStateException("Phone session ended");
             peer.type(remove, text, paste, enter);
         };
@@ -148,16 +148,20 @@ public final class PhonePadActivity extends Activity {
     }
 
     private void showHelp() {
-        new AlertDialog.Builder(this).setTitle("Trackpad help").setMessage(
+        AlertDialog.Builder help = new AlertDialog.Builder(this).setTitle("Trackpad help").setMessage(
                 "Slide one finger to aim, tap to click, or hold and slide to drag. Scroll with two fingers.\n\n"
                 + (bluetooth == null ? "From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. "
                 + "You can also swipe up or down with three fingers in the middle.\n\n"
                 : "Swipe inward from a side mark for Back, or up for Recent apps. Open Quick Settings on the Aura. "
-                + "For typing, select the US English physical keyboard layout on the Aura. Keep this trackpad open while using Bluetooth.\n\n")
+                + "Match the physical keyboard layout in the typing dialog to the one on the Aura. Keep the trackpad open while using Bluetooth.\n\n")
                 + "The hand switches to hands mode. After a flip pause or hands mode, tap the symbol in the middle to resume.\n\n"
                 + "Use the crosshair to recenter and the home icon for the Aura launcher. "
                 + "Select a text field on the Aura, then tap the keyboard to type. The square stops the session.")
-                .setPositiveButton("Done", null).show();
+                .setPositiveButton("Done", null);
+        if (bluetooth != null && (bluetooth.state == BluetoothController.State.ACTIVE
+                || bluetooth.state == BluetoothController.State.CONNECTING))
+            help.setNeutralButton("Change receiver", (dialog, which) -> bluetooth.chooseHost());
+        help.show();
     }
 
     private void navigate(AuraNavigation action) {

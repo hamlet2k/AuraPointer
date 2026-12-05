@@ -24,21 +24,19 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Install the same APK on the puck and an Android phone with a rotation sensor. Connect both devices to the same Wi-Fi and choose **Pair with Aura** on the phone. The illustrated guide shows which port and code to enter from the puck. [Phone setup and trackpad controls](https://aura-pointer.vercel.app/#phone)
+Bluetooth is the default phone connection in the 0.22 preview. Install the preview APK on the phone. The Aura receives ordinary Bluetooth mouse and keyboard input. Wireless debugging can stay off on both devices.
 
-Choose **Start phone pointer** to aim with the phone. Slide one finger to fine-tune, tap to click, or scroll with two fingers. The keyboard button lets you type into a focused Aura text field. Phone thumb speed defaults to **2.5×**. To switch controllers, use **Track with** on the puck.
-
-### Bluetooth phone controller (development branch)
-
-Only the phone needs this build for Bluetooth control. Its Bluetooth radio must support acting as a mouse and keyboard. Wireless debugging can stay off on both devices.
-
-1. On the phone, open **Pair with Aura** (or **Connection options** if you already use Wi-Fi) and choose **Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
+1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
-3. On the phone, tap **Choose paired Aura** and select the puck. Keep the trackpad open. On subsequent sessions, choose the already-paired puck. Use **Stop phone pointer** to disconnect.
+3. The trackpad connects to the newly paired Aura. On later sessions it reconnects to the last receiver. For an existing Android bond, the app also recognizes a single stock-named Aura. Use **Choose paired Aura** if your receiver was renamed or more than one Aura matches. While connected, open **Trackpad help → Change receiver** to switch. Use **Stop phone pointer** to disconnect.
 
-Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, and scroll with two fingers. To type, focus a field on the Aura and tap the phone’s keyboard icon. This build sends printable US English keys, Backspace and Enter. Choose the US English physical keyboard layout on the Aura for matching punctuation.
+Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, and scroll with two fingers. Focus a field on the Aura and tap the phone’s keyboard icon to type with your installed keyboard. The phone sends physical keystrokes for English (US) or Spanish (Latin America). If the phone keyboard reports its language, Aura Pointer suggests the matching layout. Otherwise, choose the Aura layout once in the typing dialog. The app remembers it for that receiver. On the Aura, open **Settings → System → Keyboard → Physical keyboard**, select the phone and match its layout. Spanish supports words such as *mañana*, *sí* and *pingüino*, including capitals. Emoji and other text without a matching key are unavailable over standard Bluetooth keyboard input.
 
 The crosshair sends the recenter gesture. The hand pauses input until you tap the trackpad’s resume icon. Launcher, Back and Recent apps use Bluetooth consumer keys, whose handling depends on the receiver. Open Quick Settings directly on the puck. If puck wrist control is already active, pause it before aiming with the phone. Bluetooth sessions work independently of the Wi-Fi controller selector.
+
+### Advanced Wi-Fi connection
+
+For a phone that cannot act as a Bluetooth mouse, install the app on both devices and open **Advanced connections** on the phone. Pair over the same Wi-Fi using the puck’s Wireless debugging details, then choose **Start Wi-Fi pointer**. Existing Wi-Fi pairings are retained. The puck’s **Track with** selector can reach the Wi-Fi phone while its advanced connection screen is open or its Wi-Fi session is running. [Illustrated Wi-Fi pairing guide](https://aura-pointer.vercel.app/#phone)
 
 ## Build and release
 

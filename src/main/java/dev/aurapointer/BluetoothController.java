@@ -10,6 +10,10 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
@@ -17,11 +21,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.widget.Toast;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.List;
 import java.util.Set;
 
@@ -33,9 +40,19 @@ final class BluetoothController {
     private final BluetoothAdapter adapter;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SensorManager sensors;
-    private final Runnable timeout = () -> fail("Bluetooth timed out. Check that the Aura is awake, then try again.");
+    private final SharedPreferences preferences;
+    private final Set<String> bondedBeforePairing = new HashSet<>();
+    private long pairingUntil;
+    private boolean watchingBonds;
+    private final BroadcastReceiver bonds = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (registered && state == State.READY && pairingOpen()) autoConnect();
+        }
+    };
+    private final Runnable timeout = this::timedOut;
     private BluetoothHidDevice hid;
     private BluetoothDevice chosen;
+    private String expectedAddress;
     private String resumeAddress;
     private boolean resumeHands, resumePaused;
     private volatile Link link;
@@ -49,10 +66,14 @@ final class BluetoothController {
 
     BluetoothController(PhonePadActivity page, Bundle state) {
         this.page = page;
+        preferences = page.getSharedPreferences("bluetooth_pointer", Context.MODE_PRIVATE);
         if (state != null) {
             resumeAddress = state.getString("bluetooth_host");
             resumeHands = state.getBoolean("bluetooth_hands");
             resumePaused = state.getBoolean("bluetooth_paused");
+            pairingUntil = state.getLong("bluetooth_pairing_until");
+            ArrayList<String> previous = state.getStringArrayList("bluetooth_bonds_before");
+            if (previous != null) bondedBeforePairing.addAll(previous);
         }
         BluetoothManager manager = page.getSystemService(BluetoothManager.class);
         adapter = manager == null ? null : manager.getAdapter();
@@ -71,6 +92,12 @@ final class BluetoothController {
         if (!permitted()) { show(State.PERMISSION, "Allow Nearby devices to pair this phone with your Aura."); return; }
         if (!adapter.isEnabled()) { show(State.RADIO_OFF, "Turn on Bluetooth on this phone."); return; }
         if (opening || hid != null) return;
+        if (!watchingBonds) {
+            IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) page.registerReceiver(bonds, filter, Context.RECEIVER_EXPORTED);
+            else page.registerReceiver(bonds, filter);
+            watchingBonds = true;
+        }
         opening = true;
         int attempt = ++generation;
         show(State.STARTING, "Preparing Bluetooth mouse and keyboard…");
@@ -104,20 +131,17 @@ final class BluetoothController {
                 main.removeCallbacks(timeout);
                 if (!ok) { fail("Bluetooth registration ended. Reopen the trackpad or tap Retry."); return; }
                 registered = true;
-                ready("On the Aura, open Settings → Connected devices → Pair new device. Make this phone discoverable, then select it on the Aura. Once paired, choose your Aura here.");
-                if (resumeAddress != null) {
-                    String address = resumeAddress;
-                    resumeAddress = null;
-                    Set<BluetoothDevice> bonded = bondedDevices();
-                    if (bonded == null) return;
-                    for (BluetoothDevice device : bonded) {
-                        if (address.equals(device.getAddress())) { connect(device); break; }
-                    }
-                }
+                ready("Make this phone discoverable, then select it on the Aura under Settings → Connected devices → Pair new device. Confirm the code on both screens.");
+                if (resumeAddress == null && plugged != null && preferences.getBoolean("used", false))
+                    resumeAddress = plugged.getAddress();
+                autoConnect();
             }
             @Override public void onConnectionStateChanged(BluetoothDevice device, int status) {
                 if (attempt != generation || device == null) return;
-                // The OS may connect after bonding. Until the user chooses that host, send no input.
+                if (chosen == null && state == State.READY && status == BluetoothProfile.STATE_CONNECTED) {
+                    if (device.getAddress().equals(expectedAddress)) connect(device);
+                    else if (pairingOpen() || device.getAddress().equals(preferences.getString("receiver", ""))) autoConnect();
+                }
                 if (!device.equals(chosen)) {
                     if (chosen != null && status == BluetoothProfile.STATE_CONNECTED) {
                         try { hid.disconnect(device); }
@@ -167,7 +191,18 @@ final class BluetoothController {
         }
     }
 
-    void discover() { if (registered) requestSystem(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE, DISCOVER); }
+    private boolean pairingOpen() { return SystemClock.elapsedRealtime() < pairingUntil; }
+
+    void discover() {
+        if (!registered) return;
+        Set<BluetoothDevice> bonded = bondedDevices();
+        if (bonded == null) return;
+        expectedAddress = null;
+        bondedBeforePairing.clear();
+        for (BluetoothDevice device : bonded) bondedBeforePairing.add(device.getAddress());
+        pairingUntil = SystemClock.elapsedRealtime() + 120000;
+        requestSystem(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE, DISCOVER);
+    }
 
     private void requestSystem(String action, int request) {
         Intent intent = new Intent(action);
@@ -185,10 +220,13 @@ final class BluetoothController {
     }
 
     void systemResult(int request, int result) {
+        if (request == DISCOVER) pairingUntil = result > 0 ? SystemClock.elapsedRealtime() + result * 1000L : 0;
         if (!visible) return;
         if (request == ENABLE && result == android.app.Activity.RESULT_OK && state == State.RADIO_OFF) start();
-        if (request == DISCOVER && state == State.READY && result > 0)
-            ready("On the Aura, select this phone in Pair new device and confirm pairing. Then choose your paired Aura below.");
+        if (request == DISCOVER && state == State.READY && result > 0) {
+            ready("Select this phone on the Aura and confirm the matching pairing code. The trackpad opens automatically.");
+            autoConnect();
+        }
     }
 
     private Set<BluetoothDevice> bondedDevices() {
@@ -196,7 +234,39 @@ final class BluetoothController {
         catch (SecurityException revoked) { accessLost(); return null; }
     }
 
-    private void chooseHost() {
+    private void autoConnect() {
+        if (!registered || state != State.READY) return;
+        Set<BluetoothDevice> bonded = bondedDevices();
+        if (bonded == null) return;
+        String preferred = resumeAddress != null ? resumeAddress : preferences.getString("receiver", null);
+        boolean pairing = pairingOpen();
+        List<BluetoothDevice> candidates = new ArrayList<>();
+        for (BluetoothDevice device : bonded) {
+            if (!pairing && device.getAddress().equals(preferred)) {
+                resumeAddress = null;
+                connect(device);
+                return;
+            }
+            if (pairing ? !bondedBeforePairing.contains(device.getAddress()) : knownAura(name(device))) candidates.add(device);
+        }
+        if (!pairing && preferred != null) {
+            preferences.edit().remove("receiver").apply();
+            resumeAddress = null;
+            resumeHands = resumePaused = false;
+        }
+        if (candidates.size() == 1) {
+            pairingUntil = 0;
+            connect(candidates.get(0));
+        }
+    }
+
+    static boolean knownAura(String name) {
+        String model = name.trim().toLowerCase(Locale.ROOT);
+        return model.equals("android xr puck") || model.equals("xreal aura") || model.equals("xreal aura puck");
+    }
+
+    void chooseHost() {
+        if (!registered) return;
         Set<BluetoothDevice> bonded = bondedDevices();
         if (bonded == null) return;
         List<BluetoothDevice> devices = new ArrayList<>(bonded);
@@ -205,7 +275,11 @@ final class BluetoothController {
         String[] labels = new String[devices.size()];
         for (int i = 0; i < labels.length; i++) labels[i] = label(devices.get(i));
         new AlertDialog.Builder(page).setTitle("Choose your paired Aura").setItems(labels, (d, i) -> {
-            if (state != State.READY || !registered) return;
+            if (!registered) return;
+            if (devices.get(i).equals(chosen) && link != null) return;
+            pairingUntil = 0;
+            main.removeCallbacks(timeout);
+            stopInput();
             resumeHands = resumePaused = false;
             connect(devices.get(i));
         }).setNegativeButton("Cancel", null).show();
@@ -213,6 +287,7 @@ final class BluetoothController {
 
     private void connect(BluetoothDevice device) {
         chosen = device;
+        expectedAddress = device.getAddress();
         try {
             for (BluetoothDevice other : hid.getConnectedDevices()) {
                 if (!other.equals(chosen)) hid.disconnect(other);
@@ -227,10 +302,14 @@ final class BluetoothController {
     }
 
     private String label(BluetoothDevice device) {
+        return name(device) + " · " + device.getAddress();
+    }
+
+    private String name(BluetoothDevice device) {
         String name;
         try { name = device.getName(); }
         catch (SecurityException revoked) { name = null; }
-        return (name == null ? "Bluetooth device" : name) + " · " + device.getAddress();
+        return name == null ? "Bluetooth device" : name;
     }
 
     private void connected(BluetoothDevice device) {
@@ -247,7 +326,8 @@ final class BluetoothController {
         Sensor orientation = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if (orientation == null) orientation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         boolean wrist = orientation != null && sensors.registerListener(motion, orientation, SensorManager.SENSOR_DELAY_GAME, main);
-        page.getSharedPreferences("bluetooth_pointer", 0).edit().putBoolean("used", true).apply();
+        pairingUntil = 0;
+        preferences.edit().putString("receiver", device.getAddress()).remove("used").apply();
         show(State.ACTIVE, "Connected to " + label(device));
         if (!wrist) Toast.makeText(page, "Rotation sensor unavailable. Use the trackpad and keyboard.", Toast.LENGTH_LONG).show();
     }
@@ -323,10 +403,16 @@ final class BluetoothController {
         saved.putString("bluetooth_host", link == null ? resumeAddress : link.host.getAddress());
         saved.putBoolean("bluetooth_hands", link == null ? resumeHands : hands);
         saved.putBoolean("bluetooth_paused", link == null ? resumePaused : paused);
+        saved.putLong("bluetooth_pairing_until", pairingUntil);
+        saved.putStringArrayList("bluetooth_bonds_before", new ArrayList<>(bondedBeforePairing));
     }
 
     void stop() {
         visible = false;
+        if (watchingBonds) {
+            page.unregisterReceiver(bonds);
+            watchingBonds = false;
+        }
         if (link != null) {
             resumeAddress = link.host.getAddress();
             resumeHands = hands;
@@ -338,6 +424,14 @@ final class BluetoothController {
     private void fail(String reason) {
         release();
         show(State.ERROR, reason);
+    }
+
+    private void timedOut() {
+        if (state == State.CONNECTING && chosen != null && registered) {
+            try { hid.disconnect(chosen); }
+            catch (SecurityException revoked) { accessLost(); return; }
+            ready("The Aura did not respond. Wake it and choose a paired receiver, or pair another Aura.");
+        } else fail("Bluetooth timed out. Check that Bluetooth is on, then try again.");
     }
 
     private void accessLost() {
@@ -393,10 +487,14 @@ final class BluetoothController {
                     || !send(BluetoothReports.KEYBOARD, new byte[8])) throw new IOException("Bluetooth keyboard disconnected");
         }
 
-        @Override public void type(int remove, String text, boolean clipboard, boolean enter) throws IOException {
-            if (clipboard || PhoneKeyboard.needsPaste(text)) throw new IOException("Unsupported Bluetooth text");
+        @Override public void type(int remove, String text, boolean clipboard, boolean enter, BluetoothKeyboardLayout layout) throws IOException {
+            if (clipboard || layout == null || !layout.supports(text)) throw new IOException("Unsupported Bluetooth text");
             for (int i = 0; i < remove; i++) stroke(BluetoothReports.key(42, false));
-            for (int i = 0; i < text.length(); i++) stroke(BluetoothReports.character(text.charAt(i), (leds & 2) != 0));
+            for (int i = 0; i < text.length(); i++) {
+                for (int key : layout.strokes(text.charAt(i), (leds & 2) != 0)) {
+                    stroke(new byte[]{(byte)(key >> 8), 0, (byte)key, 0, 0, 0, 0, 0});
+                }
+            }
             if (enter) stroke(BluetoothReports.key(40, false));
         }
     }

@@ -6,6 +6,16 @@ import java.util.List;
 
 final class BluetoothReportsCheck {
     static void run() {
+        require(BluetoothController.knownAura("Android XR Puck") && BluetoothController.knownAura("XREAL AURA")
+                && !BluetoothController.knownAura("Aura headphones"), "recognize a stock paired puck");
+        BluetoothKeyboardLayout latin = BluetoothKeyboardLayout.LATIN;
+        require(latin.supports("¿Mañana? ¡Sí! ÁÉÍÓÚ pingüino Ñ @"), "Latin American Spanish coverage");
+        require(!latin.supports("🙂"), "unsupported character");
+        require(Arrays.equals(latin.strokes('ñ', true), new int[]{51 | 512}), "caps-lock ñ");
+        require(Arrays.equals(latin.strokes('ü', false), new int[]{47 | 512, 24}), "diaeresis");
+        require(Arrays.equals(latin.strokes('@', false), new int[]{20 | (64 << 8)}), "AltGr Q");
+        require(BluetoothKeyboardLayout.normalize("n\u0303").equals("ñ"), "decomposed phone IME text");
+        for (char c = 32; c <= 126; c++) require(latin.strokes(c, false) != null, "Latin layout missing " + c);
         // The receiver must get every printable key exactly once, including shifted punctuation.
         boolean[][] keys = new boolean[2][256];
         for (char c = 32; c <= 126; c++) {

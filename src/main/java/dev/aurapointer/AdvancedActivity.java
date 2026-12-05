@@ -19,15 +19,23 @@ import android.widget.TextView;
 public final class AdvancedActivity extends Activity {
     private LinearLayout card, form, pairingFields;
     private EditText address, connectPort, pairPort, code;
-    private Button submit, replace, sourceAction, unpair, bluetooth;
+    private Button submit, replace, sourceAction, unpair, wifi;
+    private SystemSpeedControls systemSpeeds;
     private TextView help, status;
-    private boolean pairing, busy;
+    private boolean pairing, busy, openingPad, resumed;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { refresh(); }
+        @Override public void onReceive(Context context, Intent intent) {
+            RemoteTarget target = RemoteTarget.saved(context);
+            if (systemSpeeds != null && target != null && intent.hasExtra("mouse_scroll")
+                    && target.address.equals(intent.getStringExtra("receiver")))
+                systemSpeeds.phoneWheel(intent.getIntExtra("mouse_scroll", 0));
+            refresh();
+        }
     };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        openingPad = state != null && state.getBoolean("opening_pad");
         if (AuraHardware.isPuck()) {
             startActivity(new Intent(this, PairActivity.class));
             finish();
@@ -35,7 +43,7 @@ public final class AdvancedActivity extends Activity {
         }
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(18));
-        page.addView(new ScreenHeader(this, "Connection options"));
+        page.addView(new ScreenHeader(this, "Advanced connections"));
         ScrollView scroll = new ScrollView(this);
         page.addView(scroll);
         LinearLayout center = column();
@@ -49,15 +57,31 @@ public final class AdvancedActivity extends Activity {
             if (r - l != or - ol) card.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
         });
         setContentView(page);
-        bluetooth = button("Bluetooth trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)
-                .setAction(PhonePadActivity.BLUETOOTH)));
-        text("Wi-Fi connection", 20);
+        text("Wi-Fi with Wireless debugging", 20);
         help = text("", 16);
+        wifi = button("", () -> {
+            if (PointerService.session.started()) stopService(new Intent(this, PointerService.class));
+            else startWifi(PointerService.START_FROM_PHONE);
+        });
         buildPhoneForm(state);
         sourceAction = button("Open trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)));
         status = text("", 16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        card.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.phone_guide_url));
+        if (RemoteTarget.saved(this) != null) {
+            systemSpeeds = new SystemSpeedControls(this, null);
+            card.addView(systemSpeeds);
+        }
         refresh();
+    }
+
+    void startPhonePointer() { startWifi(PointerService.HANDOFF); }
+
+    private void startWifi(String action) {
+        if (RemoteTarget.saved(this) == null || PointerService.session.started()) return;
+        openingPad = true;
+        PointerService.clearStoppedMessage();
+        startForegroundService(new Intent(this, PointerService.class).setAction(action));
     }
 
     private void buildPhoneForm(Bundle state) {
@@ -85,7 +109,9 @@ public final class AdvancedActivity extends Activity {
 
     private void refresh() {
         boolean started = PointerService.session.started();
-        bluetooth.setEnabled(!started && !busy);
+        wifi.setText(started ? "Stop Wi-Fi pointer" : "Start Wi-Fi pointer");
+        wifi.setVisibility(started || (!pairing && RemoteTarget.saved(this) != null) ? View.VISIBLE : View.GONE);
+        wifi.setEnabled(!busy);
         address.setEnabled(pairing && !busy && !started);
         connectPort.setEnabled(!busy && !started);
         pairingFields.setVisibility(pairing && !started ? View.VISIBLE : View.GONE);
@@ -104,6 +130,13 @@ public final class AdvancedActivity extends Activity {
         replace.setVisibility(!started && !pairing ? View.VISIBLE : View.GONE);
         if (unpair != null) unpair.setEnabled(!busy);
         sourceAction.setVisibility(PointerService.session.running() || PointerService.session.canResume() ? View.VISIBLE : View.GONE);
+        if (openingPad && resumed && sourceAction.getVisibility() == View.VISIBLE) {
+            openingPad = false;
+            startActivity(new Intent(this, PhonePadActivity.class));
+        } else if (!started && !PointerService.session.message.isEmpty()) {
+            openingPad = false;
+            status.setText(PointerService.session.message);
+        }
     }
 
     private void submit() {
@@ -141,8 +174,8 @@ public final class AdvancedActivity extends Activity {
                 if (isDestroyed() || isFinishing()) return;
                 busy = false;
                 if (success) {
-                    PointerService.clearStoppedMessage();
-                    finish();
+                    pairing = false;
+                    finishSelection();
                     return;
                 }
                 status.setText(PointerService.session.started() ? "Stop the current pointer session before changing devices."
@@ -155,7 +188,7 @@ public final class AdvancedActivity extends Activity {
     private void finishSelection() {
         PointerService.clearStoppedMessage();
         sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
-        finish();
+        recreate();
     }
 
     @Override protected void onStart() {
@@ -172,10 +205,23 @@ public final class AdvancedActivity extends Activity {
         super.onStop();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (form != null) { PhoneStandby.screen(this, true); refresh(); }
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        if (form != null) PhoneStandby.screen(this, false);
+        super.onPause();
+    }
+
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (form == null) return;
         state.putBoolean("pairing", pairing);
+        state.putBoolean("opening_pad", openingPad);
         state.putString("address", address.getText().toString());
         state.putString("port", connectPort.getText().toString());
         state.putString("pair_port", pairPort.getText().toString());
