@@ -159,7 +159,7 @@ public final class PairActivity extends Activity {
                 .setMessage("Under Paired devices on this puck, select the phone you want to remove and tap Forget.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Open Wireless debugging", (dialog, which) -> openWirelessDebugging(this, phoneHelp)).show());
-        external.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
+        external.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.phone_guide_url), -2, -2);
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) external.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
         });

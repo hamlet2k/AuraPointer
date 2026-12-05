@@ -65,6 +65,13 @@ h3 { display: inline; font-size: 1.15rem; }
 li p, details p { margin-top: .55rem; }
 .pairing-example { margin-top: .85rem; max-width: 18rem; }
 .pairing-example img { display: block; width: 100%; height: auto; border-radius: .65rem; }
+.phone-pairing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; margin: 1.5rem 0; }
+.phone-pairing h3 { display: block; }
+.phone-pairing p, .phone-start { margin-top: .5rem; color: var(--muted); }
+.connection-figure { max-width: 26rem; margin-top: 1rem; }
+.connection-figure img { display: block; width: 100%; height: auto; border-radius: .7rem; }
+.dialog-figure img { max-width: 16rem; }
+.phone-start { margin-bottom: 1.2rem; }
 strong { color: var(--ink); font-weight: 600; }
 details { border-top: 1px solid var(--line); padding: .85rem 0; }
 details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }
@@ -79,7 +86,7 @@ details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }
 footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var(--muted); font-size: .93rem; }
 @media (min-width: 72rem) { ol { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 48rem) {
-  .hero, ol { grid-template-columns: 1fr; }
+  .hero, .phone-pairing, ol { grid-template-columns: 1fr; }
   .gesture-grid { grid-template-columns: 1fr; gap: 2rem; }
   .gesture-grid article { max-width: 34rem; }
   h1 { font-size: clamp(3.65rem, 12vw, 5.5rem); }

@@ -122,7 +122,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             addSpaced(pointer, addTile, 8);
         }
 
-        addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
+        int guide = AuraHardware.isPuck() ? R.string.setup_guide_url : R.string.phone_guide_url;
+        addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, guide), 4);
 
         adjustments = new TuningControls(this, false);
         tuning.addView(adjustments);

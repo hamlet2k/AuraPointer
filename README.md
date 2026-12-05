@@ -7,7 +7,7 @@ Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim
 ## Install and use
 
 1. Download the latest APK on the puck, open it from Downloads, and approve installation. The [first-install guide](https://aura-pointer.vercel.app/#install-prompts) explains the browser warning, source permission and Play Protect scan.
-2. Connect to Wi-Fi and choose **Pair this puck**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
+2. Connect to Wi-Fi and open **Connection options → Aura puck**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
 3. Choose **Start pointer**. You can then leave the settings window. After rebooting, enable Wireless debugging if needed and start the pointer again. Android normally retains pairing.
 
 After the first pairing, choose **Add tile** in Android’s Quick Settings prompt. If you skip it, **Add to Quick Settings** remains available in Aura Pointer. Open Quick Settings from any XR window and tap **Aura Pointer** to turn tracking off or on. The second line shows **Wrist control on** or **Wrist control off**. The puck’s touchpad still works while wrist tracking is off. You can also add or move the tile using the Quick Settings editor.
@@ -18,9 +18,15 @@ Starting in 0.10, **Flip to pause or resume** is on by default. With wrist contr
 
 **Stabilization** controls how much small wrist motion the pointer filters. It starts at **Balanced**. Try **Strong** if tapping nudges the cursor, **Light** for more immediate fine aiming, or **Off** for the original response. Changes take effect while tracking.
 
-The main screen and **Test pointer settings** share the same sliders. On either screen, **Reset to defaults** restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.
+The main screen and **Test pointer settings** share the same sliders. For puck control, **Reset to defaults** restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.
 
 From 0.6, opening Aura Pointer checks for a published update at most once every six hours after a successful check. Choose **Check for updates** to check immediately. If an update is available, tap **Download**, then open the downloaded APK and approve the update. For 0.5 and earlier, use the website’s download button. Installing over the existing copy keeps pairing and settings. [Full setup and connection guide](distribution/Standalone.md)
+
+## Use a phone as the controller
+
+Install the same APK on the puck and an Android phone with a rotation sensor. Connect both devices to the same Wi-Fi and choose **Pair with Aura** on the phone. The illustrated guide shows which port and code to enter from the puck. [Phone setup and trackpad controls](https://aura-pointer.vercel.app/#phone)
+
+Choose **Start phone pointer** to aim with the phone. Slide one finger to fine-tune, tap to click, or scroll with two fingers. The keyboard button lets you type into a focused Aura text field. Phone thumb speed defaults to **2.5×**. To switch controllers, use **Track with** on the puck.
 
 ## Build and release
 

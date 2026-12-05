@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102726">
-  <meta name="description" content="Download Aura Pointer and use your XREAL Aura puck as a wrist-controlled system mouse.">
+  <meta name="description" content="Aim across Android XR with your XREAL Aura puck or use your Android phone as a motion pointer, trackpad and keyboard. Download Aura Pointer and pair your controller.">
   <title>Aura Pointer for XREAL Aura</title>
   <link rel="icon" type="image/png" href="./aura-mark.png">
   <link rel="stylesheet" href="./style.css">
@@ -15,7 +15,8 @@
   <header><a class="wordmark" href="#top"><img src="./aura-mark.png" width="32" height="32" alt="">Aura Pointer</a>
     <nav aria-label="Main">
       <a href="#gestures">Gestures</a>
-      <a href="#setup">Setup</a>
+      <a href="#setup">Puck setup</a>
+      <a href="#phone">Phone setup</a>
       <a href="https://github.com/hamlet2k/AuraPointer/releases/latest">Releases</a>
       <a class="donate" href="https://ko-fi.com/hamlet2k">Donate on Ko-fi</a>
     </nav>
@@ -24,10 +25,10 @@
     <section class="hero" aria-labelledby="intro">
       <div class="intro">
         <p class="eyebrow">XREAL Aura &nbsp;/&nbsp; Android XR</p>
-        <h1 id="intro">Point with<br>your <em>puck.</em></h1>
-        <p class="lede">Turn your wrist to aim across XR windows. Tap the puck’s touchpad to click. Aura Pointer runs entirely on the puck.</p>
+        <h1 id="intro">Point with your<br><em>puck or phone.</em></h1>
+        <p class="lede">Turn your wrist to aim across XR windows. Click with the puck’s touchpad, or use your Android phone as a pointer, trackpad and keyboard.</p>
         <a class="primary" href="https://github.com/hamlet2k/AuraPointer/releases/latest/download/AuraPointer.apk">Download latest APK</a>
-        <p class="access">Free, open-source download for the XREAL Aura puck.</p>
+        <p class="access">Version 0.20 · One APK for the Aura puck and Android phones.</p>
       </div>
       <figure class="video-demo" id="demo">
         <div class="video-frame">
@@ -65,11 +66,36 @@
         </article>
       </div>
     </section>
+    <section class="setup" id="phone" aria-labelledby="phone-heading">
+      <div class="section-title">
+        <h2 id="phone-heading">Use your phone as the controller</h2>
+        <p>Install the same APK on the puck and an Android phone with a rotation sensor. Connect both to the same Wi-Fi. Open <strong>Pair with Aura</strong> on the phone and <strong>Connection options → External phone → Open Wireless debugging</strong> on the puck. If this is your first time using Developer options, follow the <a href="#developer-options">puck setup instructions</a>.</p>
+      </div>
+      <div class="phone-pairing">
+        <div>
+          <h3>Find the connection port</h3>
+          <p>On the puck, turn on <strong>Wireless debugging</strong>. Copy its IP address and the port after the colon into the phone’s <strong>Aura IP address</strong> and <strong>Connection port</strong> fields.</p>
+          <figure class="connection-figure"><img src="./media/wireless-connection-example.webp" alt="Example Wireless debugging screen with 41235 highlighted after the IP address." width="1056" height="406" loading="lazy"><figcaption>Example IP address <strong>192.0.2.10</strong> and connection port <strong>41235</strong>.</figcaption></figure>
+        </div>
+        <div>
+          <h3>Find the pairing port and code</h3>
+          <p>On the puck, tap <strong>Pair device with pairing code</strong>. Keep the dialog open. Enter its port and six-digit code on the phone, then tap <strong>Pair with Aura</strong>.</p>
+          <figure class="connection-figure dialog-figure"><img src="./media/pairing-dialog-example.webp" alt="Example pairing dialog with code 123456 and pairing port 37123 highlighted." width="864" height="576" loading="lazy"><figcaption>Example pairing port <strong>37123</strong> and code <strong>123456</strong>. Use the values on your puck.</figcaption></figure>
+        </div>
+      </div>
+      <p class="phone-start">Tap <strong>Start phone pointer</strong> on the phone to take control. To switch back, open <strong>Track with</strong> on the puck and select <strong>Aura puck</strong>. Both pairings stay saved.</p>
+      <details><summary>Click, scroll, navigate and type</summary>
+        <p>Aim with your wrist and slide one finger to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. Three-finger swipes up and down also work on phones that pass those gestures to apps.</p>
+        <p>The home icon opens the Aura launcher. To type, select a text field on the Aura and tap the keyboard icon on the phone. Use the crosshair to recenter, or tap the hand to pause tracking while using your hands in XR. Tap the symbol in the middle of the trackpad to resume.</p>
+      </details>
+      <details><summary>Adjust phone pointer and thumb speed</summary><p>Phone defaults are <strong>1.5× sensitivity</strong>, <strong>100% acceleration</strong>, <strong>Strong stabilization</strong> and <strong>2.5× thumb speed</strong>. Thumb speed controls one-finger travel. Tune these on the phone, or on the puck while the phone is pointing. <strong>Reset to defaults</strong> restores the active controller’s profile. <strong>System speeds</strong> adjusts scrolling across Aura apps.</p></details>
+      <details><summary>Reconnect or unpair a device</summary><p>If Wireless debugging turns off after the puck sleeps or restarts, turn it back on. The phone looks up a changed connection port on the same Wi-Fi. If discovery fails, enter the port from the puck’s main Wireless debugging screen in <strong>Connection options</strong> on the phone.</p><p>Choose <strong>Unpair this Aura</strong> on the phone or <strong>Unpair this puck</strong> for the puck’s own controller. To revoke a particular phone’s Android debugging access, open <strong>Wireless debugging → Paired devices</strong> on the puck, select the phone and tap <strong>Forget</strong>.</p></details>
+    </section>
     <section class="setup" id="setup" aria-labelledby="setup-heading">
       <div class="section-title"><h2 id="setup-heading">Set up on your Aura</h2><p>One APK and a one-time pairing on your puck.</p></div>
       <ol>
         <li><h3>Install the APK</h3><p>Choose <strong>Download latest APK</strong> in the puck’s browser. Open <strong>AuraPointer.apk</strong> from Downloads. <a href="#install-prompts">See the first-install prompts below.</a></p></li>
-        <li><h3>Enable Developer options</h3><p>Connect the puck to Wi-Fi. In Aura Pointer, choose <strong>Pair this puck</strong>. If you see <strong>Enable Developer options</strong>, tap it to open About this device. Tap <strong>Build number</strong> seven times, confirm your screen lock if asked, and return to Aura Pointer. If you see <strong>Open Wireless debugging</strong> already, continue to pairing.</p></li>
+        <li id="developer-options"><h3>Enable Developer options</h3><p>Connect the puck to Wi-Fi. In Aura Pointer, choose <strong>Connection options → Aura puck</strong>. If you see <strong>Enable Developer options</strong>, tap it to open About this device. Tap <strong>Build number</strong> seven times, confirm your screen lock if asked, and return to Aura Pointer. If you see <strong>Open Wireless debugging</strong> already, continue to pairing.</p></li>
         <li><h3>Pair this puck</h3><p>Choose <strong>Open Wireless debugging</strong>, turn it on, then tap <strong>Pair device with pairing code</strong>. Keep that dialog open. Enter the digits after the colon in <strong>IP address &amp; Port</strong> and the six-digit <strong>Wi-Fi pairing code</strong> in Aura Pointer. Tap <strong>Pair this puck</strong>.</p>
           <figure class="pairing-example"><img src="./media/pairing-dialog-example.webp" width="864" height="576" loading="lazy" alt="Pair with device dialog with example code 123456 and the pairing port 37123 highlighted after the colon."><figcaption>Example · Use your puck’s values.</figcaption></figure>
           <p>The port on the main Wireless debugging screen is the <strong>connection port</strong>, used after pairing.</p></li>
@@ -86,7 +112,7 @@
       <section class="aiming-tips" aria-labelledby="aiming-heading">
         <h3 id="aiming-heading">Tune the pointer</h3>
         <p><strong>Steady a tap.</strong> Stabilization starts at Balanced. If the cursor shifts as you tap, try Strong in Aura Pointer. Choose Light for finer wrist movement or Off for the original response.</p>
-        <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. On either screen, <strong>Reset to defaults</strong> restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.</p>
+        <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. For puck control, <strong>Reset to defaults</strong> restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.</p>
         <details class="ring-demo">
           <summary>Try the interactive aiming demo</summary>
           <figure>

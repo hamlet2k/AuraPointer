@@ -18,6 +18,8 @@ final class ConnectionExample extends LinearLayout {
         TextView caption = label("Example · Use your puck’s values", 14);
         caption.setTextColor(context.getColor(R.color.muted));
         ImageView image = new ImageView(context);
+        image.setBackgroundResource(R.drawable.pointer_panel);
+        image.setClipToOutline(true);
         image.setImageResource(pairing ? R.drawable.pairing_dialog_example : R.drawable.wireless_connection_example);
         image.setContentDescription(pairing ? "Example pairing dialog. Six-digit code 123456. Pairing port 37123."
                 : "Example Wireless debugging screen. Aura IP address 192.0.2.10. Connection port 41235.");
