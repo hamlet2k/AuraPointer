@@ -11,6 +11,10 @@ Download **AuraPointer.apk** from the [Aura Pointer website](https://aura-pointe
    ![Example pairing dialog highlighting the six-digit code 123456 and the pairing port 37123 after the colon. Use the values on your own puck.](../site/media/pairing-dialog-example.webp)
 4. Tap **Pair this puck**. Successful pairing returns you to the main screen. If automatic connection discovery is unavailable, open **Connection options** and enter the port shown on the main Wireless debugging page.
 
+In experimental 0.19, **Connection options** shows the connection-port example beside a saved puck connection. **Pair again** adds the example for the pairing dialog. On the phone, the examples sit above the matching fields. Read both screens on the receiving puck.
+
+To remove a saved connection, choose **Unpair this puck** on the puck or **Unpair this Aura** on the phone and confirm. To remove a specific phone from Android’s trusted devices, open **Wireless debugging → Paired devices** on the receiving puck, select that phone, and tap **Forget**. This last step also revokes older phone pairings made with a shared key.
+
 ## Point and click
 
 After the first pairing, Android offers to add **Aura Pointer** to Quick Settings. Choose **Add tile** to pin it. To add it later, select **Add to Quick Settings** in Aura Pointer or use the Quick Settings editor. The tile shows **Wrist control on** while tracking. Tap it to stop, then use the puck’s touchpad to tap it again to resume. You can move it closer to the front of Quick Settings using Edit.

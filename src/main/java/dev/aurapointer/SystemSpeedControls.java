@@ -195,7 +195,7 @@ final class SystemSpeedControls extends LinearLayout {
         save.setVisibility(GONE);
         message(write ? "Saving on Aura…" : "Reading from Aura…");
         new Thread(() -> {
-            try (PuckConnection peer = target == null ? new PuckConnection() : new PuckConnection(target.address)) {
+            try (PuckConnection peer = target == null ? new PuckConnection() : new PuckConnection(target)) {
                 int port = target == null ? PuckConnection.connectionPort(context) : target.port;
                 try { peer.connect(port); }
                 catch (java.io.IOException | AdbPairingRequiredException stale) {

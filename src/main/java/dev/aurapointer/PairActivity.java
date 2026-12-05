@@ -14,7 +14,6 @@ import android.provider.Settings;
 import android.service.quicksettings.TileService;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -30,9 +29,10 @@ import static dev.aurapointer.ConnectionFields.port;
 
 public final class PairActivity extends Activity {
     private LinearLayout columns, systemStep, connectionFields;
-    private LinearLayout pairingExample;
+    private ConnectionExample pairingExample, connectionExample;
+    private LinearLayout pairingForm, manualPort;
     private EditText pairPort, code, connectPort;
-    private Button pair;
+    private Button pair, unpair;
     private TextView status;
     private TextView setupHint;
     private Button enableDeveloperOptions, openWireless;
@@ -78,7 +78,10 @@ public final class PairActivity extends Activity {
         setupHint.setPadding(0, 0, 0, dp(12));
         enableDeveloperOptions = button(systemStep, "Enable Developer options", this::openAboutDevice);
         openWireless = button(systemStep, "Open Wireless debugging", this::openWirelessDebugging);
-        if (!paired) addPairingExample();
+        pairingExample = new ConnectionExample(this, ConnectionExample.Screen.PAIRING);
+        connectionExample = new ConnectionExample(this, ConnectionExample.Screen.CONNECTION);
+        systemStep.addView(pairingExample);
+        systemStep.addView(connectionExample);
         systemStep.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
         connectionFields = card(paired ? "Connection details" : "Pairing details");
         columns.addView(systemStep);
@@ -86,20 +89,24 @@ public final class PairActivity extends Activity {
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) arrangeCards(r - l);
         });
-        LinearLayout pairingForm = new LinearLayout(this);
+        pairingForm = new LinearLayout(this);
         pairingForm.setOrientation(LinearLayout.VERTICAL);
         if (paired) {
             Button again = new Button(this);
             again.setText("Pair again");
-            again.setOnClickListener(v -> { pairingForm.setVisibility(View.VISIBLE); v.setVisibility(View.GONE); });
+            boolean expanded = state != null && state.getBoolean("pair_again");
+            again.setOnClickListener(v -> {
+                pairingForm.setVisibility(View.VISIBLE);
+                v.setVisibility(View.GONE);
+                refreshSetup();
+            });
             connectionFields.addView(again, -2, -2);
-            pairingForm.setVisibility(View.GONE);
+            again.setVisibility(expanded ? View.GONE : View.VISIBLE);
+            pairingForm.setVisibility(expanded ? View.VISIBLE : View.GONE);
         }
         connectionFields.addView(pairingForm);
-        if (!paired) {
-            TextView hint = text(pairingForm, "Use both values from the open dialog. The pairing port is the number after the colon.", 16);
-            hint.setPadding(0, 0, 0, dp(8));
-        }
+        TextView hint = text(pairingForm, "Use both values from the open dialog. The pairing port is the number after the colon.", 16);
+        hint.setPadding(0, 0, 0, dp(8));
         pairPort = number(pairingForm, "Pairing port", 5, false);
         code = number(pairingForm, "Six-digit pairing code", 6, true);
         code.setSaveEnabled(false);
@@ -111,15 +118,21 @@ public final class PairActivity extends Activity {
         pairingForm.addView(pair, -2, -2);
         status = text(pairingForm, "", 16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        LinearLayout manualPort = new LinearLayout(this);
+        manualPort = new LinearLayout(this);
         manualPort.setOrientation(LinearLayout.VERTICAL);
         if (!paired) {
             Button manual = new Button(this, null, android.R.attr.borderlessButtonStyle);
             manual.setText("Set connection port manually");
             manual.setAllCaps(false);
-            manual.setOnClickListener(v -> { manualPort.setVisibility(View.VISIBLE); v.setVisibility(View.GONE); });
+            boolean expanded = state != null && state.getBoolean("manual_port");
+            manual.setOnClickListener(v -> {
+                manualPort.setVisibility(View.VISIBLE);
+                v.setVisibility(View.GONE);
+                refreshSetup();
+            });
             connectionFields.addView(manual, -2, -2);
-            manualPort.setVisibility(View.GONE);
+            manual.setVisibility(expanded ? View.GONE : View.VISIBLE);
+            manualPort.setVisibility(expanded ? View.VISIBLE : View.GONE);
         }
         connectionFields.addView(manualPort);
         text(manualPort, "If automatic discovery fails, enter the port on the main Wireless debugging page.", 16);
@@ -134,12 +147,18 @@ public final class PairActivity extends Activity {
             }
             finish();
         });
+        if (paired) unpair = PairingAccess.addUnpair(this, connectionFields, null);
         LinearLayout external = card("Pair an external phone");
         panel.addView(external, new LinearLayout.LayoutParams(-1, -2));
-        TextView phoneHelp = text(external, "On the phone, open Aura Pointer and choose Pair with Aura. "
-                + "Open Wireless debugging on this puck for its IP address and connection port. "
-                + "Choose Pair device with pairing code for the pairing port and six-digit code.", 17);
+        TextView phoneHelp = text(external, "On the phone, open Aura Pointer and enter the values shown on this puck.", 17);
         button(external, "Open Wireless debugging", () -> openWirelessDebugging(this, phoneHelp));
+        external.addView(new ConnectionExample(this, ConnectionExample.Screen.CONNECTION));
+        external.addView(new ConnectionExample(this, ConnectionExample.Screen.PAIRING));
+        button(external, "Unpair an external phone…", () -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Unpair an external phone")
+                .setMessage("Under Paired devices on this puck, select the phone you want to remove and tap Forget.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open Wireless debugging", (dialog, which) -> openWirelessDebugging(this, phoneHelp)).show());
         external.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) external.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
@@ -167,28 +186,14 @@ public final class PairActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        if (phoneConnection != null) state.putBoolean("phone_connection", phoneConnection.isChecked());
+        if (phoneConnection != null) {
+            state.putBoolean("phone_connection", phoneConnection.isChecked());
+            state.putBoolean("pair_again", paired && pairingForm.getVisibility() == View.VISIBLE);
+            state.putBoolean("manual_port", !paired && manualPort.getVisibility() == View.VISIBLE);
+        }
     }
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
-
-    private void addPairingExample() {
-        pairingExample = new LinearLayout(this);
-        pairingExample.setOrientation(LinearLayout.VERTICAL);
-        systemStep.addView(pairingExample);
-        TextView step = text(pairingExample, "Tap “Pair device with pairing code” and keep the dialog open.", 17);
-        step.setPadding(0, dp(8), 0, dp(8));
-        TextView caption = text(pairingExample, "Example · Use your puck’s values", 14);
-        caption.setTextColor(getColor(R.color.muted));
-        caption.setPadding(0, 0, 0, dp(4));
-        ImageView dialog = new ImageView(this);
-        dialog.setImageResource(R.drawable.pairing_dialog_example);
-        dialog.setContentDescription("Example Pair with device dialog. The six-digit code is 123456. The pairing port is 37123, after the colon in IP address & Port.");
-        dialog.setAdjustViewBounds(true);
-        dialog.setMaxWidth(dp(288));
-        dialog.setScaleType(ImageView.ScaleType.FIT_START);
-        pairingExample.addView(dialog, -2, -2);
-    }
 
     private LinearLayout card(String title) {
         LinearLayout card = new LinearLayout(this);
@@ -228,8 +233,9 @@ public final class PairActivity extends Activity {
         boolean on = enabled > 0;
         enableDeveloperOptions.setVisibility(on ? View.GONE : View.VISIBLE);
         openWireless.setVisibility(knownOff ? View.GONE : View.VISIBLE);
-        if (pairingExample != null) pairingExample.setVisibility(knownOff ? View.GONE : View.VISIBLE);
-        connectionFields.setVisibility(knownOff ? View.GONE : View.VISIBLE);
+        pairingExample.setVisibility(knownOff && !paired ? View.GONE : pairingForm.getVisibility());
+        connectionExample.setVisibility(knownOff && !paired ? View.GONE : manualPort.getVisibility());
+        connectionFields.setVisibility(knownOff && !paired ? View.GONE : View.VISIBLE);
         arrangeCards(((View) columns.getParent()).getWidth());
         if (on) {
             setupHint.setText(paired ? "Turn on Wireless debugging to use your saved pairing."
@@ -324,26 +330,24 @@ public final class PairActivity extends Activity {
         if (!pin.matches("[0-9]{6}")) { code.setError("Enter all six digits."); return; }
         code.setText("");
         pair.setEnabled(false);
+        if (unpair != null) unpair.setEnabled(false);
+        String portText = connectPort.getText().toString();
+        int connectionPort = portText.isEmpty() ? 0 : port(connectPort);
         status.setText("Pairing with this puck…");
         new Thread(() -> {
             boolean paired = false;
-            try (PuckConnection connection = new PuckConnection()) {
-                paired = connection.pair(port, pin);
+            try {
+                paired = PairingAccess.pairPuck(getApplicationContext(), port, pin, connectionPort);
             } catch (Exception e) {
                 android.util.Log.w("AuraPair", "Pairing failed (" + e.getClass().getSimpleName() + ")");
             }
-            if (paired) recordPairing(getSharedPreferences("local_pairing", MODE_PRIVATE));
             final boolean success = paired;
             runOnUiThread(() -> {
                 if (success) sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
                 if (isFinishing() || isDestroyed()) return;
                 pair.setEnabled(true);
+                if (unpair != null) unpair.setEnabled(true);
                 if (success) {
-                    String portText = connectPort.getText().toString();
-                    if (!portText.isEmpty()) {
-                        int saved = port(connectPort);
-                        if (saved > 0) getSharedPreferences("local_pairing", 0).edit().putInt("port", saved).apply();
-                    }
                     finish();
                 } else {
                     status.setText("Pairing failed. Open a fresh pairing dialog and use its port and six-digit code.");

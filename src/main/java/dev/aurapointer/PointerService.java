@@ -140,7 +140,10 @@ public final class PointerService extends Service {
         }
         if (thread != null) return target == null ? START_NOT_STICKY : START_STICKY;
         target = RemoteTarget.active(this);
-        if (target == null && (intent == null || !AuraHardware.isPuck())) { stopSelf(); return START_NOT_STICKY; }
+        if (target == null && (intent == null || !AuraHardware.isPuck() || !RemoteTarget.ready(this))) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         recoverPhone = intent == null;
         requestPuckRelease = target != null && intent != null && START_FROM_PHONE.equals(intent.getAction());
         if (intent != null && HANDOFF.equals(intent.getAction()))
@@ -168,7 +171,7 @@ public final class PointerService extends Service {
             int port = target == null ? PuckConnection.connectionPort(this) : target.port;
             if (stopping) return;
             if (port == 0) { fail("Open Connection options and enter the port from the main Wireless debugging page."); return; }
-            connection = target == null ? new PuckConnection() : new PuckConnection(target.address);
+            connection = target == null ? new PuckConnection() : new PuckConnection(target);
             if (stopping) { connection.close(); return; }
             try {
                 connection.connect(port);
@@ -178,7 +181,7 @@ public final class PointerService extends Service {
                 int current = AuraPortDiscovery.find(this, target.address);
                 if (stopping) return;
                 if (current == 0 || current == port) throw oldPort;
-                connection = new PuckConnection(target.address);
+                connection = new PuckConnection(target);
                 if (stopping) { connection.close(); return; }
                 connection.connect(current);
                 port = current;

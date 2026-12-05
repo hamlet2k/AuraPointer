@@ -44,13 +44,17 @@ final class PuckConnection implements AutoCloseable {
     private final String owner;
 
     PuckConnection() throws Exception {
-        this(LOOPBACK);
+        this(LOOPBACK, ALIAS);
     }
 
-    PuckConnection(String host) throws Exception {
+    PuckConnection(RemoteTarget target) throws Exception {
+        this(target.address, target.keyAlias);
+    }
+
+    private PuckConnection(String host, String alias) throws Exception {
         this.host = host;
         boolean local = LOOPBACK.equals(host);
-        KeyStore.PrivateKeyEntry identity = identity(local ? ALIAS : "aura-pointer-phone-tls");
+        KeyStore.PrivateKeyEntry identity = identity(alias);
         owner = new BigInteger(1, MessageDigest.getInstance("SHA-256")
                 .digest(identity.getCertificate().getEncoded())).toString(16);
         manager = new AbsAdbConnectionManager() {
@@ -83,6 +87,12 @@ final class PuckConnection implements AutoCloseable {
     }
 
     boolean pair(int port, String code) throws Exception { return manager.pair(host, port, code); }
+
+    static synchronized void deleteIdentity(String alias) throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(alias)) store.deleteEntry(alias);
+    }
 
     String controllerAction(boolean leaving, java.util.UUID phoneId, java.util.UUID sessionId,
                             PointerTuning profile, long acknowledged, Integer wheel, long wheelAck) throws Exception {

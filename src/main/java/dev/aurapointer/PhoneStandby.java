@@ -38,7 +38,7 @@ final class PhoneStandby extends Thread {
         update(context);
     }
 
-    private static void update(Context context) {
+    static void update(Context context) {
         RemoteTarget target = RemoteTarget.active(context);
         String next = (screen != null || serving) && target != null ? target.address : null;
         PhoneStandby old = current;
@@ -60,7 +60,7 @@ final class PhoneStandby extends Thread {
         while (current == this) {
             RemoteTarget target = RemoteTarget.active(app);
             if (target == null || !address.equals(target.address)) return;
-            try (PuckConnection connection = new PuckConnection(address)) {
+            try (PuckConnection connection = new PuckConnection(target)) {
                 int port = discoveredPort == 0 ? target.port : discoveredPort;
                 discoveredPort = 0;
                 try {

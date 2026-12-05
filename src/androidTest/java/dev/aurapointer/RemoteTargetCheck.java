@@ -60,6 +60,7 @@ final class RemoteTargetCheck {
             remote.rememberPort(isolated, 43212);
             require(RemoteTarget.saved(isolated).port == expectedPort, "ignore a superseded connection");
             require(RemoteTarget.ready(isolated) && local.getInt("port", 0) == 32145, "existing pairings preserved");
+            checkUnpair(isolated, remote);
             checkRegistrationProbe(true);
             checkRegistrationProbe(false);
             checkOwnership(test.getTargetContext());
@@ -71,6 +72,39 @@ final class RemoteTargetCheck {
             phone.edit().clear().commit();
         }
         test.finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
+    private static void checkUnpair(Context context, RemoteTarget saved) throws Exception {
+        android.content.SharedPreferences phone = context.getSharedPreferences("phone_pointer", 0);
+        RemoteTarget unrelated = new RemoteTarget(saved.address, saved.port);
+        require(RemoteTarget.forPairing(context, saved.address, 42000).keyAlias.equals(saved.keyAlias),
+                "re-pair the same Aura without adding duplicate Android entries");
+        try (PuckConnection first = new PuckConnection(saved);
+             PuckConnection second = new PuckConnection(unrelated)) {
+            java.security.KeyStore keys = java.security.KeyStore.getInstance("AndroidKeyStore");
+            keys.load(null);
+            try {
+                PairingAccess.forget(context, unrelated);
+                throw new AssertionError("stale Unpair confirmation accepted");
+            } catch (IllegalStateException expected) { }
+            require(keys.containsAlias(saved.keyAlias), "original pairing survived stale confirmation");
+            phone.edit().putBoolean("session_requested", true).putString("controller_id", "keep").commit();
+            PairingAccess.forget(context, saved);
+            require(!keys.containsAlias(saved.keyAlias) && keys.containsAlias(unrelated.keyAlias), "delete selected key only");
+            require(RemoteTarget.saved(context) == null && !phone.contains("session_requested")
+                    && "keep".equals(phone.getString("controller_id", "")), "forget target and stop reconnecting");
+            require(context.getSharedPreferences("local_pairing", 0).getBoolean("paired", false), "preserve puck pairing");
+            phone.edit().putString("address", saved.address).putInt("port", saved.port).commit();
+            RemoteTarget legacy = RemoteTarget.saved(context);
+            require(RemoteTarget.LEGACY_PHONE_KEY.equals(legacy.withPort(45001).keyAlias), "retain old identity on upgrade and port changes");
+            require(!RemoteTarget.LEGACY_PHONE_KEY.equals(RemoteTarget.forPairing(context, saved.address, 45001).keyAlias),
+                    "explicit re-pair upgrades the shared phone identity");
+            PairingAccess.forget(context, legacy);
+            require(RemoteTarget.saved(context) == null, "forget upgraded pairing");
+        } finally {
+            PuckConnection.deleteIdentity(unrelated.keyAlias);
+            PuckConnection.deleteIdentity(saved.keyAlias);
+        }
     }
 
     private static void checkOwnership(Context context) throws Exception {

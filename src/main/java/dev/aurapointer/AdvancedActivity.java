@@ -19,7 +19,7 @@ import android.widget.TextView;
 public final class AdvancedActivity extends Activity {
     private LinearLayout card, form, pairingFields;
     private EditText address, connectPort, pairPort, code;
-    private Button submit, replace, sourceAction;
+    private Button submit, replace, sourceAction, unpair;
     private TextView help, status;
     private boolean pairing, busy;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -62,11 +62,13 @@ public final class AdvancedActivity extends Activity {
         pairing = saved == null || (state != null && state.getBoolean("pairing"));
         form = column();
         card.addView(form);
+        form.addView(new ConnectionExample(this, ConnectionExample.Screen.CONNECTION));
         address = ConnectionFields.add(form, "Aura IP address", InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 64);
         connectPort = ConnectionFields.number(form, "Connection port", 5, false);
         pairingFields = column();
         form.addView(pairingFields);
+        pairingFields.addView(new ConnectionExample(this, ConnectionExample.Screen.PAIRING));
         pairPort = ConnectionFields.number(pairingFields, "Pairing port", 5, false);
         code = ConnectionFields.number(pairingFields, "Six-digit pairing code", 6, true);
         code.setSaveEnabled(false);
@@ -75,27 +77,28 @@ public final class AdvancedActivity extends Activity {
         if (state != null) pairPort.setText(state.getString("pair_port"));
         submit = button("", this::submit);
         replace = button("Pair again or change Aura", () -> { pairing = true; refresh(); });
+        if (saved != null) unpair = PairingAccess.addUnpair(this, card, saved);
     }
 
     private void refresh() {
         boolean started = PointerService.session.started();
-        form.setVisibility(started ? View.GONE : View.VISIBLE);
-        address.setEnabled(pairing && !busy);
-        connectPort.setEnabled(!busy);
-        pairingFields.setVisibility(pairing ? View.VISIBLE : View.GONE);
+        address.setEnabled(pairing && !busy && !started);
+        connectPort.setEnabled(!busy && !started);
+        pairingFields.setVisibility(pairing && !started ? View.VISIBLE : View.GONE);
         pairPort.setEnabled(!busy);
         code.setEnabled(!busy);
         if (started) {
             help.setText(PointerService.session.phase == PointerService.Phase.CONNECTING
                     ? PointerService.session.message : "Use this phone’s trackpad to click, drag or scroll on the Aura.");
         } else {
-            help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the Aura, copy the IP address and connection port from Wireless debugging. Open Pair device with pairing code for the separate pairing port and six-digit code."
-                    : "Turn on Wireless debugging on the receiving Aura. The phone looks up a changed port on the same Wi-Fi. If your network blocks discovery, enter the port shown on the Aura here.");
+            help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the receiving Aura, open Wireless debugging. Enter that puck’s values below."
+                    : "The phone looks up a changed connection port on the same Wi-Fi. If discovery fails, copy the current port from the receiving Aura.");
         }
         submit.setText(pairing ? "Pair with Aura" : "Save connection");
         submit.setVisibility(started ? View.GONE : View.VISIBLE);
         submit.setEnabled(!busy);
         replace.setVisibility(!started && !pairing ? View.VISIBLE : View.GONE);
+        if (unpair != null) unpair.setEnabled(!busy);
         sourceAction.setVisibility(PointerService.session.running() || PointerService.session.canResume() ? View.VISIBLE : View.GONE);
     }
 
@@ -105,12 +108,14 @@ public final class AdvancedActivity extends Activity {
         if (ip == null) { address.setError("Enter the IP address shown on your Aura."); return; }
         int port = ConnectionFields.port(connectPort);
         if (port == 0) return;
-        RemoteTarget target = new RemoteTarget(ip, port);
         if (!pairing) {
-            target.select(this);
+            RemoteTarget saved = RemoteTarget.saved(this);
+            if (saved == null || !ip.equals(saved.address)) { finishSelection(); return; }
+            saved.rememberPort(this, port);
             finishSelection();
             return;
         }
+        RemoteTarget target = RemoteTarget.forPairing(this, ip, port);
         int pairingPort = ConnectionFields.port(pairPort);
         if (pairingPort == 0) return;
         String pin = code.getText().toString();
@@ -121,21 +126,22 @@ public final class AdvancedActivity extends Activity {
         refresh();
         new Thread(() -> {
             boolean paired = false;
-            try (PuckConnection connection = new PuckConnection(ip)) {
-                paired = connection.pair(pairingPort, pin);
+            try {
+                paired = PairingAccess.pairPhone(getApplicationContext(), target, pairingPort, pin);
             } catch (Exception error) {
                 android.util.Log.w("AuraPair", "Phone pairing failed (" + error.getClass().getSimpleName() + ")");
             }
             final boolean success = paired;
             runOnUiThread(() -> {
+                if (success) sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
                 if (isDestroyed() || isFinishing()) return;
                 busy = false;
-                if (success && !PointerService.session.started()) {
-                    target.select(this);
-                    finishSelection();
+                if (success) {
+                    PointerService.clearStoppedMessage();
+                    finish();
                     return;
                 }
-                status.setText(success ? "Stop the current pointer session before changing devices."
+                status.setText(PointerService.session.started() ? "Stop the current pointer session before changing devices."
                         : "Pairing failed. Check the Aura’s IP address and use a fresh pairing port and code.");
                 refresh();
             });
