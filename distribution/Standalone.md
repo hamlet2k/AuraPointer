@@ -6,7 +6,9 @@ Download **AuraPointer.apk** from the [Aura Pointer website](https://aura-pointe
 
 1. Connect the puck to Wi-Fi. In the experimental build, open **Connection options → Aura puck**. In the public release, choose **Pair this puck**.
 2. If Aura Pointer shows **Enable Developer options**, tap it to open **About this device**. Tap **Build number** seven times, confirm your screen lock if asked, and return to Aura Pointer. Choose **Open Wireless debugging** and turn it on.
-3. Choose **Pair device with pairing code**. Keep that dialog open alongside Aura Pointer. Enter the six-digit code and the pairing port shown in the dialog. The app fills the port automatically when discovery succeeds.
+3. Choose **Pair device with pairing code** and keep the **Pair with device** dialog open alongside Aura Pointer. For **Pairing port**, copy the digits after the colon in the dialog’s **IP address & Port** line. For **Six-digit pairing code**, copy the dialog’s **Wi-Fi pairing code**. The port on the main Wireless debugging screen is the **connection port**, used after pairing.
+
+   ![Example pairing dialog highlighting the six-digit code 123456 and the pairing port 37123 after the colon. Use the values on your own puck.](../site/media/pairing-dialog-example.webp)
 4. Tap **Pair this puck**. Successful pairing returns you to the main screen. If automatic connection discovery is unavailable, open **Connection options** and enter the port shown on the main Wireless debugging page.
 
 ## Point and click

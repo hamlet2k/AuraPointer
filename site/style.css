@@ -63,6 +63,8 @@ li { border-top: 1px solid var(--line); padding-top: 1rem; }
 li::marker { color: var(--mint); font: 1rem Consolas, monospace; }
 h3 { display: inline; font-size: 1.15rem; }
 li p, details p { margin-top: .55rem; }
+.pairing-example { margin-top: .85rem; max-width: 18rem; }
+.pairing-example img { display: block; width: 100%; height: auto; border-radius: .65rem; }
 strong { color: var(--ink); font-weight: 600; }
 details { border-top: 1px solid var(--line); padding: .85rem 0; }
 details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }

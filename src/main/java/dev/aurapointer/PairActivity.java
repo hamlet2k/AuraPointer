@@ -14,6 +14,7 @@ import android.provider.Settings;
 import android.service.quicksettings.TileService;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -29,6 +30,7 @@ import static dev.aurapointer.ConnectionFields.port;
 
 public final class PairActivity extends Activity {
     private LinearLayout columns, systemStep, connectionFields;
+    private LinearLayout pairingExample;
     private EditText pairPort, code, connectPort;
     private Button pair;
     private TextView status;
@@ -76,6 +78,7 @@ public final class PairActivity extends Activity {
         setupHint.setPadding(0, 0, 0, dp(12));
         enableDeveloperOptions = button(systemStep, "Enable Developer options", this::openAboutDevice);
         openWireless = button(systemStep, "Open Wireless debugging", this::openWirelessDebugging);
+        if (!paired) addPairingExample();
         systemStep.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
         connectionFields = card(paired ? "Connection details" : "Pairing details");
         columns.addView(systemStep);
@@ -93,6 +96,10 @@ public final class PairActivity extends Activity {
             pairingForm.setVisibility(View.GONE);
         }
         connectionFields.addView(pairingForm);
+        if (!paired) {
+            TextView hint = text(pairingForm, "Use both values from the open dialog. The pairing port is the number after the colon.", 16);
+            hint.setPadding(0, 0, 0, dp(8));
+        }
         pairPort = number(pairingForm, "Pairing port", 5, false);
         code = number(pairingForm, "Six-digit pairing code", 6, true);
         code.setSaveEnabled(false);
@@ -165,6 +172,24 @@ public final class PairActivity extends Activity {
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
 
+    private void addPairingExample() {
+        pairingExample = new LinearLayout(this);
+        pairingExample.setOrientation(LinearLayout.VERTICAL);
+        systemStep.addView(pairingExample);
+        TextView step = text(pairingExample, "Tap “Pair device with pairing code” and keep the dialog open.", 17);
+        step.setPadding(0, dp(8), 0, dp(8));
+        TextView caption = text(pairingExample, "Example · Use your puck’s values", 14);
+        caption.setTextColor(getColor(R.color.muted));
+        caption.setPadding(0, 0, 0, dp(4));
+        ImageView dialog = new ImageView(this);
+        dialog.setImageResource(R.drawable.pairing_dialog_example);
+        dialog.setContentDescription("Example Pair with device dialog. The six-digit code is 123456. The pairing port is 37123, after the colon in IP address & Port.");
+        dialog.setAdjustViewBounds(true);
+        dialog.setMaxWidth(dp(288));
+        dialog.setScaleType(ImageView.ScaleType.FIT_START);
+        pairingExample.addView(dialog, -2, -2);
+    }
+
     private LinearLayout card(String title) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -203,11 +228,12 @@ public final class PairActivity extends Activity {
         boolean on = enabled > 0;
         enableDeveloperOptions.setVisibility(on ? View.GONE : View.VISIBLE);
         openWireless.setVisibility(knownOff ? View.GONE : View.VISIBLE);
+        if (pairingExample != null) pairingExample.setVisibility(knownOff ? View.GONE : View.VISIBLE);
         connectionFields.setVisibility(knownOff ? View.GONE : View.VISIBLE);
         arrangeCards(((View) columns.getParent()).getWidth());
         if (on) {
             setupHint.setText(paired ? "Turn on Wireless debugging to use your saved pairing."
-                    : "Turn on Wireless debugging and choose Pair device with pairing code. Keep its dialog open while you enter the port and code here.");
+                    : "Turn on Wireless debugging on this puck.");
         } else {
             setupHint.setText(knownOff ? "In About this device, tap Build number seven times. Confirm your screen lock if asked, then return here."
                     : "If Developer options is hidden, tap Build number seven times in About this device. If it’s already enabled, open Wireless debugging.");
