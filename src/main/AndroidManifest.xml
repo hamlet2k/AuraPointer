@@ -6,7 +6,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
-        <intent><action android:name="android.settings.ACCESSIBILITY_SETTINGS" /></intent>
     </queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

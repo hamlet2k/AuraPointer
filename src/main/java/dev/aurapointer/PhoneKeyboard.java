@@ -48,6 +48,13 @@ final class PhoneKeyboard {
 
     void dictate(String finalText) {
         if (closed || finalText.isEmpty()) return;
+        if (bluetooth && !page.nativeTyping()) {
+            finalText = BluetoothKeyboardLayout.normalize(finalText);
+            if (!BluetoothKeyboardLayout.supports(finalText)) {
+                Toast.makeText(page, "This phrase contains a character the Bluetooth keyboard cannot send.", Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
         if (field != null) {
             int pos = Math.max(0, field.getSelectionEnd());
             field.getText().insert(pos, finalText);
@@ -190,8 +197,8 @@ final class PhoneKeyboard {
                 String candidate = dest.subSequence(0, from).toString() + src.subSequence(start, end) + dest.subSequence(to, dest.length());
                 String error = null;
                 if (candidate.length() > LIMIT) error = "This edit is too long. Hide and reopen the keyboard, or send shorter pieces.";
-                else if (bluetooth && !page.nativeTyping() && (needsPaste(candidate) || !BluetoothKeyboardLayout.supports(candidate)))
-                    error = "Choose this phone in Phone connection on the Aura for international typing.";
+                else if (bluetooth && !page.nativeTyping() && !BluetoothKeyboardLayout.supports(BluetoothKeyboardLayout.normalize(candidate)))
+                    error = "This character is unavailable on the Bluetooth keyboard.";
                 else if (!bluetooth && !allowPaste && needsPaste(src.subSequence(start, end)))
                     error = "Enable Unicode paste in Trackpad help to send this character.";
                 if (error == null) return null;

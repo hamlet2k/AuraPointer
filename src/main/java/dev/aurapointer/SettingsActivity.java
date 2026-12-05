@@ -335,12 +335,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         aimingTips.setVisibility(peer ? View.GONE : View.VISIBLE);
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(code, permissions, results);
-        if (code == PhoneControlSetup.PERMISSION && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            PhoneControlSetup.open(this);
-    }
-
     @Override public void onInputDeviceAdded(int id) { showSession(); }
     @Override public void onInputDeviceRemoved(int id) { showSession(); }
     @Override public void onInputDeviceChanged(int id) { showSession(); }

@@ -24,8 +24,12 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
-        if ("hidden-phone-controls".equals(check)) {
-            SettingsCheck.checkHiddenPhoneControls(this);
+        if ("bluetooth-dictation".equals(check)) {
+            BluetoothDictationCheck.run(this);
+            return;
+        }
+        if ("bluetooth-setup".equals(check)) {
+            SettingsCheck.checkBluetoothSetup(this);
             return;
         }
         if ("tidy-shortcut".equals(check)) {

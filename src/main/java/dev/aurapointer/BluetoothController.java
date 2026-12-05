@@ -424,55 +424,12 @@ final class BluetoothController {
         }
     }
 
-    void tidy() { companionAction(PhoneControlLink.TIDY); }
-
-    private void companionAction(int command) {
-        Link active = link;
-        if (active == null) return;
-        if (!active.controls.ready()) { actionUnavailable(command); return; }
-        if (command == PhoneControlLink.TIDY) {
-            if (active.tidyPending) return;
-            active.tidyPending = true;
-        }
-        new Thread(() -> {
-            boolean ok;
-            try { ok = active.controls.request(command, 0, "", false); }
-            catch (IOException disconnected) { ok = false; }
-            boolean completed = ok;
-            main.post(() -> {
-                if (command == PhoneControlLink.TIDY) active.tidyPending = false;
-                if (completed || link != active || page.isFinishing() || page.isDestroyed()) return;
-                if (command == PhoneControlLink.TIDY && active.controls.ready()) {
-                    Toast.makeText(page, "Android XR couldn’t activate Tidy up in this space.", Toast.LENGTH_LONG).show();
-                } else actionUnavailable(command);
-            });
-        }, "Phone navigation").start();
-    }
-
-    private void actionUnavailable(int command) {
-        if (command == PhoneControlLink.TIDY) {
-            new AlertDialog.Builder(page)
-                    .setTitle("Tidy up needs Aura phone controls")
-                    .setMessage("On the puck, open Aura Pointer → Phone → Phone connection to check whether your Aura supports setup. You can also use Tidy up in the Aura Home menu.")
-                    .setPositiveButton("OK", null).show();
-        } else Toast.makeText(page, "Action unavailable. Check Phone connection on the Aura.", Toast.LENGTH_LONG).show();
-    }
-
     void navigate(AuraNavigation action) {
         Link active = link;
         if (active == null || hands) return;
-        int mask;
-        switch (action) {
-            case HOME: mask = 1; break;
-            case BACK: mask = 2; break;
-            case RECENTS: companionAction(PhoneControlLink.RECENTS); return;
-            case QUICK_SETTINGS: companionAction(PhoneControlLink.QUICK); return;
-            default:
-                Toast.makeText(page, "Open Quick Settings on the Aura in Bluetooth mode.", Toast.LENGTH_SHORT).show();
-                return;
+        synchronized (active) {
+            BluetoothReports.navigate(active::send, action);
         }
-        if (active.send(BluetoothReports.NAVIGATION, new byte[]{(byte)mask}))
-            active.send(BluetoothReports.NAVIGATION, new byte[1]);
     }
 
     private void ready(String status) {
@@ -565,7 +522,6 @@ final class BluetoothController {
         final BluetoothHidDevice profile;
         final BluetoothDevice host;
         final PhoneControlLink controls;
-        boolean tidyPending;
         volatile byte leds;
         private boolean closed;
         private byte buttons;
@@ -620,7 +576,6 @@ final class BluetoothController {
                 if (!controls.request(PhoneControlLink.EDIT, remove, text, enter)) throw new IOException("No focused editor");
                 return;
             }
-            if (PhoneKeyboard.needsPaste(text)) throw new IOException("Enable phone controls on the Aura for international typing");
             if (clipboard || !BluetoothKeyboardLayout.supports(text)) throw new IOException("Unsupported Bluetooth text");
             for (int i = 0; i < remove; i++) stroke(BluetoothReports.key(42, false));
             for (int i = 0; i < text.length(); i++) {

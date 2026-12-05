@@ -13,28 +13,25 @@ import java.util.ArrayList;
 
 /** Exercises the native aiming controls and the settings read by a live motion session. */
 final class SettingsCheck {
-    /** Run on an Aura build whose Settings app hides downloaded services. */
-    static void checkHiddenPhoneControls(Instrumentation test) {
+    static void checkBluetoothSetup(Instrumentation test) {
         Bundle result = new Bundle();
-        if (!PhoneControlSetup.downloadedServicesHidden(test.getTargetContext()) || AuraPhoneControls.enabled()) {
-            result.putString("error", "This check requires hidden downloaded services and inactive phone controls.");
-            test.finish(Activity.RESULT_CANCELED, result);
-            return;
-        }
         Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(
+                new android.content.IntentFilter(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
+                new Instrumentation.ActivityResult(Activity.RESULT_OK, null), true);
         test.runOnMainSync(() -> {
             PhoneControlSetup.open(activity);
             for (View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
-                android.widget.TextView message = root.findViewById(android.R.id.message);
-                if (message != null && message.getText().toString().contains("hides downloaded accessibility services")) {
-                    result.putBoolean("shows_firmware_limit", true);
-                    break;
-                }
+                View button = root.findViewById(android.R.id.button1);
+                if (button instanceof android.widget.Button
+                        && "Bluetooth settings".contentEquals(((android.widget.Button) button).getText())) button.performClick();
             }
             activity.finish();
         });
-        test.finish(result.getBoolean("shows_firmware_limit") ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+        result.putBoolean("opened_bluetooth_settings", monitor.getHits() == 1);
+        test.removeMonitor(monitor);
+        test.finish(result.getBoolean("opened_bluetooth_settings") ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
 
     static void run(Instrumentation test) {

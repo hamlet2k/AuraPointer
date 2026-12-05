@@ -29,6 +29,34 @@ final class BluetoothReports {
 
     interface Sender { boolean send(int id, byte[] data); }
 
+    static boolean navigate(Sender sender, AuraNavigation action) {
+        final int meta = 0x08, shift = 0x02;
+        switch (action) {
+            case HOME:           return chord(sender, meta, 0);           // Tapping Meta toggles the XR launcher.
+            case QUICK_SETTINGS: return chord(sender, meta | shift, 0x29); // XR Quick Settings: Meta+Shift+Escape
+            case RECENTS:        return consumerKey(sender, 4);            // AC Desktop Show All Windows
+            case BACK:           return consumerKey(sender, 2);            // AC Back
+            default:             return false;
+        }
+    }
+
+    private static boolean chord(Sender sender, int modifiers, int usage) {
+        byte[] modifierKeys = key(0, false);
+        modifierKeys[0] = (byte) modifiers;
+        boolean ok = sender.send(KEYBOARD, modifierKeys);
+        if (ok && usage != 0) {
+            byte[] pressed = modifierKeys.clone();
+            pressed[2] = (byte) usage;
+            ok = sender.send(KEYBOARD, pressed) && sender.send(KEYBOARD, modifierKeys);
+        }
+        return sender.send(KEYBOARD, new byte[8]) && ok;
+    }
+
+    private static boolean consumerKey(Sender sender, int mask) {
+        boolean ok = sender.send(NAVIGATION, new byte[]{(byte) mask});
+        return sender.send(NAVIGATION, new byte[1]) && ok;
+    }
+
     static byte[] neutral(boolean input, boolean output, int id) {
         if (output && id == KEYBOARD) return new byte[1];
         if (!input) return null;

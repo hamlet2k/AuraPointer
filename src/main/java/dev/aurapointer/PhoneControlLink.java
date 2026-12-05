@@ -92,7 +92,7 @@ final class PhoneControlLink implements Closeable {
                     out.writeBoolean(enter);
                 }
                 out.flush();
-                if (!waiting.await(action == TIDY ? 8 : 4, TimeUnit.SECONDS)) {
+                if (!waiting.await(4, TimeUnit.SECONDS)) {
                     close();
                     throw new IOException("Receiver did not acknowledge");
                 }

@@ -6,6 +6,10 @@ import java.util.List;
 
 final class BluetoothReportsCheck {
     static void run() {
+        checkNavigation(AuraNavigation.HOME, 2, new int[][]{{8, 0}, {0, 0}});
+        checkNavigation(AuraNavigation.QUICK_SETTINGS, 2, new int[][]{{10, 0}, {10, 41}, {10, 0}, {0, 0}});
+        checkNavigation(AuraNavigation.RECENTS, 3, new int[][]{{4}, {0}});
+        checkNavigation(AuraNavigation.BACK, 3, new int[][]{{2}, {0}});
         require(BluetoothController.knownAura("Android XR Puck") && BluetoothController.knownAura("XREAL AURA")
                 && !BluetoothController.knownAura("Aura headphones"), "recognize a stock paired puck");
         require(BluetoothKeyboardLayout.supports("¿Mañana? ¡Sí! ÁÉÍÓÚ pingüino Ñ @"), "Spanish coverage");
@@ -59,5 +63,17 @@ final class BluetoothReportsCheck {
 
     private static void require(boolean value, String label) {
         if (!value) throw new AssertionError(label);
+    }
+
+    private static void checkNavigation(AuraNavigation action, int reportId, int[][] expected) {
+        List<byte[]> reports = new ArrayList<>();
+        require(BluetoothReports.navigate((id, data) -> id == reportId && reports.add(data), action), action.name());
+        require(reports.size() == expected.length, action + " sequence length");
+        for (int i = 0; i < expected.length; i++) {
+            byte[] wanted = new byte[reportId == BluetoothReports.KEYBOARD ? 8 : 1];
+            wanted[0] = (byte) expected[i][0];
+            if (wanted.length == 8) wanted[2] = (byte) expected[i][1];
+            require(Arrays.equals(wanted, reports.get(i)), action + " report " + i);
+        }
     }
 }

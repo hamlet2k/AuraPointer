@@ -15,14 +15,12 @@ final class ControllerSelector extends LinearLayout {
     private final RadioGroup choices;
     private final RadioButton puck, phone;
     private final Runnable refresh;
-    private final boolean downloadedServicesHidden;
     private boolean phoneSelected, lastPhoneActive;
 
     ControllerSelector(SettingsActivity page, Bundle state, Runnable refresh) {
         super(page);
         this.page = page;
         this.refresh = refresh;
-        downloadedServicesHidden = PhoneControlSetup.downloadedServicesHidden(page);
         setOrientation(VERTICAL);
         TextView heading = new TextView(page);
         heading.setText("Track with");
@@ -79,10 +77,8 @@ final class ControllerSelector extends LinearLayout {
             run.setText("Stop pointer");
             run.setEnabled(ControllerProvider.online());
         } else if (phoneSelected) {
-            boolean approved = !AuraPhoneControls.prefs(page).getString(AuraPhoneControls.ADDRESS, "").isEmpty();
             status.setText(active ? "Tracking with phone" : "Bluetooth phone");
-            boolean startOnPhone = downloadedServicesHidden || (approved && AuraPhoneControls.enabled());
-            detail.setText(active ? "" : startOnPhone ? "Start the trackpad on your phone." : "Choose the paired phone for keyboard and pointer controls.");
+            detail.setText(active ? "" : "Start the Bluetooth trackpad on your phone.");
             run.setText(active ? "Stop pointer" : "Phone connection");
             run.setEnabled(true);
         }

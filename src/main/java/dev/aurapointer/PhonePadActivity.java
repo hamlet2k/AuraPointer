@@ -33,7 +33,7 @@ public final class PhonePadActivity extends Activity {
     private ImageButton hands, recenter, home, keyboardButton, resume;
     private PhoneKeyboard keyboard;
     private PhoneDictation dictation;
-    private ImageButton tidy, microphone;
+    private ImageButton microphone;
     private FrameLayout surface;
     private boolean allowPaste;
     private int padButtons;
@@ -59,13 +59,7 @@ public final class PhonePadActivity extends Activity {
         ImageButton help = icon("Trackpad help", R.drawable.ic_pad_help, this::showHelp);
         if (bluetooth != null) {
             dictation = new PhoneDictation(this);
-            tidy = icon("Tidy up windows", R.drawable.ic_pad_tidy, bluetooth::tidy);
-            heading.addView(tidy, new LinearLayout.LayoutParams(dp(48), dp(48)));
             microphone = icon("Dictate on the Aura", R.drawable.ic_pad_mic, () -> {
-                if (!bluetooth.nativeTyping()) {
-                    android.widget.Toast.makeText(this, "Set up Phone connection on the Aura for dictation.", android.widget.Toast.LENGTH_LONG).show();
-                    return;
-                }
                 if (keyboard == null) {
                     PhoneKeyboard.Output peer = keyboardOutput();
                     if (peer == null) return;
@@ -135,7 +129,7 @@ public final class PhonePadActivity extends Activity {
         setContentView(page);
     }
 
-    private PhoneKeyboard.Output keyboardOutput() {
+    PhoneKeyboard.Output keyboardOutput() {
         if (bluetooth != null) return bluetooth.keyboard();
         PuckConnection peer = PointerService.keyboardConnection();
         if (peer == null) return null;
@@ -212,7 +206,7 @@ public final class PhonePadActivity extends Activity {
                 + (bluetooth == null ? "From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. "
                 + "You can also swipe up or down with three fingers in the middle.\n\n"
                 : "Swipe up with three fingers for Recent apps or down for Quick Settings. You can also swipe up or down from a side mark. Swipe inward for Back. "
-                + "For international typing, dictation and system actions, choose this phone under Phone connection on the Aura. Use the language on your phone keyboard.\n\n")
+                + "Tap a text field in the glasses, then tap Keyboard or the microphone on your phone.\n\n")
                 + "The hand switches to hands mode. After a flip pause or hands mode, tap the symbol in the middle to resume.\n\n"
                 + "Use the crosshair to recenter and the home icon for the Aura launcher. "
                 + "Tap Keyboard to type. The trackpad stays active above your phone keyboard. Click another field to continue there. Tap Keyboard again to hide it.")
@@ -261,10 +255,8 @@ public final class PhonePadActivity extends Activity {
             }
             connect.setVisibility(button == null ? View.GONE : View.VISIBLE);
             if (button != null) connect.setText(button);
-            tidy.setVisibility(active ? View.VISIBLE : View.GONE);
             microphone.setVisibility(active ? View.VISIBLE : View.GONE);
             microphone.setEnabled(active && !bluetooth.hands);
-            tidy.setEnabled(active && !bluetooth.hands);
             actions.setVisibility(active ? View.VISIBLE : View.GONE);
             pad.setVisibility(active ? View.VISIBLE : View.GONE);
             status.setVisibility(View.GONE);
