@@ -6,6 +6,16 @@ import java.util.List;
 
 final class BluetoothReportsCheck {
     static void run() {
+        require(BluetoothReports.DESCRIPTOR.length + 4 <= 255, "HID descriptor and its four-byte SDP sequence header fit the length field");
+        for (boolean spread : new boolean[]{true, false}) {
+            List<byte[]> shortcut = new ArrayList<>();
+            require(BluetoothReports.zoom((id, data) -> id == BluetoothReports.KEYBOARD && shortcut.add(data), spread)
+                    && shortcut.size() == 4 && shortcut.get(1)[0] == 1 && shortcut.get(1)[2] == (spread ? 46 : 45)
+                    && Arrays.equals(shortcut.get(3), new byte[8]), "zoom shortcut and modifier release");
+        }
+        byte[] left = BluetoothReports.contact(1, 700, true), right = BluetoothReports.contact(2, 700, true);
+        require(left[0] == 3 && left[6] == 2 && right[0] == 3 && right[6] == 0
+                && BluetoothReports.contact(1, 700, false)[0] == 0, "hybrid frame counts and tip release");
         checkNavigation(AuraNavigation.HOME, 2, new int[][]{{8, 0}, {0, 0}});
         checkNavigation(AuraNavigation.QUICK_SETTINGS, 2, new int[][]{{10, 0}, {10, 41}, {10, 0}, {0, 0}});
         checkNavigation(AuraNavigation.RECENTS, 3, new int[][]{{4}, {0}});

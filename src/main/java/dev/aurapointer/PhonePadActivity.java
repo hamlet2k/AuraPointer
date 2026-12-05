@@ -86,7 +86,7 @@ public final class PhonePadActivity extends Activity {
 
         surface = new FrameLayout(this);
         page.addView(surface, new LinearLayout.LayoutParams(-1, 0, 1));
-        pad = new PhoneTrackpad(this, this::sendPad, this::navigate);
+        pad = new PhoneTrackpad(this, this::sendPad, this::navigate, bluetooth == null ? null : bluetooth::pinch);
         surface.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         resume = icon("Resume wrist tracking", R.drawable.ic_pad_pause, () -> serviceAction(PointerService.RESUME));
         GradientDrawable disc = new GradientDrawable();
@@ -202,10 +202,12 @@ public final class PhonePadActivity extends Activity {
 
     private void showHelp() {
         AlertDialog.Builder help = new AlertDialog.Builder(this).setTitle("Trackpad help").setMessage(
-                "Slide one finger to aim, tap to click, or hold and slide to drag. Scroll with two fingers.\n\n"
+                "Slide one finger to aim, tap to click, or hold and slide to drag. Tap with two fingers to right-click. Slide both fingers together to scroll.\n\n"
                 + (bluetooth == null ? "From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. "
                 + "You can also swipe up or down with three fingers in the middle.\n\n"
-                : "Swipe up with three fingers for Recent apps or down for Quick Settings. You can also swipe up or down from a side mark. Swipe inward for Back. "
+                : "Point at a photo, map, or page that supports zoom. Spread two fingers to zoom in or pinch them together to zoom out.\n\n"
+                + "If an app ignores pinch, try keyboard zoom below. For native pinch after updating an older pairing, you may need to forget the phone on the Aura and pair again.\n\n"
+                + "Swipe three fingers up for Recent apps or down for Quick Settings. If your phone takes those gestures, use one finger on either pair of arrows. Swipe inward from either side for Back. "
                 + "Tap a text field in the glasses, then tap Keyboard or the microphone on your phone.\n\n")
                 + "The hand switches to hands mode. After a flip pause or hands mode, tap the symbol in the middle to resume.\n\n"
                 + "Use the crosshair to recenter and the home icon for the Aura launcher. "
@@ -220,6 +222,12 @@ public final class PhonePadActivity extends Activity {
                 if (keyboard != null) keyboard.allowPaste(checked);
             });
             help.setView(paste);
+        } else {
+            CheckBox zoom = new CheckBox(this);
+            zoom.setText("Use keyboard zoom shortcuts for pinch");
+            zoom.setChecked(bluetooth.zoomKeys());
+            zoom.setOnCheckedChangeListener((button, checked) -> bluetooth.setZoomKeys(checked));
+            help.setView(zoom);
         }
         if (bluetooth != null && (bluetooth.state == BluetoothController.State.READY || bluetooth.state == BluetoothController.State.ACTIVE
                 || bluetooth.state == BluetoothController.State.CONNECTING))

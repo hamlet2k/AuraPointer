@@ -2,17 +2,18 @@ package dev.aurapointer;
 
 /** Report IDs are sent separately from their payload by Android's Bluetooth HID API. */
 final class BluetoothReports {
-    static final int MOUSE = 1, KEYBOARD = 2, NAVIGATION = 3;
+    static final int MOUSE = 1, KEYBOARD = 2, NAVIGATION = 3, TOUCHPAD = 4, CONTACT_MAX = 5;
     static final byte[] DESCRIPTOR = {
-            // Relative mouse: three buttons, X, Y and vertical wheel.
-            0x05, 0x01, 0x09, 0x02, (byte)0xa1, 0x01, (byte)0x85, MOUSE,
+            // A keyboard with a physical pointer. The Android multitouch driver ignores
+            // a separate legacy Mouse collection when the same device has a touchpad.
+            0x05, 0x01, 0x09, 0x06, (byte)0xa1, 0x01, (byte)0x85, MOUSE,
             0x09, 0x01, (byte)0xa1, 0x00, 0x05, 0x09, 0x19, 0x01, 0x29, 0x03,
             0x15, 0x00, 0x25, 0x01, 0x75, 0x01, (byte)0x95, 0x03, (byte)0x81, 0x02,
             0x75, 0x05, (byte)0x95, 0x01, (byte)0x81, 0x03, 0x05, 0x01,
             0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, (byte)0x81, 0x25, 0x7f,
-            0x75, 0x08, (byte)0x95, 0x03, (byte)0x81, 0x06, (byte)0xc0, (byte)0xc0,
+            0x75, 0x08, (byte)0x95, 0x03, (byte)0x81, 0x06, (byte)0xc0,
             // Keyboard: eight modifiers, reserved byte, six key slots and five LED bits.
-            0x05, 0x01, 0x09, 0x06, (byte)0xa1, 0x01, (byte)0x85, KEYBOARD,
+            (byte)0x85, KEYBOARD,
             0x05, 0x07, 0x19, (byte)0xe0, 0x29, (byte)0xe7, 0x15, 0x00, 0x25, 0x01,
             0x75, 0x01, (byte)0x95, 0x08, (byte)0x81, 0x02,
             0x75, 0x08, (byte)0x95, 0x01, (byte)0x81, 0x03,
@@ -24,10 +25,29 @@ final class BluetoothReports {
             0x05, 0x0c, 0x09, 0x01, (byte)0xa1, 0x01, (byte)0x85, NAVIGATION,
             0x0a, (byte)0xa2, 0x01, 0x0a, 0x24, 0x02, 0x0a, (byte)0x9f, 0x02,
             0x15, 0x00, 0x25, 0x01, 0x75, 0x01, (byte)0x95, 0x03, (byte)0x81, 0x02,
-            0x75, 0x05, (byte)0x95, 0x01, (byte)0x81, 0x03, (byte)0xc0
+            0x75, 0x05, (byte)0x95, 0x01, (byte)0x81, 0x03, (byte)0xc0,
+            // Indirect multitouch surface. One contact per report keeps the SDP record small.
+            5, 13, 9, 5, (byte)0xa1, 1, (byte)0x85, TOUCHPAD,
+            9, 0x22, (byte)0xa1, 2, // Finger logical collection
+            9, 0x42, 9, 0x47, 0x15, 0, 0x25, 1, 0x75, 1, (byte)0x95, 2, (byte)0x81, 2, // tip, confidence
+            0x75, 6, (byte)0x95, 1, (byte)0x81, 3, // padding
+            9, 0x51, 0x75, 8, 0x25, 0x7f, (byte)0x81, 2, // contact ID
+            5, 1, 9, 0x30, 9, 0x31, 0x26, (byte)0xff, 15, 0x46, (byte)0xe8, 3,
+            0x55, 0x0e, 0x65, 0x11, 0x75, 16, (byte)0x95, 2, (byte)0x81, 2, (byte)0xc0, // X/Y, 100 mm
+            5, 13, 9, 0x54, 0x25, 2, 0x45, 0, 0x55, 0, 0x65, 0,
+            0x75, 8, (byte)0x95, 1, (byte)0x81, 2, // contact count
+            (byte)0x85, CONTACT_MAX, 9, 0x55, 0x25, 2, (byte)0xb1, 2, (byte)0xc0
     };
+    static byte[] contact(int id, int halfSpan, boolean down) {
+        int x = 2048 + (id == 1 ? -halfSpan : halfSpan);
+        return new byte[]{(byte)(down ? 3 : 0), (byte)id, (byte)x, (byte)(x >> 8), 0, 8, (byte)(id == 1 ? 2 : 0)};
+    }
 
     interface Sender { boolean send(int id, byte[] data); }
+
+    static boolean zoom(Sender sender, boolean in) {
+        return chord(sender, 1, in ? 0x2e : 0x2d); // Ctrl+= / Ctrl+-
+    }
 
     static boolean navigate(Sender sender, AuraNavigation action) {
         final int meta = 0x08, shift = 0x02;
@@ -64,6 +84,7 @@ final class BluetoothReports {
             case MOUSE: return new byte[4];
             case KEYBOARD: return new byte[8];
             case NAVIGATION: return new byte[1];
+            case TOUCHPAD: return new byte[7];
             default: return null;
         }
     }

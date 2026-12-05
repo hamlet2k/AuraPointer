@@ -22,6 +22,7 @@ final class PhoneTrackpad extends View {
     private final PointerSettings settings;
     private final float density;
     private final int slop;
+    private final TwoFingerGesture two;
     private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect leftZone = new Rect(), rightZone = new Rect();
     private float startX, startY, lastX, lastY, remainderX, remainderY, scrollRemainder;
@@ -33,13 +34,14 @@ final class PhoneTrackpad extends View {
     private float threeX, threeY, thumbGain, scrollGain = 1f;
     private final Runnable hold = this::beginHold;
 
-    PhoneTrackpad(Context context, Output output, Consumer<AuraNavigation> navigate) {
+    PhoneTrackpad(Context context, Output output, Consumer<AuraNavigation> navigate, TwoFingerGesture.Pinch pinch) {
         super(context);
         this.output = output;
         this.navigate = navigate;
         settings = new PointerSettings(context);
         density = getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        two = new TwoFingerGesture(slop, density, pinch);
         mark.setColor(context.getColor(R.color.mint));
         mark.setAlpha(175);
         setBackgroundResource(R.drawable.pointer_panel);
@@ -56,7 +58,7 @@ final class PhoneTrackpad extends View {
         int rightInset = insets == null ? 0 : insets.getSystemGestureInsets().right;
         int half = Math.min(Math.round(80 * density), h / 3);
         int top = h / 2 - half, bottom = h / 2 + half;
-        int inner = Math.round(16 * density), minimum = Math.round(32 * density);
+        int inner = Math.round(28 * density), minimum = Math.round(48 * density);
         leftZone.set(0, top, Math.min(w / 5, Math.max(minimum, leftInset + inner)), bottom);
         rightZone.set(w - Math.min(w / 5, Math.max(minimum, rightInset + inner)), top, w, bottom);
         List<Rect> requested = isEnabled() && isShown() && hasWindowFocus() && !leftZone.isEmpty()
@@ -96,11 +98,21 @@ final class PhoneTrackpad extends View {
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (!isEnabled() || leftZone.isEmpty()) return;
-        float halfWidth = 2 * density;
-        // Put the marks inside the touch surface so they also work away from the system edge.
-        float left = leftZone.right - 6 * density, right = rightZone.left + 6 * density;
-        canvas.drawRoundRect(left - halfWidth, leftZone.top, left + halfWidth, leftZone.bottom, halfWidth, halfWidth, mark);
-        canvas.drawRoundRect(right - halfWidth, rightZone.top, right + halfWidth, rightZone.bottom, halfWidth, halfWidth, mark);
+        drawSideArrows(canvas, leftZone);
+        drawSideArrows(canvas, rightZone);
+    }
+
+    private void drawSideArrows(Canvas canvas, Rect zone) {
+        float x = zone.centerX(), y = zone.centerY();
+        float size = 5 * density;
+        mark.setStrokeWidth(2 * density);
+        mark.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawLine(x, y - size * 2, x, y + size * 2, mark);
+        for (int direction = -1; direction <= 1; direction += 2) {
+            float tip = y + direction * size * 3;
+            canvas.drawLine(x - size, tip - direction * size, x, tip, mark);
+            canvas.drawLine(x + size, tip - direction * size, x, tip, mark);
+        }
     }
 
     private void beginHold() {
@@ -113,6 +125,8 @@ final class PhoneTrackpad extends View {
 
     void cancelGesture() {
         removeCallbacks(hold);
+        two.reset();
+        if (touching && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
         if (held) output.send(0, 0, 0, 0);
         touching = moved = held = multi = false;
         threeFinger = navigationConsumed = false;
@@ -143,6 +157,7 @@ final class PhoneTrackpad extends View {
             case MotionEvent.ACTION_DOWN:
                 cancelGesture();
                 touching = true;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 startX = lastX = x;
                 startY = lastY = y;
                 thumbGain = 1.6f * settings.thumbSpeed() / 4f;
@@ -160,41 +175,47 @@ final class PhoneTrackpad extends View {
             case MotionEvent.ACTION_POINTER_DOWN:
                 removeCallbacks(hold);
                 pendingNavigation = null;
+                if (e.getPointerCount() == 2 && !multi) {
+                    int original = 1 - e.getActionIndex();
+                    boolean tapAllowed = !held && !moved && !navigationConsumed
+                            && Math.hypot(e.getX(original) - startX, e.getY(original) - startY) <= slop;
+                    two.start(e, tapAllowed);
+                } else two.reset();
                 if (held) output.send(0, 0, 0, 0);
                 held = false;
                 multi = true;
                 edge = 0;
                 if (e.getPointerCount() == 3 && !threeFinger) {
                     threeFinger = true;
-                    threeY = centroidY(e, -1);
+                    threeY = centroidY(e);
                     threeX = (x + e.getX(1) + e.getX(2)) / 3f;
                 } else if (e.getPointerCount() > 3) navigationConsumed = true;
                 scrollRemainder = 0;
-                lastY = centroidY(e, -1);
                 return true;
             case MotionEvent.ACTION_POINTER_UP:
                 if (threeFinger) {
                     checkThreeFingers(e);
                     navigationConsumed = true;
+                } else if (e.getPointerCount() == 2) {
+                    scroll(two.move(e));
+                    two.lift(e);
                 }
-                lastY = centroidY(e, e.getActionIndex());
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (navigationConsumed) return true;
                 if (threeFinger) {
                     checkThreeFingers(e);
-                } else if (multi && e.getPointerCount() == 2) {
-                    float center = centroidY(e, -1);
-                    scrollRemainder += scrollGain * (center - lastY) / (density * 22);
-                    lastY = center;
-                    int wheel = (int) scrollRemainder;
-                    scrollRemainder -= wheel;
-                    if (wheel != 0) output.send(0, 0, 0, wheel);
+                } else if (multi) {
+                    scroll(two.move(e));
                 } else if (!multi && !edgeSwipe(x, y)) {
                     moveFinger(x, y);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
+                if (multi && !threeFinger && !navigationConsumed && two.tapped(e)) {
+                    output.send(2, 0, 0, 0);
+                    output.send(0, 0, 0, 0);
+                }
                 if (!multi && !navigationConsumed) {
                     edgeSwipe(x, y);
                     if (!navigationConsumed) moveFinger(x, y);
@@ -208,9 +229,16 @@ final class PhoneTrackpad extends View {
         }
     }
 
+    private void scroll(float pixels) {
+        scrollRemainder += scrollGain * pixels / (density * 22);
+        int wheel = (int)scrollRemainder;
+        scrollRemainder -= wheel;
+        if (wheel != 0) output.send(0, 0, 0, wheel);
+    }
+
     private void checkThreeFingers(MotionEvent e) {
         if (navigationConsumed || e.getPointerCount() != 3) return;
-        float dy = centroidY(e, -1) - threeY;
+        float dy = centroidY(e) - threeY;
         float dx = (e.getX() + e.getX(1) + e.getX(2)) / 3f - threeX;
         if (Math.abs(dy) >= 48 * density && Math.abs(dy) > 1.5f * Math.abs(dx)) {
             navigationConsumed = true;
@@ -253,10 +281,10 @@ final class PhoneTrackpad extends View {
         if (dx != 0 || dy != 0) output.send(held ? 1 : 0, dx, dy, 0);
     }
 
-    private static float centroidY(MotionEvent e, int skip) {
+    private static float centroidY(MotionEvent e) {
         float total = 0;
-        for (int i = 0; i < e.getPointerCount(); i++) if (i != skip) total += e.getY(i);
-        return total / (e.getPointerCount() - (skip < 0 ? 0 : 1));
+        for (int i = 0; i < e.getPointerCount(); i++) total += e.getY(i);
+        return total / e.getPointerCount();
     }
 
     @Override protected void onDetachedFromWindow() {

@@ -73,6 +73,8 @@ final class BluetoothController {
     private boolean visible, opening, registrationRequested, registered;
     private WristMotion motion;
     private PhoneMouse mouse;
+    private float initialPinch;
+    private boolean zoomKeys;
     boolean hands, paused;
     State state = State.STARTING;
     String message = "";
@@ -80,6 +82,13 @@ final class BluetoothController {
     BluetoothController(PhonePadActivity page, Bundle state) {
         this.page = page;
         preferences = page.getSharedPreferences("bluetooth_pointer", Context.MODE_PRIVATE);
+        // Existing bonds may retain the mouse-only descriptor. Give them working
+        // keyboard zoom on upgrade without requiring the user to forget the phone.
+        if (!preferences.contains("zoom_keys")) {
+            boolean alreadyPaired = !preferences.getString("receiver", "").isEmpty();
+            preferences.edit().putBoolean("zoom_keys", alreadyPaired).apply();
+        }
+        zoomKeys = preferences.getBoolean("zoom_keys", false);
         if (state != null) {
             resumeAddress = state.getString("bluetooth_host");
             resumeHands = state.getBoolean("bluetooth_hands");
@@ -172,7 +181,8 @@ final class BluetoothController {
             @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int size) {
                 if (attempt != generation || hid == null) return;
                 Link active = link;
-                byte[] current = active != null && active.host.equals(device) ? active.report(type, id)
+                byte[] current = type == BluetoothHidDevice.REPORT_TYPE_FEATURE && id == BluetoothReports.CONTACT_MAX
+                        ? new byte[]{2} : active != null && active.host.equals(device) ? active.report(type, id)
                         : BluetoothReports.neutral(type == BluetoothHidDevice.REPORT_TYPE_INPUT,
                                 type == BluetoothHidDevice.REPORT_TYPE_OUTPUT, id);
                 try {
@@ -391,6 +401,34 @@ final class BluetoothController {
     }
 
     void pad(int buttons, int x, int y, int wheel) { if (mouse != null) mouse.send(buttons, x, y, wheel); }
+    boolean zoomKeys() { return zoomKeys; }
+    void setZoomKeys(boolean enabled) {
+        pinch(0);
+        zoomKeys = enabled;
+        preferences.edit().putBoolean("zoom_keys", enabled).apply();
+    }
+    void pinch(float span) {
+        Link active = link;
+        if (active == null || mouse == null) return;
+        if (span == 0) {
+            if (initialPinch == 0) return;
+            if (!zoomKeys) active.pinch(0);
+            initialPinch = 0;
+            mouse.setMuted(hands);
+        } else if (!hands) {
+            if (initialPinch == 0) {
+                initialPinch = span;
+                mouse.setMuted(true);
+            }
+            float scale = span / initialPinch;
+            if (!zoomKeys) active.pinch(scale);
+            else if (scale >= 1.20f || scale <= 1 / 1.20f) {
+                initialPinch = span;
+                // One shortcut per step, as on a physical keyboard.
+                synchronized (active) { BluetoothReports.zoom(active::send, scale > 1); }
+            }
+        }
+    }
     void recenter() { if (mouse != null) mouse.recenter(); }
     void useHands(boolean value) {
         if (motion == null || mouse == null) return;
@@ -457,6 +495,7 @@ final class BluetoothController {
         link = null;
         motion = null;
         mouse = null;
+        initialPinch = 0;
         hands = paused = false;
     }
 
@@ -525,7 +564,13 @@ final class BluetoothController {
         volatile byte leds;
         private boolean closed;
         private byte buttons;
-        private byte[] keys = new byte[8], nav = new byte[1];
+        private byte[] keys = new byte[8], nav = new byte[1], contact = new byte[7];
+        private int halfSpan;
+        private final Runnable confirmKeyUp = () -> {
+            synchronized (this) {
+                if (!closed) send(BluetoothReports.KEYBOARD, new byte[8]);
+            }
+        };
 
         Link(BluetoothHidDevice profile, BluetoothDevice host) {
             this.profile = profile;
@@ -539,7 +584,8 @@ final class BluetoothController {
                 if (profile.sendReport(host, id, data)) {
                     if (id == BluetoothReports.MOUSE) buttons = data[0];
                     else if (id == BluetoothReports.KEYBOARD) keys = data;
-                    else nav = data;
+                    else if (id == BluetoothReports.NAVIGATION) nav = data;
+                    else if (id == BluetoothReports.TOUCHPAD) contact = data;
                     return true;
                 }
             } catch (SecurityException revoked) { /* Handled as loss of this connection below. */ }
@@ -553,22 +599,43 @@ final class BluetoothController {
             if (type != BluetoothHidDevice.REPORT_TYPE_INPUT) return null;
             if (id == BluetoothReports.MOUSE) return new byte[]{buttons, 0, 0, 0};
             if (id == BluetoothReports.KEYBOARD) return keys;
+            if (id == BluetoothReports.TOUCHPAD) return contact;
             return id == BluetoothReports.NAVIGATION ? nav : null;
+        }
+
+        synchronized void pinch(float scale) {
+            if (scale > 0) halfSpan = Math.max(1, Math.min(2047, Math.round(700 * scale)));
+            if (send(BluetoothReports.TOUCHPAD, BluetoothReports.contact(1, halfSpan, scale > 0)))
+                send(BluetoothReports.TOUCHPAD, BluetoothReports.contact(2, halfSpan, scale > 0));
         }
 
         synchronized void close() {
             controls.close();
-            if (!closed) {
-                send(BluetoothReports.KEYBOARD, new byte[8]);
-                send(BluetoothReports.NAVIGATION, new byte[1]);
-                send(BluetoothReports.MOUSE, new byte[4]);
-            }
             closed = true;
+            main.removeCallbacks(confirmKeyUp);
+            // A failed send can leave the last successful key/button down at the host.
+            try {
+                profile.sendReport(host, BluetoothReports.KEYBOARD, new byte[8]);
+                profile.sendReport(host, BluetoothReports.NAVIGATION, new byte[1]);
+                profile.sendReport(host, BluetoothReports.MOUSE, new byte[4]);
+                if (contact[0] != 0) {
+                    for (int id = 1; id <= 2; id++)
+                        profile.sendReport(host, BluetoothReports.TOUCHPAD, BluetoothReports.contact(id, halfSpan, false));
+                }
+            } catch (SecurityException revoked) { /* The profile will be disconnected by release(). */ }
         }
 
-        private synchronized void stroke(byte[] data) throws IOException {
-            if (Thread.currentThread().isInterrupted() || !send(BluetoothReports.KEYBOARD, data)
-                    || !send(BluetoothReports.KEYBOARD, new byte[8])) throw new IOException("Bluetooth keyboard disconnected");
+        private void stroke(byte[] data) throws IOException {
+            synchronized (this) {
+                if (Thread.currentThread().isInterrupted() || !send(BluetoothReports.KEYBOARD, data))
+                    throw new IOException("Bluetooth keyboard disconnected");
+                main.removeCallbacks(confirmKeyUp);
+                // Space the down and up reports even if the editing session is interrupted.
+                SystemClock.sleep(12);
+                if (!send(BluetoothReports.KEYBOARD, new byte[8])) throw new IOException("Bluetooth key release failed");
+                main.postDelayed(confirmKeyUp, 80);
+            }
+            SystemClock.sleep(12);
         }
 
         @Override public void type(int remove, String text, boolean clipboard, boolean enter) throws IOException {

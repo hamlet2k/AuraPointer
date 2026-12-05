@@ -131,7 +131,7 @@ final class PhoneControllerCheck {
                     reports.add(new int[]{b, x, y}));
             PhoneTrackpad pad = new PhoneTrackpad(test.getTargetContext(), mouse, action -> {
                 throw new AssertionError("Unexpected navigation during aiming");
-            });
+            }, null);
             WristMotion wrist = new WristMotion(settings, mouse::aim);
             long time = SystemClock.uptimeMillis();
             MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, 160, 100, 0);

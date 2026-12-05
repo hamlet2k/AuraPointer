@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Sends a fixed recognition result to an already paired Bluetooth test receiver with a focused text field. */
 final class BluetoothDictationCheck {
-    static void run(Instrumentation test) {
+    static void run(Instrumentation test, boolean keyboard) {
         PhonePadActivity page = (PhonePadActivity) test.startActivitySync(
                 new Intent(test.getTargetContext(), PhonePadActivity.class)
                         .setAction(PhonePadActivity.BLUETOOTH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -24,12 +24,21 @@ final class BluetoothDictationCheck {
                     PhoneKeyboard.Output connection = page.keyboardOutput();
                     if (connection == null || page.nativeTyping()) return;
                     editor[0] = new PhoneKeyboard(page, page.findViewById(android.R.id.content), connection, true);
-                    editor[0].dictate("Bluetooth voice check");
+                    if (keyboard) {
+                        editor[0].show();
+                        android.view.inputmethod.InputConnection ime = page.getCurrentFocus()
+                                .onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+                        for (String chunk : new String[]{"book", "keeper", " ", "zzz", "z"})
+                            ime.commitText(chunk, 1);
+                        editor[0].hide();
+                    } else editor[0].dictate("Bluetooth voice check");
                     editor[0].afterTyping(written::countDown);
                 });
                 if (editor[0] == null) SystemClock.sleep(200);
             }
-            result.putBoolean("recognition_result_sent_over_hid", editor[0] != null && written.await(5, TimeUnit.SECONDS));
+            result.putBoolean("sent_over_hid", editor[0] != null && written.await(5, TimeUnit.SECONDS));
+            // Keep the link alive beyond Android's key-repeat delay with no further input.
+            if (keyboard) SystemClock.sleep(1000);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } finally {
@@ -38,6 +47,6 @@ final class BluetoothDictationCheck {
                 page.finish();
             });
         }
-        test.finish(result.getBoolean("recognition_result_sent_over_hid") ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+        test.finish(result.getBoolean("sent_over_hid") ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
     }
 }

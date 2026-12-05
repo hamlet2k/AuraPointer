@@ -16,6 +16,7 @@ import java.util.ArrayList;
 final class PhoneTrackpadCheck {
     private final ArrayList<int[]> reports = new ArrayList<>();
     private final ArrayList<AuraNavigation> navigation = new ArrayList<>();
+    private final ArrayList<Float> spans = new ArrayList<>();
     private PhoneTrackpad pad;
     private long downTime;
 
@@ -26,7 +27,7 @@ final class PhoneTrackpadCheck {
         Bundle result = new Bundle();
         try {
             test.runOnMainSync(() -> {
-                check.pad = new PhoneTrackpad(activity, (b, x, y, w) -> check.reports.add(new int[]{b,x,y,w}), check.navigation::add);
+                check.pad = new PhoneTrackpad(activity, (b, x, y, w) -> check.reports.add(new int[]{b,x,y,w}), check.navigation::add, check.spans::add);
                 activity.setContentView(check.pad);
                 check.one(MotionEvent.ACTION_DOWN, 80, 80);
                 check.one(MotionEvent.ACTION_UP, 81, 80);
@@ -60,11 +61,12 @@ final class PhoneTrackpadCheck {
             });
             check.require(check.reports.size() == 1 && check.buttons(0) == 0 && check.reports.get(0)[1] == 0
                     && check.reports.get(0)[2] == 0 && check.reports.get(0)[3] > 0, "two-finger scroll without click");
-            test.runOnMainSync(() -> check.checkNavigation());
+            test.runOnMainSync(check::checkTwoFingers);
+            test.runOnMainSync(check::checkNavigation);
             test.runOnMainSync(check::checkProtectedEdges);
             test.runOnMainSync(check::checkThumbSpeed);
             test.runOnMainSync(check::checkScrollSpeed);
-            result.putString("phone-trackpad", "Pointer, scrolling, scoped edge exclusions, one- and three-finger navigation and gesture cancellation passed");
+            result.putString("phone-trackpad", "Pointer, right-click, scroll, pinch in and out, scoped gesture exclusions and navigation passed");
         } catch (RuntimeException error) {
             result.putString("error", error.toString());
         } finally {
@@ -74,6 +76,37 @@ final class PhoneTrackpadCheck {
     }
 
     private int buttons(int index) { return reports.get(index)[0]; }
+    private void checkTwoFingers() {
+        reports.clear();
+        one(MotionEvent.ACTION_DOWN, 80, 300);
+        two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
+        two(MotionEvent.ACTION_POINTER_UP, 300);
+        // Last remaining contact has ID 1 after the first finger lifts.
+        contactEvent(MotionEvent.ACTION_UP, new int[]{1}, new float[]{180}, 300);
+        require(reports.size() == 2 && buttons(0) == 2 && buttons(1) == 0, "right-click once, either lift order");
+        reports.clear();
+        for (int delta : new int[]{100, -90}) {
+            one(MotionEvent.ACTION_DOWN, 80, 300);
+            two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
+            contactEvent(MotionEvent.ACTION_MOVE, new int[]{1,0}, new float[]{180 + delta / 2, 80 - delta / 2}, 302);
+            contactEvent(MotionEvent.ACTION_POINTER_UP | (1 << 8), new int[]{1,0}, new float[]{180 + delta / 2, 80 - delta / 2}, 302);
+            contactEvent(MotionEvent.ACTION_UP, new int[]{1}, new float[]{180 + delta / 2}, 302);
+            require(spans.size() >= 3 && (spans.get(1) - spans.get(0)) * delta > 0
+                    && spans.get(spans.size()-1) == 0 && reports.isEmpty(), "pinch scale and release without wheel or click");
+            spans.clear();
+        }
+        one(MotionEvent.ACTION_DOWN, 80, 300);
+        two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
+        two(MotionEvent.ACTION_POINTER_UP | (1 << 8), 300);
+        one(MotionEvent.ACTION_MOVE, 230, 300);
+        one(MotionEvent.ACTION_UP, 80, 300);
+        require(reports.isEmpty(), "moving the remaining finger cancels right-click");
+        one(MotionEvent.ACTION_DOWN, 80, 300);
+        two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
+        contactEvent(MotionEvent.ACTION_MOVE, new int[]{0,1}, new float[]{20,240}, 300);
+        two(MotionEvent.ACTION_CANCEL, 300);
+        require(!spans.isEmpty() && spans.get(spans.size()-1) == 0 && reports.isEmpty(), "cancel lifts both pinch contacts");
+    }
     private void checkThumbSpeed() {
         PointerSettings settings = new PointerSettings(pad.getContext());
         int before = settings.thumbSpeed();
@@ -192,14 +225,21 @@ final class PhoneTrackpadCheck {
         fingers(action, 2, y);
     }
     private void fingers(int action, int count, float y) {
+        int[] ids = new int[count];
+        float[] xs = new float[count];
+        for (int i = 0; i < count; i++) { ids[i] = i; xs[i] = 80 + 100 * i; }
+        contactEvent(action, ids, xs, y);
+    }
+    private void contactEvent(int action, int[] ids, float[] xs, float y) {
+        int count = ids.length;
         MotionEvent.PointerProperties[] fingers = new MotionEvent.PointerProperties[count];
         MotionEvent.PointerCoords[] points = new MotionEvent.PointerCoords[count];
         for (int i = 0; i < count; i++) {
             fingers[i] = new MotionEvent.PointerProperties();
-            fingers[i].id = i;
+            fingers[i].id = ids[i];
             fingers[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
             points[i] = new MotionEvent.PointerCoords();
-            points[i].x = 80 + 100 * i;
+            points[i].x = xs[i];
             points[i].y = y;
         }
         dispatch(MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, count, fingers, points,

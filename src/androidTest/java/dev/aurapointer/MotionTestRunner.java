@@ -24,8 +24,12 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
-        if ("bluetooth-dictation".equals(check)) {
-            BluetoothDictationCheck.run(this);
+        if ("bluetooth-pad".equals(check) || "bluetooth-zoom".equals(check)) {
+            BluetoothPadCheck.run(this, "bluetooth-pad".equals(check));
+            return;
+        }
+        if ("bluetooth-dictation".equals(check) || "bluetooth-key-release".equals(check)) {
+            BluetoothDictationCheck.run(this, "bluetooth-key-release".equals(check));
             return;
         }
         if ("bluetooth-setup".equals(check)) {
