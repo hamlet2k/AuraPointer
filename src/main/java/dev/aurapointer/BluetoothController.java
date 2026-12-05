@@ -439,7 +439,7 @@ final class BluetoothController {
         show(State.PERMISSION, "Allow Nearby devices to reconnect.");
     }
 
-    /** A keyboard dialog is bound to this specific host and connection lifetime. */
+    /** Keyboard input is bound to this host and connection lifetime. */
     private final class Link implements PhoneKeyboard.Output {
         final BluetoothHidDevice profile;
         final BluetoothDevice host;
@@ -487,11 +487,11 @@ final class BluetoothController {
                     || !send(BluetoothReports.KEYBOARD, new byte[8])) throw new IOException("Bluetooth keyboard disconnected");
         }
 
-        @Override public void type(int remove, String text, boolean clipboard, boolean enter, BluetoothKeyboardLayout layout) throws IOException {
-            if (clipboard || layout == null || !layout.supports(text)) throw new IOException("Unsupported Bluetooth text");
+        @Override public void type(int remove, String text, boolean clipboard, boolean enter) throws IOException {
+            if (clipboard || !BluetoothKeyboardLayout.supports(text)) throw new IOException("Unsupported Bluetooth text");
             for (int i = 0; i < remove; i++) stroke(BluetoothReports.key(42, false));
             for (int i = 0; i < text.length(); i++) {
-                for (int key : layout.strokes(text.charAt(i), (leds & 2) != 0)) {
+                for (int key : BluetoothKeyboardLayout.strokes(text.charAt(i), (leds & 2) != 0)) {
                     stroke(new byte[]{(byte)(key >> 8), 0, (byte)key, 0, 0, 0, 0, 0});
                 }
             }

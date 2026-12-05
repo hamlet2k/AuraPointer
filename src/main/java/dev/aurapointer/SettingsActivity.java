@@ -34,6 +34,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private boolean openPadWhenReady, resumed;
     private Switch flipControl;
     private Button addTile;
+    private Button physicalKeyboard;
     private UpdatePanel updates;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { showSession(); }
@@ -124,6 +125,20 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
         if (AuraHardware.isPuck()) {
             addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
+            physicalKeyboard = new Button(this, null, android.R.attr.borderlessButtonStyle);
+            physicalKeyboard.setText("Phone keyboard layout");
+            physicalKeyboard.setOnClickListener(v -> {
+                String mapping = BluetoothKeyboardLayout.receiverStatus();
+                new android.app.AlertDialog.Builder(this).setTitle("Phone keyboard layout")
+                        .setMessage(mapping.isEmpty() ? "Connect the phone’s Bluetooth trackpad to check its layout." : mapping)
+                        .setPositiveButton("Physical keyboard settings", (d, which) -> {
+                            try { startActivity(new Intent(android.provider.Settings.ACTION_HARD_KEYBOARD_SETTINGS)); }
+                            catch (android.content.ActivityNotFoundException missing) {
+                                Toast.makeText(this, "Open Settings → System → Keyboard → Physical keyboard.", Toast.LENGTH_LONG).show();
+                            }
+                        }).setNegativeButton("Done", null).show();
+            });
+            addSpaced(pointer, physicalKeyboard, 0);
         } else {
             Button guide = new Button(this, null, android.R.attr.borderlessButtonStyle);
             guide.setText(R.string.setup_guide_label);
@@ -268,6 +283,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     private void showSession() {
+        if (physicalKeyboard != null) physicalKeyboard.setVisibility(BluetoothKeyboardLayout.receiverStatus().isEmpty() ? View.GONE : View.VISIBLE);
         RemoteTarget target = RemoteTarget.active(this);
         boolean puck = AuraHardware.isPuck();
         boolean legacy = puck && PointerService.hasLegacyMouse(this);

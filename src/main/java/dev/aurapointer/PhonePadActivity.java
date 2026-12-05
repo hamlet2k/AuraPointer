@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -31,6 +32,9 @@ public final class PhonePadActivity extends Activity {
     private TextView status;
     private ImageButton hands, recenter, home, keyboardButton, resume;
     private PhoneKeyboard keyboard;
+    private FrameLayout surface;
+    private boolean allowPaste;
+    private int padButtons;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { refresh(); }
     };
@@ -41,6 +45,8 @@ public final class PhonePadActivity extends Activity {
             bluetooth = new BluetoothController(this, state);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         int inset = Math.round(16 * getResources().getDisplayMetrics().density);
@@ -68,13 +74,9 @@ public final class PhonePadActivity extends Activity {
             page.addView(connection);
         }
 
-        FrameLayout surface = new FrameLayout(this);
+        surface = new FrameLayout(this);
         page.addView(surface, new LinearLayout.LayoutParams(-1, 0, 1));
-        pad = new PhoneTrackpad(this, (buttons, x, y, wheel) -> {
-            if (bluetooth != null) { bluetooth.pad(buttons, x, y, wheel); return; }
-            PhoneTrackpad.Output sink = PointerService.padOutput;
-            if (sink != null) sink.send(buttons, x, y, wheel);
-        }, this::navigate);
+        pad = new PhoneTrackpad(this, this::sendPad, this::navigate);
         surface.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         resume = icon("Resume wrist tracking", R.drawable.ic_pad_pause, () -> serviceAction(PointerService.RESUME));
         GradientDrawable disc = new GradientDrawable();
@@ -98,11 +100,14 @@ public final class PhonePadActivity extends Activity {
         recenter = icon("Recenter", R.drawable.ic_pad_recenter, () -> serviceAction(PointerService.RECENTER));
         home = icon("Start menu", R.drawable.ic_pad_home, () -> navigate(AuraNavigation.HOME));
         keyboardButton = icon("Keyboard", R.drawable.ic_pad_keyboard, () -> {
-            PhoneKeyboard.Output peer = keyboardOutput();
-            if (peer != null) {
-                keyboard = new PhoneKeyboard(this, peer, bluetooth == null);
-                keyboard.show();
+            if (keyboard != null && keyboard.editing() && imeVisible()) { keyboard.hide(); return; }
+            if (keyboard == null) {
+                PhoneKeyboard.Output peer = keyboardOutput();
+                if (peer == null) return;
+                keyboard = new PhoneKeyboard(this, surface, peer, bluetooth != null);
+                keyboard.allowPaste(allowPaste);
             }
+            keyboard.show();
         });
         hands = icon("Use hands", R.drawable.ic_pad_hand, () -> serviceAction(PointerService.USE_HANDS));
         ImageButton stop = icon("Stop phone pointer", R.drawable.ic_pad_stop, () -> {
@@ -118,10 +123,42 @@ public final class PhonePadActivity extends Activity {
         if (bluetooth != null) return bluetooth.keyboard();
         PuckConnection peer = PointerService.keyboardConnection();
         if (peer == null) return null;
-        return (remove, text, paste, enter, layout) -> {
+        return (remove, text, paste, enter) -> {
             if (peer != PointerService.keyboardConnection()) throw new IllegalStateException("Phone session ended");
             peer.type(remove, text, paste, enter);
         };
+    }
+
+    boolean imeVisible() {
+        View root = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30 && root.getRootWindowInsets() != null)
+            return root.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime());
+        android.graphics.Rect visible = new android.graphics.Rect();
+        root.getWindowVisibleDisplayFrame(visible);
+        return root.getHeight() - visible.bottom > dp(100);
+    }
+
+    void keyboardFailed(PhoneKeyboard source) {
+        if (keyboard == source) closeKeyboard();
+    }
+
+    private void closeKeyboard() {
+        if (keyboard != null) keyboard.close();
+        keyboard = null;
+    }
+
+    private void sendPad(int buttons, int x, int y, int wheel) {
+        if (buttons != 0 && padButtons == 0 && keyboard != null) keyboard.newTarget();
+        padButtons = buttons;
+        Runnable move = () -> {
+            if (bluetooth != null) bluetooth.pad(buttons, x, y, wheel);
+            else {
+                PhoneTrackpad.Output sink = PointerService.padOutput;
+                if (sink != null) sink.send(buttons, x, y, wheel);
+            }
+        };
+        if (keyboard != null) keyboard.afterTyping(move);
+        else move.run();
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -153,11 +190,21 @@ public final class PhonePadActivity extends Activity {
                 + (bluetooth == null ? "From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. "
                 + "You can also swipe up or down with three fingers in the middle.\n\n"
                 : "Swipe inward from a side mark for Back, or up for Recent apps. Open Quick Settings on the Aura. "
-                + "Match the physical keyboard layout in the typing dialog to the one on the Aura. Keep the trackpad open while using Bluetooth.\n\n")
+                + "For English and Spanish, set the phone’s physical keyboard on the Aura to " + BluetoothKeyboardLayout.NAME + ".\n\n")
                 + "The hand switches to hands mode. After a flip pause or hands mode, tap the symbol in the middle to resume.\n\n"
                 + "Use the crosshair to recenter and the home icon for the Aura launcher. "
-                + "Select a text field on the Aura, then tap the keyboard to type. The square stops the session.")
+                + "Tap Keyboard to type. The trackpad stays active above your phone keyboard. Click another field to continue there. Tap Keyboard again to hide it.")
                 .setPositiveButton("Done", null);
+        if (bluetooth == null) {
+            CheckBox paste = new CheckBox(this);
+            paste.setText("Allow Unicode paste (replaces the Aura clipboard)");
+            paste.setChecked(allowPaste);
+            paste.setOnCheckedChangeListener((button, checked) -> {
+                allowPaste = checked;
+                if (keyboard != null) keyboard.allowPaste(checked);
+            });
+            help.setView(paste);
+        }
         if (bluetooth != null && (bluetooth.state == BluetoothController.State.ACTIVE
                 || bluetooth.state == BluetoothController.State.CONNECTING))
             help.setNeutralButton("Change receiver", (dialog, which) -> bluetooth.chooseHost());
@@ -165,9 +212,13 @@ public final class PhonePadActivity extends Activity {
     }
 
     private void navigate(AuraNavigation action) {
-        if (bluetooth != null) { bluetooth.navigate(action); return; }
-        startService(new Intent(this, PointerService.class).setAction(PointerService.NAVIGATE)
-                .putExtra(PointerService.NAVIGATE, action));
+        Runnable navigation = () -> {
+            if (bluetooth != null) bluetooth.navigate(action);
+            else startService(new Intent(this, PointerService.class).setAction(PointerService.NAVIGATE)
+                    .putExtra(PointerService.NAVIGATE, action));
+        };
+        if (keyboard == null) navigation.run();
+        else { keyboard.newTarget(); keyboard.afterTyping(navigation); }
     }
 
     void refresh() {
@@ -209,7 +260,7 @@ public final class PhonePadActivity extends Activity {
         recenter.setEnabled(padActive);
         home.setEnabled(padActive);
         keyboardButton.setEnabled(padActive);
-        if (!padActive && keyboard != null) keyboard.dismiss();
+        if (!padActive) closeKeyboard();
         hands.setEnabled(padActive);
         resume.setVisibility(canResume ? View.VISIBLE : View.GONE);
         if (canResume) {
@@ -250,8 +301,8 @@ public final class PhonePadActivity extends Activity {
     }
 
     @Override protected void onStop() {
-        if (keyboard != null) keyboard.dismiss();
         pad.cancelGesture();
+        closeKeyboard();
         if (bluetooth != null) bluetooth.stop();
         unregisterReceiver(changes);
         super.onStop();

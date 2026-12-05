@@ -8,14 +8,16 @@ final class BluetoothReportsCheck {
     static void run() {
         require(BluetoothController.knownAura("Android XR Puck") && BluetoothController.knownAura("XREAL AURA")
                 && !BluetoothController.knownAura("Aura headphones"), "recognize a stock paired puck");
-        BluetoothKeyboardLayout latin = BluetoothKeyboardLayout.LATIN;
-        require(latin.supports("¿Mañana? ¡Sí! ÁÉÍÓÚ pingüino Ñ @"), "Latin American Spanish coverage");
-        require(!latin.supports("🙂"), "unsupported character");
-        require(Arrays.equals(latin.strokes('ñ', true), new int[]{51 | 512}), "caps-lock ñ");
-        require(Arrays.equals(latin.strokes('ü', false), new int[]{47 | 512, 24}), "diaeresis");
-        require(Arrays.equals(latin.strokes('@', false), new int[]{20 | (64 << 8)}), "AltGr Q");
+        require(BluetoothKeyboardLayout.supports("¿Mañana? ¡Sí! ÁÉÍÓÚ pingüino Ñ @"), "Spanish coverage");
+        require(!BluetoothKeyboardLayout.supports("🙂"), "unsupported character");
+        require(Arrays.equals(BluetoothKeyboardLayout.strokes('ñ', true), new int[]{17 | (66 << 8)}), "caps-lock ñ");
+        require(Arrays.equals(BluetoothKeyboardLayout.strokes('ü', false), new int[]{28 | (64 << 8)}), "direct diaeresis");
+        require(Arrays.equals(BluetoothKeyboardLayout.strokes('¿', false), new int[]{56 | (64 << 8)}), "inverted question mark");
         require(BluetoothKeyboardLayout.normalize("n\u0303").equals("ñ"), "decomposed phone IME text");
-        for (char c = 32; c <= 126; c++) require(latin.strokes(c, false) != null, "Latin layout missing " + c);
+        for (char c = 32; c <= 126; c++) {
+            boolean exact = c != '^' && c != '~' && c != '\u0060';
+            require((BluetoothKeyboardLayout.strokes(c, false) != null) == exact, "International layout support for " + c);
+        }
         // The receiver must get every printable key exactly once, including shifted punctuation.
         boolean[][] keys = new boolean[2][256];
         for (char c = 32; c <= 126; c++) {
