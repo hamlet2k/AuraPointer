@@ -44,6 +44,14 @@ h1 em { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; color
 :focus-visible { outline: 3px solid #ffd997; outline-offset: 4px; }
 figcaption { margin-top: .65rem; }
 .setup { border-top: 1px solid var(--line); padding: 2.25rem 0 3rem; }
+.feature-grid, .pair-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.feature-grid { margin-top: 1.4rem; }
+.feature-grid p { margin-top: .5rem; color: var(--muted); }
+.feature-grid a { color: var(--mint); }
+.settings-map { display: grid; grid-template-columns: minmax(8rem, 11rem) 1fr; gap: 0 1.5rem; margin: 1.2rem 0 0; }
+.settings-map dt, .settings-map dd { border-top: 1px solid var(--line); padding: .8rem 0; }
+.settings-map dt { font-weight: 600; }
+.settings-map dd { margin: 0; color: var(--muted); max-width: 54rem; }
 .gestures { border-top: 1px solid var(--line); padding: clamp(2.25rem, 5vw, 4.25rem) 0; scroll-margin-top: 1rem; }
 .gesture-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.25rem, 2.8vw, 2.4rem); margin-top: 1.6rem; }
 .gesture-grid img { display: block; width: 100%; height: auto; border-radius: .7rem; background: #142f2a; }
@@ -86,11 +94,12 @@ details p { max-width: 50rem; } summary { cursor: pointer; font-weight: 600; }
 footer { border-top: 1px solid var(--line); padding: 1.4rem 0 2.5rem; color: var(--muted); font-size: .93rem; }
 @media (min-width: 72rem) { ol { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 48rem) {
+  .feature-grid, .pair-steps { grid-template-columns: 1fr; gap: 1rem; }
   .hero, .phone-pairing, ol { grid-template-columns: 1fr; }
   .gesture-grid { grid-template-columns: 1fr; gap: 2rem; }
   .gesture-grid article { max-width: 34rem; }
   h1 { font-size: clamp(3.65rem, 12vw, 5.5rem); }
   .scope { max-height: 22rem; } ol { gap: 1.2rem; }
 }
-@media (max-width: 31rem) { nav { flex-wrap: wrap; gap: .45rem 1rem; } }
+@media (max-width: 31rem) { nav { flex-wrap: wrap; gap: .45rem 1rem; } .settings-map { display: block; } .settings-map dt { padding-bottom: .1rem; } .settings-map dd { padding-top: 0; border: 0; } }
 @media (max-width: 23rem) { nav, header, footer { gap: .75rem; } }
