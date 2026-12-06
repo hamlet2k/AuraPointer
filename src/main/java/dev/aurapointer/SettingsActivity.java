@@ -7,11 +7,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.database.ContentObserver;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.hardware.input.InputManager;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -24,13 +28,14 @@ import android.widget.Toast;
 
 public final class SettingsActivity extends Activity implements InputManager.InputDeviceListener {
     static final String OPEN_TRACKPAD = "dev.aurapointer.OPEN_TRACKPAD";
-    private static final int WIFI = 21, BT = 22, LOCAL = 23, NEARBY = 24;
+    private static final int WIFI = 21, BT = 22, LOCAL = 23, NEARBY = 24, BROWSER_ACCESS = 25, CURSOR_ACCESS = 26;
     private static final ControllerSelector.Source PUCK = ControllerSelector.Source.PUCK,
             NETWORK = ControllerSelector.Source.NETWORK, BT_PHONE = ControllerSelector.Source.BLUETOOTH,
             BROWSER = ControllerSelector.Source.BROWSER;
     private ControllerSelector.Source source, afterStop;
     private final boolean puck = AuraHardware.isPuck();
     private boolean connections, resumed, openPadWhenReady;
+    private boolean startBrowserAfterSetup;
     private InputManager input;
     private LinearLayout columns, list, pane, management, tabs, sessionCard, extras;
     private TextView session, detail, pickerTitle;
@@ -41,6 +46,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private UpdatePanel updates;
     private String managementState = "";
     private final Runnable expiry = this::showSession;
+    private boolean observingWireless;
+    private final ContentObserver wirelessChanges = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override public void onChange(boolean selfChange) {
+            if (source == BROWSER) showSession();
+        }
+    };
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { showSession(); }
     };
@@ -50,6 +61,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         String saved = getSharedPreferences("pointer_ui", 0).getString("source", puck ? "PUCK" : "BLUETOOTH");
         source = ControllerSelector.Source.valueOf(saved);
         connections = state != null && state.getBoolean("connections");
+        startBrowserAfterSetup = state != null && state.getBoolean("start_browser");
         openPadWhenReady = state != null ? state.getBoolean("open_pad") : OPEN_TRACKPAD.equals(getIntent().getAction());
         if (!puck && (openPadWhenReady || PointerService.session.started())) source = NETWORK;
         if (state != null && state.getString("after_stop") != null)
@@ -177,6 +189,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         return button;
     }
     private void help() {
+        if (source == BROWSER) {
+            new android.app.AlertDialog.Builder(this).setTitle("Browser trackpad")
+                    .setMessage("Start the trackpad, then open the address on another device on the same Wi-Fi. Enter the browser code shown on the puck. Tap Stop trackpad on the puck to end the session.")
+                    .setPositiveButton("Close", null).show();
+            return;
+        }
         new android.app.AlertDialog.Builder(this).setTitle("Aura Pointer help")
                 .setMessage("Use Pointer to start and tune a controller. Use Connections to pair or manage devices.\n\nShake the puck to recenter. Aim with your wrist and slide your thumb to fine-tune. Flip face down and back to pause or resume.")
                 .setNeutralButton("Support", (d,w) -> link(R.string.support_url))
@@ -220,7 +238,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         return names;
     }
     private boolean hasNetwork() { return puck ? ControllerProvider.known(this) : RemoteTarget.saved(this) != null; }
-    private boolean webEnabled() { return getSharedPreferences("pointer_ui",0).getBoolean("browser",false); }
     private void openNetwork() {
         if (!puck) startActivityForResult(new Intent(this, AdvancedActivity.class), WIFI);
         else {
@@ -242,23 +259,32 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         super.onRequestPermissionsResult(request,permissions,results);
         if (request==NEARBY) PhoneControlSetup.open(this);
     }
-    private void localSetup() { startActivityForResult(new Intent(this,PairActivity.class),LOCAL); }
+    private void localSetup(int request) {
+        Intent setup = new Intent(this, PairActivity.class);
+        if (request == BROWSER_ACCESS) setup.setAction(PairActivity.BROWSER_SETUP);
+        setup.putExtra(PairActivity.OFFER_WRIST_TILE, request == LOCAL);
+        startActivityForResult(setup, request);
+    }
     private void addConnection() {
         String[] names = puck ? new String[]{"Bluetooth phone","Network device · Wi-Fi","Browser trackpad"} : new String[]{"Bluetooth","Wi-Fi"};
         new android.app.AlertDialog.Builder(this).setTitle("Add connection").setItems(names,(d,w)->{
             if (w==0) bluetoothSetup();
             else if (w==1) openNetwork();
-            else { getSharedPreferences("pointer_ui",0).edit().putBoolean("browser",true).apply(); connections=false; select(BROWSER); }
+            else { connections=false; select(BROWSER); }
         }).show();
     }
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request,result,intent);
+        if (request == BROWSER_ACCESS) {
+            startBrowserAfterSetup = result == RESULT_OK;
+            return;
+        }
         if (result==RESULT_OK && (request==WIFI || request==BT || request==LOCAL)) {
-            connections=false; select(request==WIFI ? NETWORK : request==BT ? BT_PHONE : source==BROWSER ? BROWSER : PUCK);
+            connections=false; select(request==WIFI ? NETWORK : request==BT ? BT_PHONE : PUCK);
         }
     }
     private void manage(boolean network, boolean bluetooth, boolean paired, boolean online) {
-        String key = network+"|"+bluetooth+"|"+paired+"|"+online+"|"+webEnabled()+"|"+WristPointerTile.isAdded(this);
+        String key = network+"|"+bluetooth+"|"+paired+"|"+online+"|"+WristPointerTile.isAdded(this);
         if (key.equals(managementState)) return;
         managementState=key;
         management.removeAllViews();
@@ -267,11 +293,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         if (puck) {
             LinearLayout local=card(management);
             label(local,"This puck",18);
-            button(local,paired ? "Manage built-in wrist pointer" : "Set up built-in wrist pointer",this::localSetup);
+            button(local,paired ? "Manage cursor access" : "Enable cursor control",() -> localSetup(CURSOR_ACCESS));
         }
         LinearLayout saved=card(management);
         label(saved,puck ? "External controllers" : "Saved connections",18);
-        if (!bluetooth && !network && !webEnabled()) label(saved,"No saved connections",15);
+        if (!bluetooth && !network) label(saved,"No saved connections",15);
         if (bluetooth) button(saved,puck ? "Bluetooth phone · Paired" : "Aura puck · Bluetooth",()-> {
             if (puck) bluetoothSetup();
             else new android.app.AlertDialog.Builder(this).setTitle("Bluetooth connection")
@@ -281,11 +307,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                     }).show();
         });
         if (network) button(saved,puck ? "Network device · "+(online ? "Available" : "Offline") : "Aura puck · Wi-Fi",this::openNetwork);
-        if (puck && webEnabled()) button(saved,"Manage browser trackpad",()->new android.app.AlertDialog.Builder(this)
-                .setTitle("Browser trackpad").setMessage("Start a session from Pointer. Each session has its own browser code.")
-                .setPositiveButton("Show in Pointer",(d,w)->{ connections=false; select(BROWSER); })
-                .setNeutralButton("Remove",(d,w)->{ if (PointerService.browserMode) stopService(new Intent(this,PointerService.class)); getSharedPreferences("pointer_ui",0).edit().remove("browser").apply(); if (source==BROWSER) select(PUCK); else showSession(); })
-                .setNegativeButton("Close",null).show());
         if (puck && Build.VERSION.SDK_INT>=33 && paired && !WristPointerTile.isAdded(this))
             button(management,getString(R.string.add_wrist_tile),this::requestPointerTile);
     }
@@ -299,13 +320,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         boolean active=PointerService.session.started();
         boolean local=puck && active && !web;
         if (source==NETWORK && !network && !peer) source=puck ? PUCK : BT_PHONE;
-        if (source==BROWSER && !webEnabled()) source=PUCK;
         if (source==BT_PHONE && puck && !bluetooth) source=PUCK;
         if (!puck && source==BT_PHONE && !bluetooth && network) source=NETWORK;
         selector.row(PUCK,"Aura puck"+(local ? " · Tracking" : ""),puck);
         selector.row(BT_PHONE,(puck ? "Bluetooth phone" : "Aura puck · Bluetooth")+(AuraPhoneControls.tracking() ? " · Tracking" : ""),puck ? bluetooth : bluetooth || !network);
         selector.row(NETWORK,(puck ? "Network device · Wi-Fi" : "Aura puck · Wi-Fi")+(puck && !online && !peer ? " · Offline" : peer || (!puck && active) ? " · Active" : ""),network || peer);
-        selector.row(BROWSER,"Browser trackpad"+(web ? " · Active" : ""),puck && webEnabled());
+        selector.row(BROWSER,"Browser trackpad"+(web ? " · Active" : ""),puck);
         selector.select(source);
         if (!puck) {
             receiverPicker.setEnabled(bluetooth && network);
@@ -329,17 +349,30 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                 : source==BROWSER ? "Browser trackpad" : puck ? "Bluetooth phone" : "Aura puck · Bluetooth";
         session.setText(fresh ? "Connect to your Aura" : title);
         boolean needsLocal=puck && (source==PUCK || source==BROWSER) && !paired;
+        boolean needsWireless = source == BROWSER && paired && !web && PairActivity.wirelessOff(this);
         String info="Ready to start";
         if (fresh) info="Use this phone as a trackpad and wrist pointer.";
         else if (web && source==BROWSER) info=PointerService.browserDetails();
         else if (mySession) info=active ? PointerService.session.message : "Tracking";
-        else if (needsLocal) info="Pair the built-in wrist pointer on this puck first.";
+        else if (source == BROWSER && needsLocal) info="Allow Aura Pointer to move the cursor on this puck. Then you’ll get a web address and browser code.";
+        else if (needsWireless) info="Turn Wireless debugging back on to use your saved cursor access.";
+        else if (needsLocal) info="Enable cursor control to aim with this puck.";
         else if (source==BT_PHONE && puck) info="Paired via Bluetooth. Start the pointer on your phone.";
         else if (source==NETWORK && puck && !online) info="Offline. Open Aura Pointer on the network device.";
-        else if (source==BROWSER) info="Open a private trackpad on your trusted Wi-Fi. The address and code appear here after you start.";
+        else if (source==BROWSER) info=PointerService.browserError.isEmpty()
+                ? "Use a phone, tablet, or laptop on the same trusted Wi-Fi." : PointerService.browserError;
         else if (!active && !PointerService.session.message.isEmpty() && (source==NETWORK || source==PUCK)) info=PointerService.session.message;
         detail.setText(info);
-        String action=mySession ? "Stop pointer" : needsLocal ? "Set up built-in wrist pointer" : source==BT_PHONE && !bluetooth ? "Set up Bluetooth" : other ? "Switch to "+title : "Start pointer";
+        String action;
+        if (source == BROWSER) {
+            if (web) action = "Stop trackpad";
+            else if (needsLocal) action = "Enable cursor control";
+            else if (needsWireless) action = "Turn on Wireless debugging";
+            else action = other ? "Switch to browser trackpad" : "Start trackpad";
+        } else if (mySession) action = "Stop pointer";
+        else if (needsLocal) action = "Set up built-in wrist pointer";
+        else if (source == BT_PHONE && !bluetooth) action = "Set up Bluetooth";
+        else action = other ? "Switch to " + title : "Start pointer";
         run.setText(action);
         run.setVisibility(source==BT_PHONE && puck && !mySession ? View.GONE : View.VISIBLE);
         run.setEnabled(!(source==NETWORK && puck && !online) && afterStop==null);
@@ -388,7 +421,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             if (ControllerProvider.request(peer ? "stop" : "start") && !peer && active) stopService(service);
             return;
         }
-        if (!RemoteTarget.ready(this)) { localSetup(); return; }
+        if (source == BROWSER && !PointerService.browserMode
+                && (!RemoteTarget.ready(this) || PairActivity.wirelessOff(this))) {
+            localSetup(BROWSER_ACCESS);
+            return;
+        }
+        if (source == PUCK && !RemoteTarget.ready(this)) { localSetup(LOCAL); return; }
         if (active) {
             if ((source==BROWSER)!=PointerService.browserMode) afterStop=source;
             stopService(service);
@@ -410,6 +448,12 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         input.registerInputDeviceListener(this,null);
         IntentFilter filter=new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT>=33) registerReceiver(changes,filter,Context.RECEIVER_NOT_EXPORTED); else registerReceiver(changes,filter);
+        if (puck) {
+            try {
+                getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, wirelessChanges);
+                observingWireless = true;
+            } catch (SecurityException unavailable) { /* onResume also refreshes cursor access. */ }
+        }
         updates.onOpen();
     }
     @Override protected void onResume() {
@@ -418,6 +462,13 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         if (!puck) PhoneStandby.screen(this,true);
         showSession(); offerTileAfterPairing();
     }
+    @Override protected void onPostResume() {
+        super.onPostResume();
+        if (startBrowserAfterSetup) {
+            startBrowserAfterSetup = false;
+            if (source == BROWSER && !PointerService.browserMode && RemoteTarget.ready(this)) runSelected();
+        }
+    }
     @Override protected void onPause() {
         resumed=false;
         if (!puck) PhoneStandby.screen(this,false);
@@ -425,6 +476,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         super.onPause();
     }
     @Override protected void onStop() {
+        if (observingWireless) {
+            getContentResolver().unregisterContentObserver(wirelessChanges);
+            observingWireless = false;
+        }
         input.unregisterInputDeviceListener(this); unregisterReceiver(changes); super.onStop();
     }
     @Override protected void onNewIntent(Intent intent) {
@@ -435,6 +490,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         super.onSaveInstanceState(state);
         state.putBoolean("open_pad",openPadWhenReady);
         state.putBoolean("connections",connections);
+        state.putBoolean("start_browser",startBrowserAfterSetup);
         if (afterStop!=null) state.putString("after_stop",afterStop.name());
     }
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -442,7 +498,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
 
     private void offerTileAfterPairing() {
-        if (!AuraHardware.isPuck() || Build.VERSION.SDK_INT < 33 || !hasWindowFocus()) return;
+        if (!puck || source != PUCK || connections || Build.VERSION.SDK_INT < 33 || !hasWindowFocus()) return;
         SharedPreferences prefs = getSharedPreferences("local_pairing", MODE_PRIVATE);
         if (!prefs.getBoolean(WristPointerTile.OFFER_AFTER_PAIRING, false)) return;
         prefs.edit().remove(WristPointerTile.OFFER_AFTER_PAIRING).apply();

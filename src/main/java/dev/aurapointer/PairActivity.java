@@ -26,6 +26,12 @@ import static dev.aurapointer.ConnectionFields.number;
 import static dev.aurapointer.ConnectionFields.port;
 
 public final class PairActivity extends Activity {
+    static final String BROWSER_SETUP = "dev.aurapointer.ENABLE_BROWSER_CURSOR";
+    static final String OFFER_WRIST_TILE = "offer_wrist_tile";
+    private boolean browserSetup;
+    private final SharedPreferences.OnSharedPreferenceChangeListener accessChanged = (prefs, key) -> {
+        if ("paired".equals(key)) finishBrowserSetupIfReady();
+    };
     private LinearLayout columns, systemStep, connectionFields;
     private ConnectionExample pairingExample, connectionExample;
     private LinearLayout pairingForm, manualPort;
@@ -48,13 +54,14 @@ public final class PairActivity extends Activity {
             finish();
             return;
         }
+        browserSetup = BROWSER_SETUP.equals(getIntent().getAction());
         paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundResource(R.color.surface);
         int pad = Math.round(18 * getResources().getDisplayMetrics().density);
         page.setPadding(pad, pad, pad, pad);
-        page.addView(new ScreenHeader(this, "Built-in wrist pointer"));
+        page.addView(new ScreenHeader(this, browserSetup ? "Browser trackpad" : "Cursor control"));
         ScrollView scroll = new ScrollView(this);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout panel = new LinearLayout(this);
@@ -65,7 +72,7 @@ public final class PairActivity extends Activity {
         setContentView(page);
         columns = new LinearLayout(this);
         panel.addView(columns);
-        systemStep = card("Android settings");
+        systemStep = card(browserSetup && !paired ? "Enable cursor control" : "Android settings");
         setupHint = text(systemStep, "", 17);
         setupHint.setPadding(0, 0, 0, dp(12));
         enableDeveloperOptions = button(systemStep, "Enable Developer options", this::openAboutDevice);
@@ -74,8 +81,8 @@ public final class PairActivity extends Activity {
         connectionExample = new ConnectionExample(this, ConnectionExample.Screen.CONNECTION);
         systemStep.addView(pairingExample);
         systemStep.addView(connectionExample);
-        systemStep.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
-        connectionFields = card(paired ? "Connection details" : "Pairing details");
+        if (!browserSetup) systemStep.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
+        connectionFields = card(browserSetup ? "Android pairing code" : paired ? "Connection details" : "Pairing details");
         columns.addView(systemStep);
         columns.addView(connectionFields);
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -103,7 +110,7 @@ public final class PairActivity extends Activity {
         code = number(pairingForm, "Six-digit pairing code", 6, true);
         code.setSaveEnabled(false);
         pair = new Button(this);
-        pair.setText("Pair this puck");
+        pair.setText(browserSetup ? "Enable and start trackpad" : "Enable cursor control");
         pair.setBackgroundResource(R.drawable.control_primary);
         pair.setTextColor(getColor(R.color.deep));
         pair.setOnClickListener(v -> pairNow());
@@ -139,7 +146,7 @@ public final class PairActivity extends Activity {
             }
             finish();
         });
-        if (paired) unpair = PairingAccess.addUnpair(this, connectionFields, null);
+        if (paired && !browserSetup) unpair = PairingAccess.addUnpair(this, connectionFields, null);
         pairingDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_PAIRING, pairPort);
         connectDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT, connectPort);
     }
@@ -185,6 +192,21 @@ public final class PairActivity extends Activity {
         }
     }
 
+    static boolean wirelessOff(Activity activity) {
+        try {
+            return Settings.Global.getInt(activity.getContentResolver(), "adb_wifi_enabled", -1) == 0;
+        } catch (SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private void finishBrowserSetupIfReady() {
+        if (browserSetup && !isFinishing() && !isDestroyed() && RemoteTarget.ready(this) && !wirelessOff(this)) {
+            setResult(RESULT_OK);
+            finish();
+        }
+    }
+
     private void refreshSetup() {
         int enabled = developerOptions(this);
         // The Android 14 Aura exposes this setting. Newer versions can return 0 to third-party apps.
@@ -195,14 +217,21 @@ public final class PairActivity extends Activity {
         pairingExample.setVisibility(knownOff && !paired ? View.GONE : pairingForm.getVisibility());
         connectionExample.setVisibility(knownOff && !paired ? View.GONE : manualPort.getVisibility());
         connectionFields.setVisibility(knownOff && !paired ? View.GONE : View.VISIBLE);
+        if (browserSetup && paired) {
+            connectionFields.setVisibility(View.GONE);
+            connectionExample.setVisibility(View.GONE);
+            pairingExample.setVisibility(View.GONE);
+        }
         arrangeCards(((View) columns.getParent()).getWidth());
         if (on) {
-            setupHint.setText(paired ? "Turn on Wireless debugging to use your saved pairing."
+            setupHint.setText(paired ? "Turn on Wireless debugging to use your saved cursor access."
+                    : browserSetup ? "On this puck, turn on Wireless debugging. Tap Pair device with pairing code and enter the values here. The trackpad will open when you finish."
                     : "Turn on Wireless debugging on this puck.");
         } else {
             setupHint.setText(knownOff ? "In About this device, tap Build number seven times. Confirm your screen lock if asked, then return here."
                     : "If Developer options is hidden, tap Build number seven times in About this device. If it’s already enabled, open Wireless debugging.");
         }
+        finishBrowserSetupIfReady();
     }
 
     private void openAboutDevice() {
@@ -260,11 +289,14 @@ public final class PairActivity extends Activity {
             getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
                     false, developerOptionsObserver);
             observingDeveloperOptions = true;
+            if (browserSetup) getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"),
+                    false, developerOptionsObserver);
         } catch (SecurityException unavailable) {
             // The page also checks the available state when the user returns from Settings.
         }
         pairingDiscovery.start();
         connectDiscovery.start();
+        if (browserSetup) getSharedPreferences("local_pairing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(accessChanged);
     }
 
     @Override protected void onResume() {
@@ -273,6 +305,7 @@ public final class PairActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        if (browserSetup) getSharedPreferences("local_pairing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(accessChanged);
         if (observingDeveloperOptions) {
             getContentResolver().unregisterContentObserver(developerOptionsObserver);
             observingDeveloperOptions = false;
@@ -292,11 +325,12 @@ public final class PairActivity extends Activity {
         if (unpair != null) unpair.setEnabled(false);
         String portText = connectPort.getText().toString();
         int connectionPort = portText.isEmpty() ? 0 : port(connectPort);
-        status.setText("Pairing with this puck…");
+        status.setText(browserSetup ? "Enabling cursor control…" : "Pairing with this puck…");
         new Thread(() -> {
             boolean paired = false;
             try {
-                paired = PairingAccess.pairPuck(getApplicationContext(), port, pin, connectionPort);
+                paired = PairingAccess.pairPuck(getApplicationContext(), port, pin, connectionPort,
+                        getIntent().getBooleanExtra(OFFER_WRIST_TILE, !browserSetup));
             } catch (Exception e) {
                 android.util.Log.w("AuraPair", "Pairing failed (" + e.getClass().getSimpleName() + ")");
             }
@@ -314,14 +348,6 @@ public final class PairActivity extends Activity {
                 }
             });
         }, "Pair Aura Pointer").start();
-    }
-
-    static void recordPairing(SharedPreferences prefs) {
-        SharedPreferences.Editor edit = prefs.edit().putBoolean("paired", true);
-        if (!prefs.getBoolean("paired", false) && Build.VERSION.SDK_INT >= 33) {
-            edit.putBoolean(WristPointerTile.OFFER_AFTER_PAIRING, true);
-        }
-        edit.apply();
     }
 
     private TextView text(LinearLayout panel, String value, int size) {

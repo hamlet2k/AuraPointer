@@ -13,12 +13,16 @@ final class PairingAccess {
     private PairingAccess() {}
 
     // Pairing and forgetting change both the credentials and the saved connection.
-    static synchronized boolean pairPuck(Context context, int port, String code, int connectionPort) throws Exception {
+    static synchronized boolean pairPuck(Context context, int port, String code, int connectionPort,
+                                         boolean offerWristTile) throws Exception {
         try (PuckConnection connection = new PuckConnection()) {
             if (!connection.pair(port, code)) return false;
             SharedPreferences prefs = context.getSharedPreferences("local_pairing", 0);
-            PairActivity.recordPairing(prefs);
-            if (connectionPort > 0) prefs.edit().putInt("port", connectionPort).apply();
+            SharedPreferences.Editor edit = prefs.edit().putBoolean("paired", true);
+            if (connectionPort > 0) edit.putInt("port", connectionPort);
+            if (offerWristTile && !prefs.getBoolean("paired", false) && android.os.Build.VERSION.SDK_INT >= 33)
+                edit.putBoolean(WristPointerTile.OFFER_AFTER_PAIRING, true);
+            edit.apply();
             return true;
         }
     }
@@ -66,7 +70,7 @@ final class PairingAccess {
         parent.addView(button, -2, -2);
         button.setOnClickListener(v -> new AlertDialog.Builder(activity)
                 .setTitle(target == null ? "Unpair this puck?" : "Unpair Aura at " + target.address + "?")
-                .setMessage("This stops tracking from " + (target == null ? "this puck" : "this phone") + ". You’ll need a new pairing code to use it again. "
+                .setMessage((target == null ? "This removes cursor access for both the browser trackpad and puck wrist tracking." : "This stops tracking from this phone.") + " You’ll need a new Android pairing code to use it again. "
                         + "To remove the Android entry as well, open Wireless debugging on the puck, select this controller under Paired devices, and tap Forget.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Unpair", (dialog, which) -> unpair(activity, button, target)).show());

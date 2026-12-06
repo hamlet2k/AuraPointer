@@ -70,7 +70,9 @@ final class BrowserPadServer extends NanoHTTPD {
     }
 
     synchronized String details() {
-        return "http://" + address + ":" + getListeningPort() + (token == null ? "\nPairing code  " + pin : "\nBrowser connected");
+        String url = "http://" + address + ":" + getListeningPort();
+        return token == null ? "Open this address on a device on the same Wi-Fi\n" + url + "\nBrowser code  " + pin
+                : "Browser connected\n" + url;
     }
     private void newCode() {
         pin = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));

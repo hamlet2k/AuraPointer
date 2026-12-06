@@ -13,5 +13,5 @@ button{background:#8ae7ca;color:#092720;border:0;font-weight:650;cursor:pointer}
 #pad span{pointer-events:none}#status{font-size:14px;min-height:1.4em;margin:6px 0}.actions{touch-action:manipulation}[hidden]{display:none!important}
 </style></head><body><main><header><h1>Aura Pointer</h1><button id="leave" class="quiet" hidden>Disconnect</button></header>
 <p id="status" role="status"></p>
-<section id="entry"><form id="pair"><h2>Browser trackpad</h2><p>Enter the code shown on your Aura puck.</p><label for="code">Pairing code</label><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required><button>Connect</button></form></section>
+<section id="entry"><form id="pair"><h2>Browser trackpad</h2><p>Enter the browser code shown on your Aura puck.</p><label for="code">Browser code</label><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required><button>Connect</button></form></section>
 <section id="controls" hidden><div id="pad" tabindex="0" aria-label="Aura trackpad"><span>Trackpad</span></div><div class="actions"><button id="left">Left click</button><button id="right">Right click</button></div><p>Slide to move. Tap to click. Hold, then move to drag. Scroll with two fingers or a mouse wheel.</p></section></main><script src="/pad.js"></script></body></html>

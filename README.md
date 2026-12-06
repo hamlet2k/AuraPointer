@@ -7,7 +7,7 @@ Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim
 ## Install and use
 
 1. Download the latest APK on the puck, open it from Downloads, and approve installation. The [first-install guide](https://aura-pointer.vercel.app/#install-prompts) explains the browser warning, source permission and Play Protect scan.
-2. Connect to Wi-Fi and open **Connections → Set up built-in wrist pointer**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
+2. Connect to Wi-Fi and open **Connections → Enable cursor control**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
 3. Choose **Start pointer**. You can then leave the settings window. After rebooting, enable Wireless debugging if needed and start the pointer again. Android normally retains pairing.
 
 After the first pairing, choose **Add tile** in Android’s Quick Settings prompt. If you skip it, **Add to Quick Settings** remains available in Aura Pointer. Open Quick Settings from any XR window and tap **Aura Pointer** to turn tracking off or on. The second line shows **Wrist control on** or **Wrist control off**. The puck’s touchpad still works while wrist tracking is off. You can also add or move the tile using the Quick Settings editor.
@@ -58,10 +58,10 @@ The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to
 
 ### Use a browser as a trackpad
 
-1. On the puck, set up its built-in wrist pointer once and enable Wireless debugging. Open **Connections → Add connection → Browser trackpad**.
-2. In **Pointer**, choose **Start pointer**. The puck displays a local web address and a six-digit pairing code.
+1. On the puck, open **Pointer → Browser trackpad**. If you see **Enable cursor control**, follow the Android Wireless debugging step shown there. Completing it starts the trackpad automatically.
+2. If the puck already has cursor access, tap **Start trackpad**. After a reboot, you may need to turn Wireless debugging back on. The puck displays a web address and a six-digit **browser code**.
 3. Open that address in a browser on the same trusted Wi-Fi and enter the code. The browser needs no APK or Bluetooth pairing. Slide to move, tap to click, hold and slide to drag, and scroll with two fingers or a mouse wheel. Left- and right-click buttons are also available.
-4. **Disconnect** releases the browser and generates a new code. **Stop pointer** on the puck closes the host. A browser session uses local HTTP, accepts one controller at a time, and ends if the puck leaves its Wi-Fi network.
+4. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A browser session uses local HTTP, accepts one controller at a time, and ends if the puck leaves its Wi-Fi network.
 
 ## Build and release
 

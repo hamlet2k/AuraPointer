@@ -18,12 +18,14 @@ final class BrowserServerCheck {
         Bundle result = new Bundle();
         try {
             server.start(2000, true);
+            require(server.details().matches("(?s).*\\nBrowser code  [0-9]{6}"), "browser invitation");
             String code = server.details().substring(server.details().length()-6);
             String origin = "http://127.0.0.1:"+server.getListeningPort();
             String pair = "X-Aura-Code: "+code+"\r\n";
             require(post(server,"/pair","http://example.invalid",pair).startsWith("403"),"cross-origin pairing");
             String ok = post(server,"/pair",origin,pair);
             require(ok.startsWith("200"),"pair");
+            require(server.details().startsWith("Browser connected") && !server.details().contains("Browser code"), "connected status");
             String auth = "Authorization: Bearer "+ok.substring(4)+"\r\n";
             require(post(server,"/pair",origin,pair).startsWith("409"),"second controller");
             String move = "X-Aura-Sequence: 1\r\nX-Aura-Input: 1,12,-4,0;0,0,0,1\r\n";
@@ -33,6 +35,7 @@ final class BrowserServerCheck {
             require(post(server,"/input",origin,auth+move).startsWith("200") && reports.size()==2,"motion and scroll");
             require(post(server,"/input",origin,auth+move).startsWith("409") && reports.size()==2,"duplicate input");
             require(post(server,"/leave",origin,auth).startsWith("200") && reports.get(2).equals("0,0,0,0"),"button release");
+            require(server.details().matches("(?s).*\\nBrowser code  [0-9]{6}"), "next browser invitation");
             require(post(server,"/input",origin,auth+move).startsWith("401"),"revoked browser session");
             result.putString("browser","Pairing, origin, exclusive session, input validation, scrolling, release and revocation passed");
             test.finish(Activity.RESULT_OK,result);
