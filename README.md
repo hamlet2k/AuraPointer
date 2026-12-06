@@ -7,7 +7,7 @@ Aura Pointer lets you control XREAL Aura windows with the puck, an Android phone
 ## Set up the built-in puck pointer
 
 1. Download the latest APK on the puck, open it from Downloads, and approve installation. The [first-install guide](https://aura-pointer.vercel.app/#install-prompts) explains the browser warning, source permission and Play Protect scan.
-2. Connect to Wi-Fi and choose **Pointers → Aura puck → Set up built-in wrist pointer**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
+2. Connect to Wi-Fi and choose **Pointer → Aura puck → Set up built-in wrist pointer**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
 3. Choose **Start pointer**. You can then leave the settings window. After rebooting, enable Wireless debugging if needed and start the pointer again. Android normally retains pairing.
 
 After the first pairing, choose **Add tile** in Android’s Quick Settings prompt, or choose **Add to Quick Settings** in Aura Pointer later. On the puck, the tile shows which controller is running, or a count when several sessions are running. Tap the lit tile to stop all Aura Pointer sessions. The puck’s built-in touchpad still works. For Bluetooth status and stop, install 0.40 or later on both devices and allow Nearby devices on the puck.
@@ -18,7 +18,7 @@ Starting in 0.10, **Flip to pause or resume** is on by default. With wrist contr
 
 **Stabilization** controls how much small wrist motion the pointer filters. It starts at **Balanced**. Try **Strong** if tapping nudges the cursor, **Light** for more immediate fine aiming, or **Off** for the original response. Changes take effect while tracking.
 
-The main screen and **Test pointer settings** share the same controls. In 0.41, you can tap **−** or **+** for one step or drag a slider to preview a value. The pointer keeps its current tuning until you release the slider. For puck control, **Reset to defaults** in 0.42 restores pointer speed to 2.75×, acceleration to 0% and stabilization to Balanced.
+The main screen and **Test pointer settings** share the same controls. Tap **−** or **+** for one step or drag a slider to preview a value. The pointer keeps its current tuning until you release the slider. For puck control, **Reset to defaults** restores pointer speed to 2.75×, acceleration to 0% and stabilization to Balanced.
 
 From 0.6, opening Aura Pointer checks for a published update at most once every six hours after a successful check. Choose **Check for updates** to check immediately. If an update is available, tap **Download**, then open the downloaded APK and approve the update. For 0.5 and earlier, use the website’s download button. Installing over the existing copy keeps pairing and settings. [Full setup and connection guide](distribution/Standalone.md)
 
@@ -56,13 +56,13 @@ Bluetooth is the default on phones. To use an Android device as a Wi-Fi trackpad
 
 On the phone, **Pointer settings → Reverse scroll direction** flips both scroll axes for Bluetooth and Wi-Fi. While Wi-Fi tracking is active, you can also change that phone setting from the Wi-Fi pointer panel on the puck. Bluetooth tuning lives on the phone. For the puck’s physical touchpad, use **Pointer → Aura system speeds → Reverse scroll direction**, then **Save on Aura**.
 
-The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to both native phone connections. The settings icon on the trackpad opens the same controls during a session. **Bluetooth scroll speed** applies to the phone’s Bluetooth gestures. **Aura system speeds** over Wi-Fi changes the receiver’s system settings.
+The phone’s pointer speed, acceleration, stabilization and thumb speed apply to both native phone connections. The phone starts at 1.75× pointer speed and 0% acceleration. The settings icon on the trackpad opens the same controls during a session. **Bluetooth scroll speed** applies to the phone’s Bluetooth gestures. **Aura system speeds** over Wi-Fi changes the receiver’s system settings.
 
 ### Use a browser as a trackpad
 
-On the puck, **Pointers** shows the status of each controller. Tap a row to view its controls. A green **Active** dot follows the live session even while another row is open. For Bluetooth, install 0.40 or later on both devices and allow **Nearby devices** on the puck. A paired phone appears automatically when its trackpad connects. **Connected** means Android recognizes the phone input and the app is waiting for tracking status.
+On the puck, the **Pointer** tab shows the status of each controller. Tap a row to view its controls. A green **Active** dot follows the live session even while another row is open. For Bluetooth, install 0.40 or later on both devices and allow **Nearby devices** on the puck. A paired phone appears automatically when its trackpad connects. **Connected** means Android recognizes the phone input and the app is waiting for tracking status.
 
-On an Android phone running Aura Pointer, **Pointer → Pointers** lists the saved Bluetooth and Wi-Fi controllers and nearby browser trackpads. Choose **Browser trackpad → Open browser trackpad** to open the puck’s address in your browser. The phone can discover a configured trackpad while Aura Pointer is open on the puck or the trackpad is running. Start it on the puck before opening the link. If discovery is unavailable, use **Connections → Add connection → Browser trackpad** and enter the address displayed on the puck. Removing this shortcut on the phone only removes its local entry.
+On an Android phone running Aura Pointer, the connection selector on the **Pointer** tab lists the saved Bluetooth and Wi-Fi controllers and nearby browser trackpads. Choose **Browser trackpad → Open browser trackpad** to open the puck’s address in your browser. The phone can discover a configured trackpad while Aura Pointer is open on the puck or the trackpad is running. Start it on the puck before opening the link. If discovery is unavailable, use **Connections → Add connection → Browser trackpad** and enter the address displayed on the puck. Removing this shortcut on the phone only removes its local entry.
 
 1. On the puck, open **Connections → Add connection → Browser trackpad**. This adds a saved connection and opens its Pointer panel. If you see **Enable cursor control**, follow the Android Wireless debugging step shown there. Completing it starts the trackpad automatically.
 2. If the puck already has cursor access, tap **Start trackpad**. After a reboot, you may need to turn Wireless debugging back on. The puck displays a web address and a six-digit **browser code**.
@@ -70,7 +70,7 @@ On an Android phone running Aura Pointer, **Pointer → Pointers** lists the sav
 4. Along the bottom of the pad are Recenter, Keyboard and Use hands. To type, click a field on the Aura and tap Keyboard. For accented characters or emoji, enable **Use the Aura clipboard** in Pointer settings. Tap the hand to pause and tap the center to resume. Back, Home and Recent apps sit below the pad. The side arrows give access to Quick Settings and Recent apps.
 5. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A brief interruption can recover automatically. After 45 seconds without contact, enter the current code.
 
-Under **Connections**, each saved controller has a **Remove** action. Removing it also clears its entry from **Pointers**. Add it again to use it in Aura Pointer. Removing Browser trackpad clears its saved HTTPS choice. Shared puck cursor access and Android Bluetooth pairing are managed separately.
+Under **Connections**, each saved controller has a **Remove** action. Removing it also clears its entry from the **Pointer** tab. Add it again to use it in Aura Pointer. Removing Browser trackpad clears its saved HTTPS choice. Shared puck cursor access and Android Bluetooth pairing are managed separately.
 
 You can bookmark the address. The browser trackpad uses port **8765** every time it starts. If the router gives the puck a different IP address, open the new address shown on the puck and update the bookmark. Each session still has its own browser code.
 

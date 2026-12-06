@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102726">
-  <meta name="description" content="Use an Android phone as a Bluetooth mouse and keyboard for XREAL Aura, open a trackpad in a tablet browser, or point with your Aura puck. Download Aura Pointer 0.40 and choose your setup.">
+  <meta name="description" content="Use an Android phone as a Bluetooth mouse and keyboard for XREAL Aura, open a trackpad in a tablet browser, or point with your Aura puck. Download Aura Pointer 0.42 and choose your setup.">
   <title>Aura Pointer for XREAL Aura</title>
   <link rel="icon" type="image/png" href="./aura-mark.png">
   <link rel="stylesheet" href="./style.css">
@@ -28,7 +28,7 @@
         <h1 id="intro">Point with your<br><em>puck or phone.</em></h1>
         <p class="lede">Aim across XR windows with your puck, point and type from an Android phone over Bluetooth, or turn a tablet browser into a trackpad.</p>
         <a class="primary" href="https://github.com/hamlet2k/AuraPointer/releases/latest/download/AuraPointer.apk">Download latest APK</a>
-        <p class="access">Version 0.40 · One APK for the puck and Android phones. <a href="#changes">What’s new</a></p>
+        <p class="access">Version 0.42 · One APK for the puck and Android phones. <a href="#changes">What’s new</a></p>
       </div>
       <figure class="video-demo" id="demo">
         <div class="video-frame">
@@ -42,11 +42,11 @@
       </figure>
     </section>
     <section class="setup" id="changes" aria-labelledby="changes-heading">
-      <h2 id="changes-heading">What’s new in 0.40</h2>
+      <h2 id="changes-heading">What’s new in 0.42</h2>
       <div class="feature-grid">
-        <article><h3><a href="#phone">Point and type over Bluetooth</a></h3><p>Your Android phone can act as the Aura’s mouse, trackpad and keyboard with Wireless debugging turned off.</p></article>
-        <article><h3><a href="#browser">Open a trackpad in a browser</a></h3><p>The puck gives you a local web address and a code. Open it on a phone, tablet or laptop on the same Wi-Fi.</p></article>
-        <article><h3><a href="#controls">See what’s tracking</a></h3><p>The puck lists each controller’s status. Its Quick Settings tile shows which pointer is running and stops all active sessions in one tap.</p></article>
+        <article><h3><a href="#controls">Set your wrist speed</a></h3><p>Acceleration starts at 0%. The same wrist turn moves the cursor the same distance whether you turn slowly or quickly. Pointer speed starts at 2.75× on the puck and 1.75× on the phone. Your saved adjustments carry over.</p></article>
+        <article><h3><a href="#aiming-heading">Fine-tune one step at a time</a></h3><p>Tap − or + for a small adjustment. When you drag a slider, tracking keeps its current speed until you release it. The redesigned Pointer screen keeps the selected controller and its settings together.</p></article>
+        <article><h3><a href="#setup">Reconnect from the Pointer screen</a></h3><p>Paired means the puck remembers this app. If a start fails, you can open Wireless debugging and retry from the same screen.</p></article>
       </div>
     </section>
     <section class="gestures" id="gestures" aria-labelledby="gestures-heading">
@@ -76,7 +76,7 @@
     <section class="setup" id="phone" aria-labelledby="phone-heading">
       <div class="section-title">
         <h2 id="phone-heading">Use your Android phone over Bluetooth</h2>
-        <p>Install Aura Pointer on a phone that supports Bluetooth mouse and keyboard mode. A rotation sensor enables wrist aiming. Developer options and Wireless debugging can stay off. Install 0.40 on the puck as well to see phone tracking status and stop it from Quick Settings.</p>
+        <p>Install Aura Pointer on a phone that supports Bluetooth mouse and keyboard mode. A rotation sensor enables wrist aiming. Developer options and Wireless debugging can stay off. Install the current version on the puck as well to see phone tracking status and stop it from Quick Settings.</p>
       </div>
       <ol class="pair-steps">
         <li><h3>Make the phone discoverable</h3><p>On the phone, open <strong>Connections → Add connection → Aura puck · Bluetooth</strong>. Allow <strong>Nearby devices</strong> and choose <strong>Make phone discoverable</strong>.</p></li>
@@ -115,9 +115,9 @@
       <details><summary>Enable wrist aiming in a browser</summary><p>Touch controls work over local HTTP. For sensor-based aiming, configure <strong>Browser HTTPS</strong> with a certificate the controlling device trusts, open the HTTPS address, then choose <strong>Pointer settings → Enable wrist aiming</strong> and allow motion access. This requires a browser and a device with motion sensors. <a href="https://github.com/hamlet2k/AuraPointer#use-a-browser-as-a-trackpad">Full HTTPS setup</a>.</p></details>
     </section>
     <section class="setup" id="controls" aria-labelledby="controls-heading">
-      <div class="section-title"><h2 id="controls-heading">Where to change pointer settings</h2><p>On the puck, tap a row in <strong>Pointers</strong> to see its details. The status beside each controller tells you which one is tracking. Use <strong>Connections</strong> to add or remove a controller.</p></div>
+      <div class="section-title"><h2 id="controls-heading">Where to change pointer settings</h2><p>On the puck’s <strong>Pointer</strong> tab, choose a controller to see its details. The status beside each controller tells you which one is tracking. Use <strong>Connections</strong> to add or remove a controller.</p></div>
       <dl class="settings-map">
-        <dt>Aura puck</dt><dd>Tune wrist sensitivity, acceleration and stabilization on the puck. For its built-in touchpad, change <strong>Reverse scroll direction</strong> under <strong>Aura system speeds</strong> and choose <strong>Save on Aura</strong>.</dd>
+        <dt>Aura puck</dt><dd>Adjust <strong>Pointer speed</strong> to change how far the cursor travels per wrist turn. <strong>Acceleration</strong> adds extra distance on quick turns. <strong>Stabilization</strong> filters small movements. For its built-in touchpad, change <strong>Reverse scroll direction</strong> under <strong>Aura system speeds</strong> and choose <strong>Save on Aura</strong>.</dd>
         <dt>Bluetooth phone</dt><dd>Open <strong>Pointer settings</strong> on the phone for wrist tuning, thumb speed, Bluetooth scroll speed and reverse scrolling. The puck shows the phone’s tracking status.</dd>
         <dt>Wi-Fi device</dt><dd>Adjust wrist tuning, thumb speed and reverse scrolling on the Android controller or in its panel on the puck while it’s tracking. The changes sync. Bluetooth and Wi-Fi share the same phone’s reverse-scroll preference.</dd>
         <dt>Browser trackpad</dt><dd>Open <strong>Pointer settings</strong> in the browser. Thumb speed starts at <strong>3.5×</strong> and scroll speed at <strong>1×</strong>. The browser remembers speed and scroll direction for that address.</dd>
@@ -127,11 +127,11 @@
       <div class="section-title"><h2 id="setup-heading">Point with the Aura puck</h2><p>Use the puck’s rotation sensors to aim and its built-in touchpad to click. This mode uses a one-time local pairing and requires Wireless debugging to be on.</p></div>
       <ol>
         <li><h3>Install the APK</h3><p>Choose <strong>Download latest APK</strong> in the puck’s browser. Open <strong>AuraPointer.apk</strong> from Downloads. <a href="#install-prompts">See the first-install prompts below.</a></p></li>
-        <li id="developer-options"><h3>Enable Developer options</h3><p>Connect the puck to Wi-Fi. In Aura Pointer, choose the puck under <strong>Pointers</strong> and tap <strong>Set up built-in wrist pointer</strong>. If you see <strong>Enable Developer options</strong>, tap it to open About this device. Tap <strong>Build number</strong> seven times, confirm your screen lock if asked, and return to Aura Pointer. If you see <strong>Open Wireless debugging</strong> already, continue to pairing.</p></li>
+        <li id="developer-options"><h3>Enable Developer options</h3><p>Connect the puck to Wi-Fi. In Aura Pointer, choose the puck on the <strong>Pointer</strong> tab and tap <strong>Set up built-in wrist pointer</strong>. If you see <strong>Enable Developer options</strong>, tap it to open About this device. Tap <strong>Build number</strong> seven times, confirm your screen lock if asked, and return to Aura Pointer. If you see <strong>Open Wireless debugging</strong> already, continue to pairing.</p></li>
         <li><h3>Pair this puck</h3><p>Choose <strong>Open Wireless debugging</strong>, turn it on, then tap <strong>Pair device with pairing code</strong>. Keep that dialog open. Enter the digits after the colon in <strong>IP address &amp; Port</strong> and the six-digit <strong>Wi-Fi pairing code</strong> in Aura Pointer. Tap <strong>Pair this puck</strong>.</p>
           <figure class="pairing-example"><img src="./media/pairing-dialog-example.webp" width="864" height="576" loading="lazy" alt="Pair with device dialog with example code 123456 and the pairing port 37123 highlighted after the colon."><figcaption>Example · Use your puck’s values.</figcaption></figure>
           <p>The port on the main Wireless debugging screen is the <strong>connection port</strong>, used after pairing.</p></li>
-        <li><h3>Start pointing</h3><p>Choose <strong>Start pointer</strong>. Hold the puck touchpad-up and turn your wrist. Open other XR windows freely. Return here to tune sensitivity, adjust acceleration, or stop.</p></li>
+        <li><h3>Start pointing</h3><p>Choose <strong>Start pointer</strong>. Hold the puck touchpad-up and turn your wrist. Open other XR windows freely. Return here to adjust pointer speed or stop tracking.</p></li>
       </ol>
       <section class="install-help" id="install-prompts" aria-labelledby="install-heading">
         <h3 id="install-heading">Prompts you may see during installation</h3>
@@ -144,7 +144,7 @@
       <section class="aiming-tips" aria-labelledby="aiming-heading">
         <h3 id="aiming-heading">Tune the pointer</h3>
         <p><strong>Steady a tap.</strong> Stabilization starts at Balanced. If the cursor shifts as you tap, try Strong in Aura Pointer. Choose Light for finer wrist movement or Off for the original response.</p>
-        <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. For puck control, <strong>Reset to defaults</strong> restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.</p>
+        <p><strong>Try your settings.</strong> Choose <strong>Test pointer settings</strong> in Aura Pointer. Adjust the sliders and hold the cursor inside a ring to score. The number in the next ring shows your total. For puck control, <strong>Reset to defaults</strong> restores pointer speed to 2.75×, acceleration to 0% and stabilization to Balanced.</p>
         <details class="ring-demo">
           <summary>Try the interactive aiming demo</summary>
           <figure>
@@ -159,7 +159,7 @@
         </details>
       </section>
       <details><summary>How do I stop pointing from another app?</summary><p>Choose <strong>Add to Quick Settings</strong> in Aura Pointer to pin its tile. The puck’s tile names the running pointer or shows the number of sessions. Tap it once to stop them all. The puck’s touchpad remains available. For Bluetooth status and stop, update both devices and allow Nearby devices on the puck.</p></details>
-      <details><summary>What happens after a restart?</summary><p>The puck usually remembers your pairing. If Wireless debugging turned off, open Android’s <strong>Developer options → Wireless debugging</strong> and turn it back on for puck, browser or Wi-Fi control. Choose the controller you want to start. For Bluetooth, open the trackpad on your paired phone.</p></details>
+      <details><summary>What happens after a restart?</summary><p>The puck usually remembers your pairing. For the built-in pointer, tap <strong>Open Wireless debugging</strong> on the Pointer screen if debugging turned off. Turn it back on, return to the app and start tracking. After a failed connection, tap <strong>Retry connection</strong>. Browser and Wi-Fi control also need Wireless debugging on the puck. Choose the controller you want to start. For Bluetooth, open the trackpad on your paired phone.</p></details>
       <details><summary>How do I update?</summary><p>From version 0.6, Aura Pointer checks GitHub when you open it and remembers a successful check for six hours. Choose <strong>Check for updates</strong> to check immediately. When a newer release is available, tap its <strong>Download</strong> button, open the APK from Downloads, and approve the update. If you have 0.5 or earlier, use this page’s download button first. Installing over your current copy keeps your settings and pairing.</p></details>
     </section>
   </main>

@@ -19,7 +19,7 @@ To remove a saved connection, choose **Unpair this puck** on the puck or **Unpai
 
 After the first pairing, Android offers to add **Aura Pointer** to Quick Settings. Choose **Add tile** to pin it, or select **Add to Quick Settings** in Aura Pointer later. On the puck the tile names the running controller or shows a count when several are running. Tap it to stop all Aura Pointer sessions. A paused session stays listed until you stop it. To use Bluetooth status and stop, update both devices and allow Nearby devices on the puck.
 
-Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change sensitivity or acceleration or select **Stop pointer**.
+Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change pointer speed or acceleration or select **Stop pointer**.
 
 The puck's Wireless debugging connection must remain available. In 0.42, **Paired** means the puck remembers Aura Pointer. If Wireless debugging is off, tap **Open Wireless debugging** on the Pointer screen. After a failed start, the same screen offers **Retry connection**. Repeat pairing if Android has forgotten the app. Each installation creates its own identity in Android Keystore. You can revoke it from the Wireless debugging list of paired devices.
 
@@ -29,7 +29,7 @@ In 0.10, **Flip to pause or resume** is on by default. From touchpad-up, roll th
 
 If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Balanced** is the default. **Light** follows smaller wrist turns, and **Off** restores the original wrist response. The control affects wrist movement only.
 
-On the puck, choose **Test pointer settings** to tune all three settings while aiming at the rings. In 0.41, tap **−** or **+** for a single step, or drag a slider and release it to apply the value. Both screens share your saved settings. **Reset to defaults** in 0.42 restores the puck’s 2.75× pointer speed, 0% acceleration and Balanced stabilization. System speed changes still require **Save on Aura**.
+On the puck, choose **Test pointer settings** to tune all three settings while aiming at the rings. Tap **−** or **+** for a single step, or drag a slider and release it to apply the value. Both screens share your saved settings. **Reset to defaults** restores the puck’s 2.75× pointer speed, 0% acceleration and Balanced stabilization. System speed changes still require **Save on Aura**.
 
 If the pointer moves farther on the outward turn than on the return, try **Acceleration** at **0%** and repeat the same motion. Acceleration gives faster turns more distance. To keep a window under the pointer while scrolling its contents, flip to pause wrist movement and use the puck’s touchpad. Flip again when you want to aim.
 
