@@ -234,6 +234,23 @@ final class PuckConnection implements AutoCloseable {
             throw new IOException("Keyboard input was interrupted");
     }
 
+    static final String PUCK_REVERSE = "puck_scroll_direction_inverted";
+
+    Boolean puckScrollReversed() throws Exception {
+        String value = readCommand("settings --user current get system " + PUCK_REVERSE);
+        if ("null".equals(value))
+            value = readCommand("cmd overlay lookup com.android.settings com.android.settings:bool/def_" + PUCK_REVERSE);
+        if ("0".equals(value) || "false".equals(value)) return false;
+        if ("1".equals(value) || "true".equals(value)) return true;
+        return null;
+    }
+
+    void setPuckScrollReversed(boolean reverse) throws Exception {
+        String response = readCommand("settings --user current put system " + PUCK_REVERSE + (reverse ? " 1" : " 0"));
+        if (!response.isEmpty() || !Boolean.valueOf(reverse).equals(puckScrollReversed()))
+            throw new IOException("Could not save scroll direction");
+    }
+
     enum Speed {
         PUCK_THUMB("puck_pointer_speed_level"), PUCK_SCROLL("puck_scroll_speed_level"), MOUSE_SCROLL("mouse_scrolling_speed");
         final String key;

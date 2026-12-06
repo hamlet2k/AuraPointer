@@ -235,11 +235,11 @@ final class BrowserPadServer extends NanoHTTPD {
             if (reports == null || reports.length() > 1024) return reply(BAD_REQUEST,"Invalid input");
             String[] lines = reports.isEmpty() ? new String[0] : reports.split(";", -1);
             if (lines.length > 32) return reply(BAD_REQUEST, "Too many reports");
-            int[][] frames = new int[lines.length][4];
+            int[][] frames = new int[lines.length][5];
             for (int i = 0; i < lines.length; i++) {
                 String[] values = lines[i].split(",", -1);
-                if (values.length != 4) return reply(BAD_REQUEST, "Invalid report");
-                for (int k = 0; k < 4; k++) {
+                if (values.length != 4 && values.length != 5) return reply(BAD_REQUEST, "Invalid report");
+                for (int k = 0; k < values.length; k++) {
                     int value = Integer.parseInt(values[k]);
                     if (k == 0 ? value < 0 || value > 3 : value < -127 || value > 127)
                         return reply(BAD_REQUEST, "Out of range");
@@ -250,7 +250,7 @@ final class BrowserPadServer extends NanoHTTPD {
             lastSequence = sequence;
             for (int[] f : frames) {
                 pressed = f[0];
-                mouse.send(f[0], f[1], f[2], f[3]);
+                mouse.send(f[0], f[1], f[2], f[3], f[4]);
             }
             return reply(OK,"");
         } catch (NumberFormatException invalid) { return reply(BAD_REQUEST,"Invalid number"); }

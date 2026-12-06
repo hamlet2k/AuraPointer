@@ -397,7 +397,7 @@ final class BluetoothController {
         Link active = new Link(hid, device);
         link = active;
         active.controls.start();
-        mouse = new PhoneMouse(main, (buttons, x, y, wheel) -> BluetoothReports.mouse(active::send, buttons, x, y, wheel));
+        mouse = new PhoneMouse(main, (buttons, x, y, wheel, pan) -> BluetoothReports.mouse(active::send, buttons, x, y, wheel, pan));
         motion = new WristMotion(new PointerSettings(page), mouse::aim, value -> { paused = value; page.refresh(); });
         hands = resumeHands;
         mouse.setMuted(hands);
@@ -413,7 +413,7 @@ final class BluetoothController {
         if (!wrist) Toast.makeText(page, "Rotation sensor unavailable. Use the trackpad and keyboard.", Toast.LENGTH_LONG).show();
     }
 
-    void pad(int buttons, int x, int y, int wheel) { if (mouse != null) mouse.send(buttons, x, y, wheel); }
+    void pad(int buttons, int x, int y, int wheel, int pan) { if (mouse != null) mouse.send(buttons, x, y, wheel, pan); }
     boolean zoomKeys() { return zoomKeys; }
     void setZoomKeys(boolean enabled) {
         pinch(0);
@@ -610,7 +610,7 @@ final class BluetoothController {
         synchronized byte[] report(byte type, byte id) {
             if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && id == BluetoothReports.KEYBOARD) return new byte[]{leds};
             if (type != BluetoothHidDevice.REPORT_TYPE_INPUT) return null;
-            if (id == BluetoothReports.MOUSE) return new byte[]{buttons, 0, 0, 0};
+            if (id == BluetoothReports.MOUSE) return new byte[]{buttons, 0, 0, 0, 0};
             if (id == BluetoothReports.KEYBOARD) return keys;
             if (id == BluetoothReports.TOUCHPAD) return contact;
             return id == BluetoothReports.NAVIGATION ? nav : null;
@@ -630,7 +630,7 @@ final class BluetoothController {
             try {
                 profile.sendReport(host, BluetoothReports.KEYBOARD, new byte[8]);
                 profile.sendReport(host, BluetoothReports.NAVIGATION, new byte[1]);
-                profile.sendReport(host, BluetoothReports.MOUSE, new byte[4]);
+                profile.sendReport(host, BluetoothReports.MOUSE, new byte[5]);
                 if (contact[0] != 0) {
                     for (int id = 1; id <= 2; id++)
                         profile.sendReport(host, BluetoothReports.TOUCHPAD, BluetoothReports.contact(id, halfSpan, false));

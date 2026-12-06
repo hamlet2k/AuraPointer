@@ -52,10 +52,17 @@ final class BluetoothReportsCheck {
 
         List<byte[]> reports = new ArrayList<>();
         BluetoothReports.Sender receiver = (id, data) -> {
-            require(id == BluetoothReports.MOUSE && data.length == 4, "mouse report shape");
+            require(id == BluetoothReports.MOUSE && data.length == 5, "mouse report shape");
             return reports.add(data);
         };
-        require(BluetoothReports.mouse(receiver, 1, 383, -257, 3), "send motion");
+        require(BluetoothReports.mouse(receiver, 1, 383, -257, 3, 0), "send motion");
+        List<Integer> pan = new ArrayList<>();
+        require(BluetoothReports.mouse((id, bytes) -> {
+            require(id == BluetoothReports.MOUSE && bytes.length == 5, "horizontal wheel on the same mouse");
+            pan.add((int)bytes[4]);
+            return true;
+        }, 0, 0, 0, 0, -280) && pan.size() == 3 && pan.stream().mapToInt(Integer::intValue).sum() == -280,
+                "horizontal wheel split");
         int x = 0, y = 0, wheel = 0;
         for (byte[] data : reports) {
             require(data[0] == 1 && data[1] >= 0 && data[2] <= 0, "drag direction");
@@ -63,9 +70,9 @@ final class BluetoothReportsCheck {
         }
         require(reports.size() == 4 && x == 383 && y == -257 && wheel == 3, "split travel");
         reports.clear();
-        BluetoothReports.mouse(receiver, 0, 0, 0, 0);
-        require(reports.size() == 1 && Arrays.equals(reports.get(0), new byte[4]), "stationary release");
-        require(!BluetoothReports.mouse((id, data) -> false, 1, 128, 0, 0), "transport failure");
+        BluetoothReports.mouse(receiver, 0, 0, 0, 0, 0);
+        require(reports.size() == 1 && Arrays.equals(reports.get(0), new byte[5]), "stationary release");
+        require(!BluetoothReports.mouse((id, data) -> false, 1, 128, 0, 0, 0), "transport failure");
         require(BluetoothReports.neutral(true, false, 2).length == 8
                 && BluetoothReports.neutral(false, true, 2).length == 1
                 && BluetoothReports.neutral(true, false, 9) == null, "initial host report");

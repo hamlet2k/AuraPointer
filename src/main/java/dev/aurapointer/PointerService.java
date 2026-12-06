@@ -77,11 +77,12 @@ public final class PointerService extends Service {
     }
 
     private static String registerMouse(String name, boolean wheel) {
-        // The phone adds Generic Desktop Wheel to the two relative axes in its mouse report.
+        // External trackpads add Generic Desktop Wheel and Consumer AC Pan.
         return "{\"id\":1,\"command\":\"register\",\"name\":\"" + name
                 + "\",\"vid\":4617,\"pid\":2,\"bus\":\"usb\",\"descriptor\":[5,1,9,2,161,1,9,1,161,0,5,9,"
                 + "25,1,41,3,21,0,37,1,149,3,117,1,129,2,149,1,117,5,129,3,5,1,9,48,9,49,"
-                + (wheel ? "9,56," : "") + "21,129,37,127,117,8,149," + (wheel ? 3 : 2) + ",129,6,192,192]}\n";
+                + (wheel ? "9,56," : "") + "21,129,37,127,117,8,149," + (wheel ? 3 : 2) + ",129,6,"
+                + (wheel ? "5,12,10,56,2,149,1,129,6," : "") + "192,192]}\n";
     }
     private HandlerThread thread;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -261,12 +262,12 @@ public final class PointerService extends Service {
             if (orientation == null && target != null) orientation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
             if (target != null) {
                 AdbStream connected = mouse;
-                phoneMouse = new PhoneMouse(worker, (buttons, x, y, wheel) -> {
-                    if (mouse == connected) report(buttons, x, y, wheel);
+                phoneMouse = new PhoneMouse(worker, (buttons, x, y, wheel, pan) -> {
+                    if (mouse == connected) report(buttons, x, y, wheel, pan);
                 });
                 phoneMouse.setMuted(hands);
             }
-            WristMotion.Sink aim = phoneMouse == null ? (x, y) -> report(0, x, y, 0) : phoneMouse::aim;
+            WristMotion.Sink aim = phoneMouse == null ? (x, y) -> report(0, x, y, 0, 0) : phoneMouse::aim;
             motion = new WristMotion(new PointerSettings(this), aim, this::trackingChanged);
             motion.setSuspended(hands);
             if (orientation == null || !sensors.registerListener(motion, orientation, SensorManager.SENSOR_DELAY_GAME, worker)) {
@@ -278,9 +279,9 @@ public final class PointerService extends Service {
                 recoverPhone = true;
                 retrySeconds = 1;
                 AdbStream connected = mouse;
-                padOutput = (pressed, x, y, wheel) -> worker.post(() -> {
+                padOutput = (pressed, x, y, wheel, pan) -> worker.post(() -> {
                     if (stopping || mouse != connected) return;
-                    phoneMouse.send(pressed, x, y, wheel);
+                    phoneMouse.send(pressed, x, y, wheel, pan);
                 });
                 phoneKeyboard = connection;
             }
@@ -314,20 +315,21 @@ public final class PointerService extends Service {
         });
     }
 
-    private void report(int buttons, int x, int y, int wheel) {
+    private void report(int buttons, int x, int y, int wheel, int pan) {
         if (stopping || mouse == null) return;
         try {
-            int largest = Math.max(Math.abs(wheel), Math.max(Math.abs(x), Math.abs(y)));
+            int largest = Math.max(Math.max(Math.abs(wheel), Math.abs(pan)), Math.max(Math.abs(x), Math.abs(y)));
             StringBuilder batch = new StringBuilder();
             for (int left = Math.max(1, (largest + 126) / 127); left > 0; left--) {
-                int dx = x / left, dy = y / left, scroll = wheel / left;
+                int dx = x / left, dy = y / left, scroll = wheel / left, horizontal = pan / left;
                 batch.append("{\"id\":1,\"command\":\"report\",\"report\":[").append(buttons)
                         .append(',').append(dx & 255).append(',').append(dy & 255);
-                if (target != null || browserMode) batch.append(',').append(scroll & 255);
+                if (target != null || browserMode) batch.append(',').append(scroll & 255).append(',').append(horizontal & 255);
                 batch.append("]}\n");
                 x -= dx;
                 y -= dy;
                 wheel -= scroll;
+                pan -= horizontal;
             }
             write(batch.toString());
         } catch (IOException e) {
@@ -357,7 +359,7 @@ public final class PointerService extends Service {
             PhoneMouse browserMouse = new PhoneMouse(worker, this::report);
             BrowserPadServer server = new BrowserPadServer(address, https, BrowserPadServer.asset(this,"browser-pad.html"),
                     BrowserPadServer.asset(this,"browser-pad.js"),
-                    (buttons,x,y,wheel) -> worker.post(() -> { if (!stopping) browserMouse.send(buttons,x,y,wheel); }),
+                    (buttons,x,y,wheel,pan) -> worker.post(() -> { if (!stopping) browserMouse.send(buttons,x,y,wheel,pan); }),
                     action -> {
                         if (stopping || connection != peer) throw new IOException("Browser trackpad stopped");
                         peer.navigate(action);

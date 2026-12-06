@@ -54,13 +54,15 @@ Bluetooth is the default on phones. To use an Android device as a Wi-Fi trackpad
 2. On the controller, open **Connections → Add connection → Aura puck · Wi-Fi** and enter those two values. On the puck, tap **Pair device with pairing code**. Keep the dialog open and enter its separate pairing port and six-digit code on the controller. Tap **Pair with Aura**.
 3. On **Pointer**, select **Aura puck · Wi-Fi** and tap **Start pointer** to open the trackpad. Use **Connections** to edit or forget a pairing. On the puck, selecting a configured controller previews its settings. Start or switch explicitly.
 
+On the phone, **Pointer settings → Reverse scroll direction** flips both scroll axes for Bluetooth and Wi-Fi. For the puck’s physical touchpad, use **Pointer → Aura system speeds → Reverse scroll direction**, then **Save on Aura**.
+
 The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to both native phone connections. The settings icon on the trackpad opens the same controls during a session. **Bluetooth scroll speed** applies to the phone’s Bluetooth gestures. **Aura system speeds** over Wi-Fi changes the receiver’s system settings.
 
 ### Use a browser as a trackpad
 
 1. On the puck, open **Connections → Add connection → Browser trackpad**. This adds a saved connection and opens its Pointer panel. If you see **Enable cursor control**, follow the Android Wireless debugging step shown there. Completing it starts the trackpad automatically.
 2. If the puck already has cursor access, tap **Start trackpad**. After a reboot, you may need to turn Wireless debugging back on. The puck displays a web address and a six-digit **browser code**.
-3. Open the address in a browser on the same trusted Wi-Fi and enter the code. Slide one finger to move, tap to click, hold and slide to drag, and tap with two fingers to right-click. Slide two fingers to scroll. **Pointer settings** controls thumb speed (initially 3.5×) and scroll speed (1×). The browser remembers your adjustments for that address.
+3. Open the address in a browser on the same trusted Wi-Fi and enter the code. Slide one finger to move, tap to click, hold and slide to drag, and tap with two fingers to right-click. Slide two fingers vertically or horizontally to scroll. **Pointer settings** controls thumb speed (initially 3.5×) and scroll speed (1×). Turn on **Reverse scroll direction** in the same panel to flip both axes. The browser remembers your adjustments for that address.
 4. Along the bottom of the pad are Recenter, Keyboard and Use hands. To type, click a field on the Aura and tap Keyboard. For accented characters or emoji, enable **Use the Aura clipboard** in Pointer settings. Tap the hand to pause and tap the center to resume. Back, Home and Recent apps sit below the pad. The side arrows give access to Quick Settings and Recent apps.
 5. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A brief interruption can recover automatically. After 45 seconds without contact, enter the current code.
 

@@ -22,6 +22,8 @@ final class SystemSpeedControls extends LinearLayout {
     private final TextView[] numbers;
     private final TextView status;
     private final Button save;
+    private final android.widget.Switch reverseScroll;
+    private Boolean originalReverse;
     private int[] original;
     private boolean busy, attached, observing;
     private Integer awaitingWheel;
@@ -67,14 +69,23 @@ final class SystemSpeedControls extends LinearLayout {
                 @Override public void onProgressChanged(SeekBar slider, int value, boolean fromUser) {
                     number.setText(Integer.toString(value));
                     if (fromUser) {
-                        message("");
-                        save.setVisibility(changed() ? VISIBLE : GONE);
+                        saveVisibility();
                     }
                 }
                 @Override public void onStartTrackingTouch(SeekBar slider) {}
                 @Override public void onStopTrackingTouch(SeekBar slider) {}
             });
             addView(bar);
+        }
+        reverseScroll = builtIn ? new android.widget.Switch(context) : null;
+        if (builtIn) {
+            reverseScroll.setText("Reverse scroll direction");
+            reverseScroll.setMinimumHeight(dp(48));
+            reverseScroll.setVisibility(GONE);
+            reverseScroll.setOnCheckedChangeListener((button, checked) -> {
+                if (button.isEnabled()) saveVisibility();
+            });
+            addView(reverseScroll);
         }
         status = text("", 14);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -108,7 +119,15 @@ final class SystemSpeedControls extends LinearLayout {
         return values;
     }
 
-    private boolean changed() { return original != null && !Arrays.equals(original, requested()); }
+    private boolean changed() {
+        return original != null && (!Arrays.equals(original, requested())
+                || (originalReverse != null && reverseScroll.isChecked() != originalReverse));
+    }
+
+    private void saveVisibility() {
+        message("");
+        save.setVisibility(changed() ? VISIBLE : GONE);
+    }
 
     private void message(String text) {
         status.setText(text);
@@ -121,6 +140,12 @@ final class SystemSpeedControls extends LinearLayout {
             sliders[i].setEnabled(actual != null);
             if (actual != null) sliders[i].setProgress(actual[i]);
             numbers[i].setText(actual == null ? "—" : Integer.toString(actual[i]));
+        }
+        if (reverseScroll != null) {
+            reverseScroll.setEnabled(false);
+            reverseScroll.setVisibility(originalReverse != null ? VISIBLE : GONE);
+            if (originalReverse != null) reverseScroll.setChecked(originalReverse);
+            reverseScroll.setEnabled(actual != null && originalReverse != null);
         }
         message(text);
         save.setText(retry ? "Reload speeds" : "Save on Aura");
@@ -156,6 +181,7 @@ final class SystemSpeedControls extends LinearLayout {
             try {
                 for (PuckConnection.Speed key : keys) getContext().getContentResolver().registerContentObserver(
                         Settings.System.getUriFor(key.key), false, observer);
+                getContext().getContentResolver().registerContentObserver(Settings.System.getUriFor(PuckConnection.PUCK_REVERSE), false, observer);
                 observing = true;
             } catch (SecurityException unavailable) { getContext().getContentResolver().unregisterContentObserver(observer); }
         }
@@ -190,6 +216,9 @@ final class SystemSpeedControls extends LinearLayout {
         }
         final int ticket = ++generation;
         int[] before = original, edits = requested();
+        Boolean reversed = originalReverse;
+        boolean desiredReverse = reverseScroll != null && reverseScroll.isChecked();
+        if (reverseScroll != null) reverseScroll.setEnabled(false);
         busy = true;
         for (SeekBar slider : sliders) slider.setEnabled(false);
         save.setVisibility(GONE);
@@ -211,16 +240,19 @@ final class SystemSpeedControls extends LinearLayout {
                     if (write && before != null && before[i] != edits[i]) peer.setSpeed(keys[i], edits[i]);
                     actual[i] = peer.speed(keys[i]);
                 }
-                context.getMainExecutor().execute(() -> finish(ticket, actual, write ? "Saved on Aura" : ""));
+                if (write && reversed != null && reversed != desiredReverse) peer.setPuckScrollReversed(desiredReverse);
+                Boolean direction = reverseScroll == null ? null : peer.puckScrollReversed();
+                context.getMainExecutor().execute(() -> finish(ticket, actual, direction, write ? "Saved on Aura" : ""));
             } catch (Exception unavailable) {
-                context.getMainExecutor().execute(() -> finish(ticket, null, "Couldn’t read the system speeds. Check the Aura connection, then reload."));
+                context.getMainExecutor().execute(() -> finish(ticket, null, null, "Couldn’t read the system speeds. Check the Aura connection, then reload."));
             }
         }, "Aura system speeds").start();
     }
 
-    private void finish(int ticket, int[] values, String message) {
+    private void finish(int ticket, int[] values, Boolean reversed, String message) {
         if (!attached || ticket != generation) return;
         busy = false;
+        originalReverse = reversed;
         display(values, message, values == null);
     }
 }

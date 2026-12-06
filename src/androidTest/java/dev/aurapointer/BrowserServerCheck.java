@@ -14,10 +14,11 @@ import java.util.List;
 final class BrowserServerCheck {
     static void run(Instrumentation test) {
         List<String> reports = new ArrayList<>();
+        List<Integer> pans = new ArrayList<>();
         List<String> edits = new ArrayList<>();
         List<AuraNavigation> actions = new ArrayList<>();
         BrowserPadServer server = new BrowserPadServer("127.0.0.1",null,"page","script",
-                (b,x,y,w) -> reports.add(b+","+x+","+y+","+w), actions::add, (n,t,p,e) -> edits.add(n+"|"+t+"|"+p+"|"+e), () -> reports.add("center"), () -> {});
+                (b,x,y,w,pan) -> { reports.add(b+","+x+","+y+","+w); pans.add(pan); }, actions::add, (n,t,p,e) -> edits.add(n+"|"+t+"|"+p+"|"+e), () -> reports.add("center"), () -> {});
         Bundle result = new Bundle();
         try {
             server.start(2000, true);
@@ -32,11 +33,12 @@ final class BrowserServerCheck {
             require(server.details().startsWith("Browser connected") && !server.details().contains("Browser code"), "connected status");
             String auth = "Authorization: Bearer "+ok.substring(4)+"\r\n";
             require(post(server,"/pair",origin,pair).startsWith("409"),"second controller");
-            String move = "X-Aura-Sequence: 1\r\nX-Aura-Input: 1,12,-4,0;0,0,0,1\r\n";
+            String move = "X-Aura-Sequence: 1\r\nX-Aura-Input: 1,12,-4,0;0,0,0,1,-3\r\n";
             require(post(server,"/input",origin,move).startsWith("401"),"unpaired input");
             require(post(server,"/input",origin,auth+move.replace("0,0,0,1","0,400,0,0")).startsWith("400")
                     && reports.isEmpty(),"invalid batch delivered a partial report");
             require(post(server,"/input",origin,auth+move).startsWith("200") && reports.size()==2,"motion and scroll");
+            require(pans.equals(java.util.Arrays.asList(0, -3)), "legacy frame plus horizontal wheel");
             require(post(server,"/input",origin,auth+move).startsWith("409") && reports.size()==2,"duplicate input");
             int sequence = 2;
             for (AuraNavigation action : AuraNavigation.values()) {
@@ -85,7 +87,7 @@ final class BrowserServerCheck {
         String paired = post(first, "/pair", bookmark, "X-Aura-Code: " + details.substring(details.length() - 6) + "\r\n");
         require(paired.startsWith("200"), "paired before stop");
         String previousAuth = "Authorization: Bearer " + paired.substring(4) + "\r\n";
-        BrowserPadServer next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w) -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
+        BrowserPadServer next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w,pan) -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
         try {
             next.start(2000, true);
             throw new IllegalStateException("Occupied port opened a second listener");
@@ -95,7 +97,7 @@ final class BrowserServerCheck {
             next.stop();
         }
         first.stop();
-        next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w) -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
+        next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w,pan) -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
         try {
             next.start(2000, true);
             details = next.details();

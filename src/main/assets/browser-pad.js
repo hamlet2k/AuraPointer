@@ -2,7 +2,7 @@
 const el = id => document.getElementById(id);
 const pad = el('pad');
 let token = '', sequence = 0, sending = false, queue = [], held = false;
-let last = null, start = null, multi = false, moved = false, holdTimer, wheelCarry = 0;
+let last = null, start = null, multi = false, moved = false, holdTimer, wheelCarry = 0, panCarry = 0;
 let tapStarted = 0, twoFingerTap = false, secondLifted = false, rightMouse = false;
 const pointers = new Map();
 const navigationButtons = document.querySelectorAll('[data-action]');
@@ -27,13 +27,20 @@ for (const name of ['thumb','scroll','wrist']) {
   };
 }
 
+const reverseScroll = el('reverseScroll');
+try { reverseScroll.checked = localStorage.getItem('aura-pad-reverse-scroll') === 'true'; } catch {}
+reverseScroll.onchange = () => {
+  wheelCarry = panCarry = 0;
+  try { localStorage.setItem('aura-pad-reverse-scroll', String(reverseScroll.checked)); } catch {}
+};
+
 function clearTouch() {
   clearTimeout(holdTimer);
   pointers.clear();
   surface.classList.remove('touching');
   last = start = null;
   held = multi = moved = twoFingerTap = secondLifted = rightMouse = false;
-  wheelCarry = 0;
+  wheelCarry = panCarry = 0;
   carryX = carryY = 0;
 }
 function showConnection(connected, status) {
@@ -71,17 +78,17 @@ el('pair').onsubmit = async event => {
   finally { submit.disabled = false; }
 };
 el('leave').onclick = () => end('Disconnected');
-function frame(buttons, x=0, y=0, wheel=0) {
+function frame(buttons, x=0, y=0, wheel=0, pan=0) {
   if (!token || reconnecting) return;
-  x=Math.round(x); y=Math.round(y); wheel=Math.round(wheel);
-  const parts = Math.max(1,Math.ceil(Math.max(Math.abs(x),Math.abs(y),Math.abs(wheel))/127));
+  x=Math.round(x); y=Math.round(y); wheel=Math.round(wheel); pan=Math.round(pan);
+  const parts = Math.max(1,Math.ceil(Math.max(Math.abs(x),Math.abs(y),Math.abs(wheel),Math.abs(pan))/127));
   if (!Number.isFinite(parts) || queue.length + parts > 256) {
     recover();
     return;
   }
   for (let left=parts;left>0;left--) {
-    const dx=Math.trunc(x/left), dy=Math.trunc(y/left), dw=Math.trunc(wheel/left);
-    queue.push([buttons,dx,dy,dw]); x-=dx; y-=dy; wheel-=dw;
+    const dx=Math.trunc(x/left), dy=Math.trunc(y/left), dw=Math.trunc(wheel/left), dh=Math.trunc(pan/left);
+    queue.push([buttons,dx,dy,dw,dh]); x-=dx; y-=dy; wheel-=dw; pan-=dh;
   }
   flush();
 }
@@ -159,11 +166,15 @@ function center() {
   return {x:x/pointers.size,y:y/pointers.size};
 }
 function click(button) { frame(button); frame(0); }
-function scroll(distance) {
+function scroll(horizontal, vertical) {
   if (paused) return;
-  wheelCarry+=distance*speeds.scroll;
-  const steps=Math.trunc(wheelCarry/20);
-  if (steps) { wheelCarry-=steps*20; frame(0,0,0,steps); }
+  const gain = speeds.scroll * (reverseScroll.checked ? -1 : 1);
+  wheelCarry += vertical * gain;
+  panCarry += horizontal * gain;
+  const wheel = Math.trunc(wheelCarry / 20), pan = Math.trunc(panCarry / 20);
+  wheelCarry -= wheel * 20;
+  panCarry -= pan * 20;
+  if (wheel || pan) frame(0, 0, 0, wheel, pan);
 }
 pad.onpointerdown = e => {
   if (paused || reconnecting || (e.button!==0 && !(e.pointerType==='mouse' && e.button===2))) return;
@@ -195,7 +206,7 @@ pad.onpointermove = e => {
   const next=center();
   if (!multi && !held && !moved && Math.hypot(next.x-start.x,next.y-start.y)<4) return;
   moved=true; clearTimeout(holdTimer);
-  if (pointers.size>=2) scroll(last.y-next.y);
+  if (pointers.size>=2) scroll(next.x-last.x, last.y-next.y);
   else if (!multi) {
     carryX += (next.x-last.x)*speeds.thumb;
     carryY += (next.y-last.y)*speeds.thumb;
@@ -220,7 +231,11 @@ function cancel() { if (held || rightMouse) frame(0); clearTouch(); }
 pad.onpointercancel=cancel;
 pad.onlostpointercapture=e=>{if(pointers.has(e.pointerId)) cancel();};
 pad.oncontextmenu=e=>{e.preventDefault();};
-pad.addEventListener('wheel',e=>{e.preventDefault();scroll(-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?200:1));},{passive:false});
+pad.addEventListener('wheel', e => {
+  e.preventDefault();
+  const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 200 : 1;
+  scroll(e.deltaX * scale, -e.deltaY * scale);
+}, {passive:false});
 window.addEventListener('blur',cancel);
 window.addEventListener('pagehide',e=>{if (!e.persisted) end('Disconnected');});
 document.addEventListener('visibilitychange',()=>{
@@ -275,27 +290,79 @@ el('resume').onclick = () => { setPaused(false); el('hands').focus(); };
 
 const typing = el('typing'), caret = '\u200b';
 let composing = false;
+// Some mobile keyboards cover the layout viewport. Fit the controls to the visible area
+// as soon as the keyboard opens, including while Safari animates or pans the page.
+const page = document.querySelector('main');
+const viewport = window.visualViewport;
+let beforeKeyboard = 0, measuredKeyboard = false, touchKeyboard = false, resizeFrame = 0;
+function fitKeyboard() {
+  if (!beforeKeyboard) return;
+  const top = viewport ? viewport.pageTop : window.scrollY;
+  let height = viewport ? viewport.height : window.innerHeight;
+  const keyboard = navigator.virtualKeyboard?.boundingRect;
+  if (keyboard?.height && keyboard.width >= page.clientWidth * 0.75)
+    height = Math.min(height, keyboard.top - (viewport?.offsetTop || 0));
+  if (beforeKeyboard - height > 90) measuredKeyboard = true;
+  // Reserve space immediately on touch screens that have not reported the keyboard yet.
+  if (!measuredKeyboard && (touchKeyboard || matchMedia('(pointer: coarse)').matches)) height *= 0.5;
+  page.style.setProperty('--pad-top', top + 'px');
+  page.style.setProperty('--pad-height', Math.max(0, height) + 'px');
+}
+function scheduleFit() {
+  if (!beforeKeyboard || resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; fitKeyboard(); });
+}
+function keyboardLayout(open) {
+  if (open) {
+    beforeKeyboard = viewport?.height || window.innerHeight;
+    measuredKeyboard = false;
+    fitKeyboard();
+    page.classList.add('keyboard-open');
+    scheduleFit();
+  } else {
+    beforeKeyboard = 0;
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = 0;
+    page.classList.remove('keyboard-open');
+    page.style.removeProperty('--pad-height');
+    page.style.removeProperty('--pad-top');
+  }
+}
+viewport?.addEventListener('resize', scheduleFit);
+viewport?.addEventListener('scroll', scheduleFit);
+window.addEventListener('resize', scheduleFit);
+navigator.virtualKeyboard?.addEventListener('geometrychange', scheduleFit);
+
 function resetTyping() {
   composing = false;
   typing.value = caret;
   typing.setSelectionRange(1,1);
 }
 function closeKeyboard() {
-  typing.blur();
+  keyboardLayout(false);
   typing.hidden = true;
+  typing.blur();
   resetTyping();
   el('keyboard').setAttribute('aria-pressed','false');
 }
 el('keyboard').onclick=()=>{
   if (!typing.hidden && document.activeElement===typing) { closeKeyboard(); return; }
   if (!token || paused || reconnecting) return;
+  keyboardLayout(true);
   typing.hidden=false;
   resetTyping();
   typing.focus({preventScroll:true});
   el('keyboard').setAttribute('aria-pressed','true');
 };
 // Keep focus on the text field until the keyboard toggle has handled the tap.
-el('keyboard').onpointerdown=e=>e.preventDefault();
+el('controls').addEventListener('pointerdown', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button === el('keyboard')) touchKeyboard = event.pointerType === 'touch';
+  // Keep keyboard focus and the buttons in place until the tap's action is delivered.
+  if (button === el('keyboard') || document.activeElement === typing) event.preventDefault();
+});
+typing.onblur=()=>{ if (!typing.hidden) closeKeyboard(); };
 function queueKey(key,text='') {
   if (!token || paused || reconnecting || typing.hidden) return;
   if (queue.length>=256) { recover(); return; }

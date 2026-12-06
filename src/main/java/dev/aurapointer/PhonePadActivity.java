@@ -191,17 +191,17 @@ public final class PhonePadActivity extends Activity {
         keyboard = null;
     }
 
-    private void sendPad(int buttons, int x, int y, int wheel) {
+    private void sendPad(int buttons, int x, int y, int wheel, int pan) {
         if (buttons != 0 && padButtons == 0 && keyboard != null) {
             if (dictation != null) dictation.cancel();
             keyboard.newTarget();
         }
         padButtons = buttons;
         Runnable move = () -> {
-            if (bluetooth != null) bluetooth.pad(buttons, x, y, wheel);
+            if (bluetooth != null) bluetooth.pad(buttons, x, y, wheel, pan);
             else {
                 PhoneTrackpad.Output sink = PointerService.padOutput;
-                if (sink != null) sink.send(buttons, x, y, wheel);
+                if (sink != null) sink.send(buttons, x, y, wheel, pan);
             }
         };
         if (keyboard != null) keyboard.afterTyping(move);
@@ -233,7 +233,7 @@ public final class PhonePadActivity extends Activity {
 
     private void showHelp() {
         AlertDialog.Builder help = new AlertDialog.Builder(this).setTitle("Trackpad help").setMessage(
-                "Slide one finger to aim, tap to click, or hold and slide to drag. Tap with two fingers to right-click. Slide both fingers together to scroll.\n\n"
+                "Slide one finger to aim, tap to click, or hold and slide to drag. Tap with two fingers to right-click. Slide both fingers together to scroll vertically or horizontally.\n\n"
                 + (bluetooth == null ? "From either side mark, swipe inward for Back, up for Recent apps, or down for Quick Settings. "
                 + "You can also swipe up or down with three fingers in the middle.\n\n"
                 : "Point at a photo, map, or page that supports zoom. Spread two fingers to zoom in or pinch them together to zoom out.\n\n"

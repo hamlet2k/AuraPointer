@@ -11,7 +11,9 @@ final class BluetoothReports {
             0x15, 0x00, 0x25, 0x01, 0x75, 0x01, (byte)0x95, 0x03, (byte)0x81, 0x02,
             0x75, 0x05, (byte)0x95, 0x01, (byte)0x81, 0x03, 0x05, 0x01,
             0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, (byte)0x81, 0x25, 0x7f,
-            0x75, 0x08, (byte)0x95, 0x03, (byte)0x81, 0x06, (byte)0xc0,
+            0x75, 0x08, (byte)0x95, 0x03, (byte)0x81, 0x06,
+            // Keep AC Pan in the pointer report so Android attaches both wheels to the same mouse.
+            0x05, 0x0c, 0x0a, 0x38, 0x02, (byte)0x95, 1, (byte)0x81, 6, (byte)0xc0,
             // Keyboard: eight modifiers, reserved byte, six key slots and five LED bits.
             (byte)0x85, KEYBOARD,
             0x05, 0x07, 0x19, (byte)0xe0, 0x29, (byte)0xe7, 0x15, 0x00, 0x25, 0x01,
@@ -81,7 +83,7 @@ final class BluetoothReports {
         if (output && id == KEYBOARD) return new byte[1];
         if (!input) return null;
         switch (id) {
-            case MOUSE: return new byte[4];
+            case MOUSE: return new byte[5];
             case KEYBOARD: return new byte[8];
             case NAVIGATION: return new byte[1];
             case TOUCHPAD: return new byte[7];
@@ -89,13 +91,16 @@ final class BluetoothReports {
         }
     }
 
-    static boolean mouse(Sender sender, int buttons, int x, int y, int wheel) {
+    static boolean mouse(Sender sender, int buttons, int x, int y, int wheel, int pan) {
         // Preserve direction and total travel. A stationary click still needs one report.
-        int largest = Math.max(Math.max(Math.abs(x), Math.abs(y)), Math.abs(wheel));
+        int largest = Math.max(Math.max(Math.abs(x), Math.abs(y)), Math.max(Math.abs(wheel), Math.abs(pan)));
         int count = Math.max(1, (largest + 126) / 127);
         while (count > 0) {
             int dx = x / count, dy = y / count, scroll = wheel / count;
-            if (!sender.send(MOUSE, new byte[]{(byte)(buttons & 7), (byte)dx, (byte)dy, (byte)scroll})) return false;
+            int horizontal = pan / count;
+            if (!sender.send(MOUSE, new byte[]{(byte)(buttons & 7), (byte)dx, (byte)dy, (byte)scroll, (byte)horizontal}))
+                return false;
+            pan -= horizontal;
             x -= dx;
             y -= dy;
             wheel -= scroll;

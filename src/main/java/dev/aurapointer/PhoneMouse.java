@@ -12,7 +12,7 @@ final class PhoneMouse implements PhoneTrackpad.Output {
     private static final int[] SHAKE_DELTAS = {48, 96, 48, -48, -96, -48};
     private final Runnable shake = this::shakeStep;
     private int shakeIndex = -1;
-    private int buttons, x, y, wheel;
+    private int buttons, x, y, wheel, pan;
     private boolean scheduled, muted;
 
     PhoneMouse(Handler worker, PhoneTrackpad.Output output) {
@@ -43,35 +43,36 @@ final class PhoneMouse implements PhoneTrackpad.Output {
         shakeIndex = -1;
     }
 
-    @Override public void send(int pressed, int dx, int dy, int scroll) {
+    @Override public void send(int pressed, int dx, int dy, int scroll, int horizontal) {
         if (muted) return;
         cancelShake();
         if (pressed != buttons) {
             // Movement before a press or release belongs to the previous button state.
             flush();
             buttons = pressed;
-            output.send(buttons, dx, dy, scroll);
+            output.send(buttons, dx, dy, scroll, horizontal);
             return;
         }
         x += dx;
         y += dy;
         wheel += scroll;
-        if (!scheduled && (x != 0 || y != 0 || wheel != 0)) {
+        pan += horizontal;
+        if (!scheduled && (x != 0 || y != 0 || wheel != 0 || pan != 0)) {
             scheduled = true;
             worker.postDelayed(frame, 12);
         }
     }
 
     private void flush() {
-        int dx = x, dy = y, scroll = wheel;
+        int dx = x, dy = y, scroll = wheel, horizontal = pan;
         clearFrame();
-        if (dx != 0 || dy != 0 || scroll != 0) output.send(buttons, dx, dy, scroll);
+        if (dx != 0 || dy != 0 || scroll != 0 || horizontal != 0) output.send(buttons, dx, dy, scroll, horizontal);
     }
 
     private void clearFrame() {
         if (scheduled) worker.removeCallbacks(frame);
         scheduled = false;
-        x = y = wheel = 0;
+        x = y = wheel = pan = 0;
     }
 
     void setMuted(boolean value) {

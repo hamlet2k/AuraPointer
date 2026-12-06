@@ -27,7 +27,7 @@ final class PhoneTrackpadCheck {
         Bundle result = new Bundle();
         try {
             test.runOnMainSync(() -> {
-                check.pad = new PhoneTrackpad(activity, (b, x, y, w) -> check.reports.add(new int[]{b,x,y,w}), check.navigation::add, check.spans::add);
+                check.pad = new PhoneTrackpad(activity, (b, x, y, w, pan) -> check.reports.add(new int[]{b,x,y,w,pan}), check.navigation::add, check.spans::add);
                 activity.setContentView(check.pad);
                 check.one(MotionEvent.ACTION_DOWN, 80, 80);
                 check.one(MotionEvent.ACTION_UP, 81, 80);
@@ -66,6 +66,7 @@ final class PhoneTrackpadCheck {
             test.runOnMainSync(check::checkProtectedEdges);
             test.runOnMainSync(check::checkThumbSpeed);
             test.runOnMainSync(check::checkScrollSpeed);
+            test.runOnMainSync(check::checkScrollDirection);
             result.putString("phone-trackpad", "Pointer, right-click, scroll, pinch in and out, scoped gesture exclusions and navigation passed");
         } catch (RuntimeException error) {
             result.putString("error", error.toString());
@@ -85,14 +86,16 @@ final class PhoneTrackpadCheck {
         contactEvent(MotionEvent.ACTION_UP, new int[]{1}, new float[]{180}, 300);
         require(reports.size() == 2 && buttons(0) == 2 && buttons(1) == 0, "right-click once, either lift order");
         reports.clear();
-        for (int delta : new int[]{100, -90}) {
-            one(MotionEvent.ACTION_DOWN, 80, 300);
-            two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
-            contactEvent(MotionEvent.ACTION_MOVE, new int[]{1,0}, new float[]{180 + delta / 2, 80 - delta / 2}, 302);
-            contactEvent(MotionEvent.ACTION_POINTER_UP | (1 << 8), new int[]{1,0}, new float[]{180 + delta / 2, 80 - delta / 2}, 302);
-            contactEvent(MotionEvent.ACTION_UP, new int[]{1}, new float[]{180 + delta / 2}, 302);
+        int slop = ViewConfiguration.get(pad.getContext()).getScaledTouchSlop();
+        int left = 120, right = left + 4 * slop + 100;
+        for (int delta : new int[]{3 * slop + 16, -3 * slop - 16}) {
+            one(MotionEvent.ACTION_DOWN, left, 300);
+            contactEvent(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), new int[]{0,1}, new float[]{left,right}, 300);
+            contactEvent(MotionEvent.ACTION_MOVE, new int[]{1,0}, new float[]{right + delta / 2, left - delta / 2}, 302);
+            contactEvent(MotionEvent.ACTION_POINTER_UP | (1 << 8), new int[]{1,0}, new float[]{right + delta / 2, left - delta / 2}, 302);
+            contactEvent(MotionEvent.ACTION_UP, new int[]{1}, new float[]{right + delta / 2}, 302);
             require(spans.size() >= 3 && (spans.get(1) - spans.get(0)) * delta > 0
-                    && spans.get(spans.size()-1) == 0 && reports.isEmpty(), "pinch scale and release without wheel or click");
+                    && spans.get(spans.size()-1) == 0 && reports.isEmpty(), "pinch "+delta+" spans="+spans+" reports="+reports.size()+" slop="+ViewConfiguration.get(pad.getContext()).getScaledTouchSlop());
             spans.clear();
         }
         one(MotionEvent.ACTION_DOWN, 80, 300);
@@ -103,7 +106,7 @@ final class PhoneTrackpadCheck {
         require(reports.isEmpty(), "moving the remaining finger cancels right-click");
         one(MotionEvent.ACTION_DOWN, 80, 300);
         two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
-        contactEvent(MotionEvent.ACTION_MOVE, new int[]{0,1}, new float[]{20,240}, 300);
+        contactEvent(MotionEvent.ACTION_MOVE, new int[]{0,1}, new float[]{80 - 2*slop,180 + 2*slop}, 300);
         two(MotionEvent.ACTION_CANCEL, 300);
         require(!spans.isEmpty() && spans.get(spans.size()-1) == 0 && reports.isEmpty(), "cancel lifts both pinch contacts");
     }
@@ -147,6 +150,34 @@ final class PhoneTrackpadCheck {
             require(wheel[0] > 0 && Math.abs(wheel[1] - 2 * wheel[0]) <= 1,
                     "doubling Bluetooth scroll speed doubles wheel travel");
         } finally { settings.setScrollSpeed(previous); }
+    }
+
+    private void checkScrollDirection() {
+        PointerSettings settings = new PointerSettings(pad.getContext());
+        boolean previous = settings.reverseScroll();
+        try {
+            for (boolean reverse : new boolean[]{false, true}) {
+                settings.setReverseScroll(reverse);
+                require(new PointerSettings(pad.getContext()).reverseScroll() == reverse, "persist scroll direction");
+                for (int dx : new int[]{-200, 0, 200}) {
+                    reports.clear();
+                    one(MotionEvent.ACTION_DOWN, 80, 300);
+                    two(MotionEvent.ACTION_POINTER_DOWN | (1 << 8), 300);
+                    int dy = dx == 0 ? 200 : 0;
+                    int[] ids = {0, 1};
+                    float[] xs = {80+dx, 180+dx};
+                    contactEvent(MotionEvent.ACTION_MOVE, ids, xs, 300+dy);
+                    contactEvent(MotionEvent.ACTION_POINTER_UP | (1 << 8), ids, xs, 300+dy);
+                    one(MotionEvent.ACTION_UP, 80+dx, 300+dy);
+                    require(reports.size() == 1, "single two-finger scroll");
+                    int[] frame = reports.get(0);
+                    int sign = reverse ? -1 : 1;
+                    require(frame[0] == 0 && frame[1] == 0 && frame[2] == 0
+                            && Integer.signum(frame[3]) == sign * Integer.signum(dy)
+                            && Integer.signum(frame[4]) == sign * Integer.signum(dx), "scroll axes and direction");
+                }
+            }
+        } finally { settings.setReverseScroll(previous); reports.clear(); }
     }
 
     private void checkNavigation() {

@@ -51,7 +51,7 @@ final class PhoneControllerCheck {
             reopened.resetTuning();
 
             List<String> reports = new ArrayList<>();
-            PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, w) ->
+            PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, w, pan) ->
                     reports.add(b + "," + x + "," + y + "," + w));
             test.runOnMainSync(() -> {
                 mouse.aim(20, 4);
@@ -95,7 +95,7 @@ final class PhoneControllerCheck {
     private static void checkRecenter(Instrumentation test) throws InterruptedException {
         List<int[]> reports = new ArrayList<>();
         CountDownLatch complete = new CountDownLatch(24);
-        PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, wheel) -> {
+        PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, wheel, pan) -> {
             reports.add(new int[]{b, x, y, wheel});
             complete.countDown();
         });
@@ -127,7 +127,7 @@ final class PhoneControllerCheck {
     private static void checkTouchDuringRotation(Instrumentation test, PointerSettings settings) {
         List<int[]> reports = new ArrayList<>();
         test.runOnMainSync(() -> {
-            PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, w) ->
+            PhoneMouse mouse = new PhoneMouse(new Handler(Looper.getMainLooper()), (b, x, y, w, pan) ->
                     reports.add(new int[]{b, x, y}));
             PhoneTrackpad pad = new PhoneTrackpad(test.getTargetContext(), mouse, action -> {
                 throw new AssertionError("Unexpected navigation during aiming");

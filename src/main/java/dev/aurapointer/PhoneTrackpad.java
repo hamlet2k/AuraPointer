@@ -16,7 +16,10 @@ import java.util.function.Consumer;
 
 /** A relative touchpad. Output is serialized with gyroscope input by the pointer service. */
 final class PhoneTrackpad extends View {
-    interface Output { void send(int buttons, int x, int y, int wheel); }
+    interface Output {
+        void send(int buttons, int x, int y, int wheel, int pan);
+        default void send(int buttons, int x, int y, int wheel) { send(buttons, x, y, wheel, 0); }
+    }
     private final Output output;
     private final Consumer<AuraNavigation> navigate;
     private final PointerSettings settings;
@@ -25,7 +28,7 @@ final class PhoneTrackpad extends View {
     private final TwoFingerGesture two;
     private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect leftZone = new Rect(), rightZone = new Rect();
-    private float startX, startY, lastX, lastY, remainderX, remainderY, scrollRemainder;
+    private float startX, startY, lastX, lastY, remainderX, remainderY, scrollRemainder, panRemainder;
     private boolean touching, moved, held, multi;
     private int edge;
     private boolean startedOnMark;
@@ -41,7 +44,7 @@ final class PhoneTrackpad extends View {
         settings = new PointerSettings(context);
         density = getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
-        two = new TwoFingerGesture(slop, density, pinch);
+        two = new TwoFingerGesture(slop, density, pinch, this::scroll);
         mark.setColor(context.getColor(R.color.mint));
         mark.setAlpha(175);
         setBackgroundResource(R.drawable.pointer_panel);
@@ -133,7 +136,7 @@ final class PhoneTrackpad extends View {
         pendingNavigation = null;
         startedOnMark = false;
         edge = 0;
-        remainderX = remainderY = scrollRemainder = 0;
+        remainderX = remainderY = scrollRemainder = panRemainder = 0;
         setPressed(false);
     }
 
@@ -162,6 +165,7 @@ final class PhoneTrackpad extends View {
                 startY = lastY = y;
                 thumbGain = 1.6f * settings.thumbSpeed() / 4f;
                 scrollGain = PointerService.session.started() ? 1f : settings.scrollSpeed() / 4f;
+                if (settings.reverseScroll()) scrollGain = -scrollGain;
                 startedOnMark = leftZone.contains((int)x, (int)y) || rightZone.contains((int)x, (int)y);
                 if (startedOnMark) {
                     edge = x < getWidth() / 2f ? 1 : -1;
@@ -190,14 +194,14 @@ final class PhoneTrackpad extends View {
                     threeY = centroidY(e);
                     threeX = (x + e.getX(1) + e.getX(2)) / 3f;
                 } else if (e.getPointerCount() > 3) navigationConsumed = true;
-                scrollRemainder = 0;
+                scrollRemainder = panRemainder = 0;
                 return true;
             case MotionEvent.ACTION_POINTER_UP:
                 if (threeFinger) {
                     checkThreeFingers(e);
                     navigationConsumed = true;
                 } else if (e.getPointerCount() == 2) {
-                    scroll(two.move(e));
+                    two.move(e);
                     two.lift(e);
                 }
                 return true;
@@ -206,7 +210,7 @@ final class PhoneTrackpad extends View {
                 if (threeFinger) {
                     checkThreeFingers(e);
                 } else if (multi) {
-                    scroll(two.move(e));
+                    two.move(e);
                 } else if (!multi && !edgeSwipe(x, y)) {
                     moveFinger(x, y);
                 }
@@ -229,11 +233,15 @@ final class PhoneTrackpad extends View {
         }
     }
 
-    private void scroll(float pixels) {
-        scrollRemainder += scrollGain * pixels / (density * 22);
+    private void scroll(float dx, float dy) {
+        float gain = scrollGain / (density * 22);
+        scrollRemainder += dy * gain;
+        panRemainder += dx * gain;
         int wheel = (int)scrollRemainder;
         scrollRemainder -= wheel;
-        if (wheel != 0) output.send(0, 0, 0, wheel);
+        int pan = (int)panRemainder;
+        panRemainder -= pan;
+        if (wheel != 0 || pan != 0) output.send(0, 0, 0, wheel, pan);
     }
 
     private void checkThreeFingers(MotionEvent e) {
