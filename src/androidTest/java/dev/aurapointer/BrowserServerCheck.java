@@ -15,10 +15,11 @@ final class BrowserServerCheck {
     static void run(Instrumentation test) {
         List<String> reports = new ArrayList<>();
         List<Integer> pans = new ArrayList<>();
+        List<Float> contacts = new ArrayList<>();
         List<String> edits = new ArrayList<>();
         List<AuraNavigation> actions = new ArrayList<>();
         BrowserPadServer server = new BrowserPadServer("127.0.0.1",null,"page","script",
-                (b,x,y,w,pan) -> { reports.add(b+","+x+","+y+","+w); pans.add(pan); }, actions::add, (n,t,p,e) -> edits.add(n+"|"+t+"|"+p+"|"+e), () -> reports.add("center"), () -> {});
+                (b,x,y,w,pan) -> { reports.add(b+","+x+","+y+","+w); pans.add(pan); }, contacts::add, actions::add, (n,t,p,e) -> edits.add(n+"|"+t+"|"+p+"|"+e), () -> reports.add("center"), () -> {});
         Bundle result = new Bundle();
         try {
             server.start(2000, true);
@@ -70,6 +71,16 @@ final class BrowserServerCheck {
             require(post(server,"/input",origin,auth+"X-Aura-Sequence: "+sequence+"\r\nX-Aura-Input: 1,0,0,0\r\n").startsWith("200"),"drag");
             server.tick(android.os.SystemClock.elapsedRealtime()+BrowserPadServer.RELEASE_AFTER_MS+100);
             require(reports.get(4).equals("0,0,0,0") && post(server,"/ping",origin,auth).startsWith("200"),"idle button released while paired");
+            String zoom = "X-Aura-Sequence: "+(++sequence)+"\r\nX-Aura-Input: p,120;p,180;p,80\r\n";
+            require(post(server,"/input",origin,zoom).startsWith("401"), "unpaired pinch");
+            require(post(server,"/input",origin,auth+zoom.replace("p,80","p,9000")).startsWith("400") && contacts.isEmpty(), "invalid pinch batch");
+            require(post(server,"/input",origin,auth+zoom).startsWith("200") && contacts.equals(java.util.Arrays.asList(120f,180f,80f)), "ordered pinch");
+            server.tick(android.os.SystemClock.elapsedRealtime()+BrowserPadServer.RELEASE_AFTER_MS+100);
+            require(contacts.get(3)==0f, "abandoned pinch lifted");
+            String hands = "X-Aura-Sequence: "+(++sequence)+"\r\nX-Aura-Input: h,1;p,45\r\n";
+            require(post(server,"/input",origin,auth+hands).startsWith("200") && contacts.size()==4 && server.status()==ControllerSelector.Status.HANDS, "hands mutes pinch");
+            require(post(server,"/input",origin,auth+"X-Aura-Sequence: "+(++sequence)+"\r\nX-Aura-Input: h,0;p,40;p,0\r\n").startsWith("200")
+                    && contacts.size()==6 && server.status()==ControllerSelector.Status.ACTIVE, "resume and lift");
             server.tick(android.os.SystemClock.elapsedRealtime()+BrowserPadServer.SESSION_GRACE_MS+100);
             require(post(server,"/ping",origin,auth).startsWith("401"),"abandoned session expired");
             require(server.details().matches("(?s).*\\nBrowser code  [0-9]{6}"), "next browser invitation");
@@ -87,7 +98,7 @@ final class BrowserServerCheck {
         String paired = post(first, "/pair", bookmark, "X-Aura-Code: " + details.substring(details.length() - 6) + "\r\n");
         require(paired.startsWith("200"), "paired before stop");
         String previousAuth = "Authorization: Bearer " + paired.substring(4) + "\r\n";
-        BrowserPadServer next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w,pan) -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
+        BrowserPadServer next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w,pan) -> {}, span -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
         try {
             next.start(2000, true);
             throw new IllegalStateException("Occupied port opened a second listener");
@@ -97,7 +108,7 @@ final class BrowserServerCheck {
             next.stop();
         }
         first.stop();
-        next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w,pan) -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
+        next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w,pan) -> {}, span -> {}, action -> {}, (n,t,p,e) -> {}, () -> {}, () -> {});
         try {
             next.start(2000, true);
             details = next.details();

@@ -54,15 +54,15 @@ final class TwoFingerGesture {
         float centerX = (ax + bx) / 2, centerY = (ay + by) / 2;
         float span = (float)Math.hypot(ax - bx, ay - by);
         if (mode == Mode.DECIDING) {
-            if (Math.max(Math.hypot(ax - x1, ay - y1), Math.hypot(bx - x2, by - y2)) <= slop) return;
-            canTap = false;
             double translation = Math.hypot(centerX - previousX, centerY - previousY);
             float spread = Math.abs(span - initialSpan);
-            if (pinch != null && spread > 2 * slop && spread > 1.4 * translation) {
+            if (pinch != null && spread > slop && spread > 1.5 * translation) {
+                canTap = false;
                 mode = Mode.PINCH;
                 pinch.span(Math.max(1, initialSpan / density));
-            } else if (translation > slop && translation >= spread * 0.7) {
-                mode = Mode.SCROLL;
+            } else {
+                if (Math.max(Math.hypot(ax - x1, ay - y1), Math.hypot(bx - x2, by - y2)) > slop) canTap = false;
+                if (translation > slop && translation >= spread * 0.85) mode = Mode.SCROLL;
             }
         }
         if (mode == Mode.PINCH) pinch.span(Math.max(1, span / density));

@@ -100,6 +100,7 @@ final class PuckConnection implements AutoCloseable {
                 + " --method " + (leaving ? "leave" : "poll") + " --arg " + phoneId + "_" + sessionId;
         if (!leaving && profile != null) call += " --extra profile:s:" + profile.encode() + " --extra ack:l:" + acknowledged;
         if (!leaving && profile != null) {
+            call += " --extra phase:s:" + PointerService.session.phase.name();
             call += " --extra wheelAck:l:" + wheelAck;
             if (wheel != null) call += " --extra wheel:i:" + wheel;
         }

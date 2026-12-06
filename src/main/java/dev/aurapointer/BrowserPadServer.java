@@ -25,6 +25,7 @@ final class BrowserPadServer extends NanoHTTPD {
     interface Navigation { void open(AuraNavigation action) throws Exception; }
     private final String host, origin, page, script;
     private final PhoneTrackpad.Output mouse;
+    private final TwoFingerGesture.Pinch pinch;
     private final Navigation navigation;
     private final PhoneKeyboard.Output keyboard;
     private final Runnable recenter, changed;
@@ -32,10 +33,10 @@ final class BrowserPadServer extends NanoHTTPD {
     private String pin, token, navigating;
     private long lastSeen, retryAfter, lastSequence;
     private int failures, pressed;
-    private boolean closed;
+    private boolean closed, pinching, hands;
 
     BrowserPadServer(String address, BrowserHttps https, String page, String script,
-            PhoneTrackpad.Output mouse, Navigation navigation, PhoneKeyboard.Output keyboard, Runnable recenter, Runnable changed) {
+            PhoneTrackpad.Output mouse, TwoFingerGesture.Pinch pinch, Navigation navigation, PhoneKeyboard.Output keyboard, Runnable recenter, Runnable changed) {
         super(address, PORT);
         host = (https == null ? address : https.host) + ":" + PORT;
         origin = (https == null ? "http://" : "https://") + host;
@@ -43,6 +44,7 @@ final class BrowserPadServer extends NanoHTTPD {
         this.page = page;
         this.script = script;
         this.mouse = mouse;
+        this.pinch = pinch;
         this.navigation = navigation;
         this.keyboard = keyboard;
         this.recenter = recenter;
@@ -80,6 +82,11 @@ final class BrowserPadServer extends NanoHTTPD {
         }
     }
 
+    synchronized ControllerSelector.Status status() {
+        if (token == null) return ControllerSelector.Status.WAITING;
+        return hands ? ControllerSelector.Status.HANDS : ControllerSelector.Status.ACTIVE;
+    }
+
     synchronized String details() {
         return token == null ? "Open this address on a device on the same Wi-Fi\n" + origin + "\nBrowser code  " + pin
                 : "Browser connected\n" + origin;
@@ -90,6 +97,8 @@ final class BrowserPadServer extends NanoHTTPD {
     }
     private void disconnect() {
         token = null;
+        hands = false;
+        releasePinch();
         pressed = 0;
         mouse.send(0, 0, 0, 0);
         newCode();
@@ -102,10 +111,15 @@ final class BrowserPadServer extends NanoHTTPD {
         if (token == null) return;
         long idle = now - lastSeen;
         if (idle > SESSION_GRACE_MS) disconnect();
-        else if (pressed != 0 && idle > RELEASE_AFTER_MS) {
+        else if ((pressed != 0 || pinching) && idle > RELEASE_AFTER_MS) {
+            releasePinch();
             pressed = 0;
             mouse.send(0, 0, 0, 0);
         }
+    }
+    private void releasePinch() {
+        if (pinching) pinch.span(0);
+        pinching = false;
     }
     @Override public void start(int timeout, boolean daemon) throws IOException {
         try {
@@ -117,7 +131,7 @@ final class BrowserPadServer extends NanoHTTPD {
         }
     }
     @Override public void stop() {
-        synchronized (this) { closed = true; token = null; }
+        synchronized (this) { closed = true; token = null; releasePinch(); }
         super.stop();
     }
 
@@ -239,6 +253,13 @@ final class BrowserPadServer extends NanoHTTPD {
             int[][] frames = new int[lines.length][5];
             for (int i = 0; i < lines.length; i++) {
                 String[] values = lines[i].split(",", -1);
+                if (values.length == 2 && ("p".equals(values[0]) || "h".equals(values[0]))) {
+                    boolean contact = "p".equals(values[0]);
+                    int value = Integer.parseInt(values[1]);
+                    if (value < 0 || value > (contact ? 8192 : 1)) return reply(BAD_REQUEST, "Out of range");
+                    frames[i] = new int[]{contact ? -1 : -2, value};
+                    continue;
+                }
                 if (values.length != 4 && values.length != 5) return reply(BAD_REQUEST, "Invalid report");
                 for (int k = 0; k < values.length; k++) {
                     int value = Integer.parseInt(values[k]);
@@ -250,6 +271,22 @@ final class BrowserPadServer extends NanoHTTPD {
             lastSeen = now;
             lastSequence = sequence;
             for (int[] f : frames) {
+                if (f[0] == -2) {
+                    if (hands != (f[1] == 1)) {
+                        hands = f[1] == 1;
+                        releasePinch();
+                        pressed = 0;
+                        mouse.send(0,0,0,0);
+                        changed.run();
+                    }
+                    continue;
+                }
+                if (hands) continue;
+                if (f[0] == -1) {
+                    if (f[1] == 0) releasePinch();
+                    else { pinching = true; pinch.span(f[1]); }
+                    continue;
+                }
                 pressed = f[0];
                 mouse.send(f[0], f[1], f[2], f[3], f[4]);
             }

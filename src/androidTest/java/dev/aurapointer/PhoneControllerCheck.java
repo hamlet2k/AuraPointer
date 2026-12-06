@@ -28,6 +28,7 @@ final class PhoneControllerCheck {
         SharedPreferences prefs = isolated.getSharedPreferences("system_pointer", 0);
         try {
             BluetoothReportsCheck.run();
+            test.runOnMainSync(() -> checkPointerList(isolated));
             prefs.edit().clear().commit();
             PointerSettings settings = new PointerSettings(isolated);
             boolean phone = !AuraHardware.isPuck();
@@ -90,6 +91,26 @@ final class PhoneControllerCheck {
             prefs.edit().clear().commit();
         }
         test.finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
+    private static void checkPointerList(Context context) {
+        ControllerSelector.Source phone = ControllerSelector.Source.BLUETOOTH;
+        ControllerSelector.Source puck = ControllerSelector.Source.PUCK;
+        List<ControllerSelector.Source> visits = new ArrayList<>();
+        ControllerSelector list = new ControllerSelector(context, visits::add);
+        list.row(puck, "Aura puck", ControllerSelector.Status.READY, true);
+        list.row(phone, "Bluetooth phone", ControllerSelector.Status.ACTIVE, true);
+        list.viewDetails(puck);
+        android.view.View phoneRow = list.getChildAt(phone.ordinal());
+        require(!phoneRow.isActivated() && "Bluetooth phone, Active".contentEquals(phoneRow.getContentDescription()),
+                "viewing puck hid the active phone");
+        phoneRow.performClick();
+        list.viewDetails(phone);
+        list.row(phone, "Bluetooth phone", ControllerSelector.Status.OFFLINE, true);
+        require(visits.equals(java.util.Collections.singletonList(phone)) && phoneRow.isActivated()
+                && "Bluetooth phone, Offline".contentEquals(phoneRow.getContentDescription()), "viewing phone implied tracking");
+        require(BluetoothPhoneInput.matchesName("Vivo Keyboard", "Vivo") && !BluetoothPhoneInput.matchesName("Vivo Remote", "Vivo"),
+                "unrelated Bluetooth input matched the phone");
     }
 
     private static void checkRecenter(Instrumentation test) throws InterruptedException {

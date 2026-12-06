@@ -35,6 +35,8 @@ import java.util.Set;
 
 /** A foreground phone trackpad acting as a Bluetooth Classic HID peripheral. */
 final class BluetoothController {
+    private static BluetoothController local;
+    static int localTrackingState() { return local == null ? 0 : local.trackingState(); }
     enum State { PERMISSION, RADIO_OFF, STARTING, READY, CONNECTING, ACTIVE, ERROR, UNSUPPORTED }
     private enum Setup { PAIR, WAIT, CHOOSE, RETRY }
     private Setup setup = Setup.PAIR;
@@ -396,13 +398,20 @@ final class BluetoothController {
         }
         Link active = new Link(hid, device);
         link = active;
+        local = this;
         active.controls.start();
         mouse = new PhoneMouse(main, (buttons, x, y, wheel, pan) -> BluetoothReports.mouse(active::send, buttons, x, y, wheel, pan));
-        motion = new WristMotion(new PointerSettings(page), mouse::aim, value -> { paused = value; page.refresh(); });
+        motion = new WristMotion(new PointerSettings(page), mouse::aim, value -> {
+            paused = value;
+            publishTrackingState();
+            page.refresh();
+        });
         hands = resumeHands;
         mouse.setMuted(hands);
         motion.setSuspended(hands);
         if (resumePaused) motion.setPaused(true);
+        active.status.start(trackingState());
+        signalSessionChanged();
         resumeHands = resumePaused = false;
         Sensor orientation = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if (orientation == null) orientation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
@@ -435,9 +444,9 @@ final class BluetoothController {
             }
             float scale = span / initialPinch;
             if (!zoomKeys) active.pinch(scale);
-            else if (scale >= 1.20f || scale <= 1 / 1.20f) {
-                initialPinch = span;
-                // One shortcut per step, as on a physical keyboard.
+            else if (scale >= 1.12f || scale <= 1 / 1.12f) {
+                // Keep the fractional movement for the next step on older paired keyboards.
+                initialPinch *= scale > 1 ? 1.12f : 1 / 1.12f;
                 synchronized (active) { BluetoothReports.zoom(active::send, scale > 1); }
             }
         }
@@ -449,7 +458,23 @@ final class BluetoothController {
         mouse.setMuted(value);
         motion.setSuspended(value);
         if (!value && paused) motion.setPaused(false);
+        publishTrackingState();
         page.refresh();
+    }
+
+    private int trackingState() {
+        return hands ? BluetoothTracking.HANDS : paused ? BluetoothTracking.PAUSED : BluetoothTracking.ACTIVE;
+    }
+
+    private void publishTrackingState() {
+        if (link != null) {
+            link.status.update(trackingState());
+            signalSessionChanged();
+        }
+    }
+
+    private void signalSessionChanged() {
+        page.sendBroadcast(new Intent(PointerService.CHANGED).setPackage(page.getPackageName()));
     }
 
     PhoneKeyboard.Output keyboard() { return hands ? null : link; }
@@ -505,6 +530,7 @@ final class BluetoothController {
         if (mouse != null) mouse.setMuted(true);
         Link active = link;
         if (active != null) active.close();
+        if (local == this) { local = null; signalSessionChanged(); }
         link = null;
         motion = null;
         mouse = null;
@@ -574,11 +600,18 @@ final class BluetoothController {
         final BluetoothHidDevice profile;
         final BluetoothDevice host;
         final PhoneControlLink controls;
+        final BluetoothTracking.Reporter status;
         volatile byte leds;
         private boolean closed;
         private byte buttons;
         private byte[] keys = new byte[8], nav = new byte[1], contact = new byte[7];
-        private int halfSpan;
+        private int halfSpan, pendingSpan;
+        private final Runnable nextPinch = () -> {
+            synchronized (this) {
+                if (!closed && pendingSpan > 0 && halfSpan != pendingSpan) sendContacts(pendingSpan, true);
+                pendingSpan = 0;
+            }
+        };
         private final Runnable confirmKeyUp = () -> {
             synchronized (this) {
                 if (!closed) send(BluetoothReports.KEYBOARD, new byte[8]);
@@ -589,6 +622,7 @@ final class BluetoothController {
             this.profile = profile;
             this.host = host;
             controls = new PhoneControlLink(host, false, () -> { if (link == this) page.finish(); });
+            status = new BluetoothTracking.Reporter(host);
         }
 
         synchronized boolean send(int id, byte[] data) {
@@ -617,12 +651,29 @@ final class BluetoothController {
         }
 
         synchronized void pinch(float scale) {
-            if (scale > 0) halfSpan = Math.max(1, Math.min(2047, Math.round(700 * scale)));
-            if (send(BluetoothReports.TOUCHPAD, BluetoothReports.contact(1, halfSpan, scale > 0)))
-                send(BluetoothReports.TOUCHPAD, BluetoothReports.contact(2, halfSpan, scale > 0));
+            if (scale <= 0) {
+                main.removeCallbacks(nextPinch);
+                nextPinch.run();
+                if (halfSpan != 0) sendContacts(halfSpan, false);
+                return;
+            }
+            int next = Math.max(1, Math.min(2047, Math.round(700 * scale)));
+            if (halfSpan == 0) sendContacts(next, true);
+            else {
+                if (pendingSpan == 0) main.postDelayed(nextPinch, 16);
+                pendingSpan = next;
+            }
+        }
+
+        private void sendContacts(int span, boolean down) {
+            halfSpan = down ? span : 0;
+            if (send(BluetoothReports.TOUCHPAD, BluetoothReports.contact(1, span, down)))
+                send(BluetoothReports.TOUCHPAD, BluetoothReports.contact(2, span, down));
         }
 
         synchronized void close() {
+            main.removeCallbacks(nextPinch);
+            status.close();
             controls.close();
             closed = true;
             main.removeCallbacks(confirmKeyUp);

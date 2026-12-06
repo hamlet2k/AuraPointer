@@ -53,7 +53,7 @@ Tap **?** at the top of the trackpad to see the gesture guide. Long-press a tool
 
 The trackpad keeps the phone screen awake while visible. You can lock it yourself. After unlocking, **Open trackpad** returns to the touch surface. If the receiving puck turns Wireless debugging off after locking or restarting, turn it on again on that puck. Your pairing usually survives. During an active session, the phone retries and looks up the current connection port at the saved Aura IP address. It also does this when you start a new session. If the Wi-Fi network blocks discovery, enter the port from the puck’s main Wireless debugging screen under **Connection options → Save connection** on the phone.
 
-On the Aura’s main screen, **Track with** appears the first time your paired phone connects. Choose **Aura puck** or **Phone** to start tracking with that device. You can also switch while pointing. The selected circle follows the controller that is actually driving the cursor.
+On the Aura’s main screen, **Pointers** shows each controller’s live status. Tap a row to see its controls. Use the action in the details pane to start or switch a session. A green **Active** dot identifies a running pointer. Bluetooth phones running this version also report wrist pause and hands mode.
 
 You can also tap **Start phone pointer** on the paired phone while the puck is pointing. Aura Pointer stops its puck session, then selects the phone when the phone mouse is ready. This works while the Aura settings window is closed.
 

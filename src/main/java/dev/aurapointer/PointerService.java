@@ -41,6 +41,10 @@ public final class PointerService extends Service {
         BrowserPadServer server = browser;
         return server == null ? "Starting browser trackpad…" : server.details();
     }
+    static ControllerSelector.Status browserStatus() {
+        BrowserPadServer server = browser;
+        return server == null ? ControllerSelector.Status.STARTING : server.status();
+    }
     static final String CHANGED = "dev.aurapointer.STATE_CHANGED";
     static final String RESUME = "dev.aurapointer.RESUME";
     static final String USE_HANDS = "dev.aurapointer.USE_HANDS";
@@ -50,6 +54,7 @@ public final class PointerService extends Service {
     static final String NAVIGATE = "dev.aurapointer.NAVIGATE";
     private final java.util.concurrent.ExecutorService navigation = java.util.concurrent.Executors.newSingleThreadExecutor();
     static volatile PhoneTrackpad.Output padOutput;
+    static volatile TwoFingerGesture.Pinch padPinch;
     private static volatile PuckConnection phoneKeyboard;
     static PuckConnection keyboardConnection() {
         Phase phase = session.phase;
@@ -95,6 +100,7 @@ public final class PointerService extends Service {
     private volatile PuckConnection connection;
     private volatile Thread receiverMonitor;
     private volatile AdbStream mouse;
+    private NetworkPinch pinch;
     private long handoffUntil;
     private boolean requestPuckRelease;
     private WristMotion motion;
@@ -147,6 +153,7 @@ public final class PointerService extends Service {
             else worker.post(() -> {
                 if (stopping || motion == null) return;
                 if (phoneMouse != null && hands != useHands) {
+                    if (useHands) sendPinch(0, phoneMouse);
                     hands = useHands;
                     getSharedPreferences("phone_pointer", 0).edit().putBoolean("use_hands", hands).apply();
                     phoneMouse.setMuted(hands);
@@ -248,6 +255,10 @@ public final class PointerService extends Service {
             handoffUntil = 0;
             String localMouse = browserMode ? WEB_MOUSE : MOUSE;
             write(browserMode ? registerMouse(WEB_MOUSE, true) : registerMouse(target != null));
+            if (browserMode || target != null) {
+                pinch = new NetworkPinch();
+                write(NetworkPinch.register());
+            }
             long deadline = SystemClock.elapsedRealtime() + 4000;
             boolean registered = false;
             while (!stopping && !mouse.isClosed() && SystemClock.elapsedRealtime() < deadline) {
@@ -286,6 +297,9 @@ public final class PointerService extends Service {
                 padOutput = (pressed, x, y, wheel, pan) -> worker.post(() -> {
                     if (stopping || mouse != connected) return;
                     phoneMouse.send(pressed, x, y, wheel, pan);
+                });
+                padPinch = span -> worker.post(() -> {
+                    if (!stopping && mouse == connected && !hands) sendPinch(span, phoneMouse);
                 });
                 phoneKeyboard = connection;
             }
@@ -341,6 +355,14 @@ public final class PointerService extends Service {
         }
     }
 
+    private void sendPinch(float span, PhoneMouse pointer) {
+        if (stopping || mouse == null || pinch == null) return;
+        try {
+            pointer.setMuted(span > 0 || hands);
+            pinch.send(span, this::write);
+        } catch (IOException lost) { disconnected("The trackpad disconnected."); }
+    }
+
     private void write(String command) throws IOException {
         byte[] bytes = command.getBytes(StandardCharsets.US_ASCII);
         mouse.write(bytes, 0, bytes.length);
@@ -364,6 +386,7 @@ public final class PointerService extends Service {
             BrowserPadServer server = new BrowserPadServer(address, https, BrowserPadServer.asset(this,"browser-pad.html"),
                     BrowserPadServer.asset(this,"browser-pad.js"),
                     (buttons,x,y,wheel,pan) -> worker.post(() -> { if (!stopping) browserMouse.send(buttons,x,y,wheel,pan); }),
+                    span -> worker.post(() -> { if (!stopping && connection == peer) sendPinch(span, browserMouse); }),
                     action -> {
                         if (stopping || connection != peer) throw new IOException("Browser trackpad stopped");
                         peer.navigate(action);
@@ -464,6 +487,7 @@ public final class PointerService extends Service {
         if (!recoverPhone) { fail(message); return; }
         stopMonitoring();
         padOutput = null;
+        padPinch = null;
         phoneKeyboard = null;
         phoneMouse = null;
         worker.removeCallbacksAndMessages(null);
@@ -536,6 +560,7 @@ public final class PointerService extends Service {
         if (target != null) PhoneStandby.service(this, false);
         stopMonitoring();
         padOutput = null;
+        padPinch = null;
         phoneKeyboard = null;
         if (target != null) getSharedPreferences("phone_pointer", 0).edit().remove("session_requested").remove("use_hands").apply();
         if (phoneWake != null && phoneWake.isHeld()) phoneWake.release();

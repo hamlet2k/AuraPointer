@@ -4,6 +4,8 @@ const pad = el('pad');
 let token = '', sequence = 0, sending = false, queue = [], held = false;
 let last = null, start = null, multi = false, moved = false, holdTimer, wheelCarry = 0, panCarry = 0;
 let tapStarted = 0, twoFingerTap = false, secondLifted = false, rightMouse = false;
+let pairStart = null, pairMode = '', pairFrame = 0;
+let indirectSpan = 0, indirectTimer = 0;
 const pointers = new Map();
 const navigationButtons = document.querySelectorAll('[data-action]');
 let paused = false, carryX = 0, carryY = 0;
@@ -35,6 +37,12 @@ reverseScroll.onchange = () => {
 };
 
 function clearTouch() {
+  cancelAnimationFrame(pairFrame);
+  pairFrame = 0;
+  pairStart = null;
+  pairMode = '';
+  clearTimeout(indirectTimer);
+  indirectSpan = 0;
   clearTimeout(holdTimer);
   pointers.clear();
   surface.classList.remove('touching');
@@ -106,7 +114,7 @@ async function flush(heartbeat=false) {
   let path = '/ping';
   if (recovering) {
     path = '/input';
-    headers['X-Aura-Input'] = '0,0,0,0';
+    headers['X-Aura-Input'] = 'p,0;0,0,0,0;h,' + (paused ? 1 : 0);
   } else if (edit) {
     path = '/type';
     headers['X-Aura-Key'] = edit.key;
@@ -166,6 +174,52 @@ function center() {
   return {x:x/pointers.size,y:y/pointers.size};
 }
 function click(button) { frame(button); frame(0); }
+function contacts(distance) {
+  if (!token || reconnecting) return;
+  const value = Math.min(8192, Math.round(distance));
+  const tail = queue[queue.length-1], before = queue[queue.length-2];
+  if (value > 0 && tail?.[0] === 'p' && tail[1] > 0 && before?.[0] === 'p' && before[1] > 0)
+    tail[1] = value;
+  else if (queue.length < 256) queue.push(['p',value]);
+  else { recover(); return; }
+  flush();
+}
+function touchPair() {
+  const [a,b] = pointers.values();
+  return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+}
+function movePair() {
+  pairFrame = 0;
+  if (!pairStart || pointers.size !== 2 || secondLifted) return;
+  const now = touchPair();
+  if (!pairMode) {
+    const travel = Math.hypot(now.x-pairStart.x, now.y-pairStart.y);
+    const spread = Math.abs(now.span-pairStart.span);
+    if (spread > 8 && spread > travel*1.5) {
+      pairMode='pinch';
+      baseline=null;
+      contacts(pairStart.span);
+    } else if (travel > 8 && travel >= spread*.85) pairMode='scroll';
+    else return;
+  }
+  twoFingerTap=false;
+  moved=true;
+  if (pairMode==='pinch') contacts(now.span);
+  else scroll(now.x-last.x, last.y-now.y);
+  last=now;
+}
+function finishPair() {
+  if (pairMode==='pinch') contacts(0);
+  cancelAnimationFrame(pairFrame);
+  pairFrame=0;
+  pairMode='';
+  pairStart=null;
+}
+function finishIndirectPinch() {
+  clearTimeout(indirectTimer);
+  if (indirectSpan) contacts(0);
+  indirectSpan=0;
+}
 function scroll(horizontal, vertical) {
   if (paused) return;
   const gain = speeds.scroll * (reverseScroll.checked ? -1 : 1);
@@ -178,6 +232,7 @@ function scroll(horizontal, vertical) {
 }
 pad.onpointerdown = e => {
   if (paused || reconnecting || (e.button!==0 && !(e.pointerType==='mouse' && e.button===2))) return;
+  finishIndirectPinch();
   e.preventDefault(); pad.setPointerCapture(e.pointerId);
   surface.classList.add('touching');
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,downX:e.clientX,downY:e.clientY});
@@ -188,6 +243,8 @@ pad.onpointerdown = e => {
     if (e.button===2) { rightMouse=true; frame(2); return; }
     holdTimer=setTimeout(()=>{ held=true; frame(1); },450);
   } else {
+    if (pointers.size===2 && !multi) pairStart=touchPair();
+    else finishPair();
     twoFingerTap=pointers.size===2 && !multi && !held && !moved && !rightMouse;
     multi=true;
     if (held || rightMouse) frame(0);
@@ -202,23 +259,28 @@ function updatePoint(e) {
 pad.onpointermove = e => {
   if (!pointers.has(e.pointerId)) return;
   updatePoint(e);
-  if (multi && (twoFingerTap || secondLifted || pointers.size!==2)) return;
+  if (multi) {
+    if (pointers.size === 2 && pairStart && !secondLifted && !pairFrame) pairFrame=requestAnimationFrame(movePair);
+    return;
+  }
   const next=center();
   if (!multi && !held && !moved && Math.hypot(next.x-start.x,next.y-start.y)<4) return;
   moved=true; clearTimeout(holdTimer);
-  if (pointers.size>=2) scroll(next.x-last.x, last.y-next.y);
-  else if (!multi) {
-    carryX += (next.x-last.x)*speeds.thumb;
-    carryY += (next.y-last.y)*speeds.thumb;
-    const dx = Math.trunc(carryX), dy = Math.trunc(carryY);
-    carryX -= dx; carryY -= dy;
-    if (dx || dy) frame(rightMouse?2:held?1:0,dx,dy);
-  }
+  carryX += (next.x-last.x)*speeds.thumb;
+  carryY += (next.y-last.y)*speeds.thumb;
+  const dx = Math.trunc(carryX), dy = Math.trunc(carryY);
+  carryX -= dx; carryY -= dy;
+  if (dx || dy) frame(rightMouse?2:held?1:0,dx,dy);
   last=next;
 };
 pad.onpointerup = e => {
   if (!pointers.has(e.pointerId)) return;
   updatePoint(e);
+  if (pairStart) {
+    cancelAnimationFrame(pairFrame);
+    movePair();
+    finishPair();
+  }
   pointers.delete(e.pointerId);
   clearTimeout(holdTimer);
   if (pointers.size) { secondLifted=true; last=center(); return; }
@@ -227,19 +289,29 @@ pad.onpointerup = e => {
   else if (!multi && !moved && Math.hypot(e.clientX-start.x,e.clientY-start.y)<4) click(1);
   clearTouch();
 };
-function cancel() { if (held || rightMouse) frame(0); clearTouch(); }
+function cancel() { finishPair(); finishIndirectPinch(); if (held || rightMouse) frame(0); clearTouch(); }
 pad.onpointercancel=cancel;
 pad.onlostpointercapture=e=>{if(pointers.has(e.pointerId)) cancel();};
 pad.oncontextmenu=e=>{e.preventDefault();};
 pad.addEventListener('wheel', e => {
   e.preventDefault();
   const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 200 : 1;
+  // Chromium and Firefox expose a laptop trackpad pinch as a Ctrl+wheel event.
+  if (e.ctrlKey && pointers.size === 0) {
+    if (paused || reconnecting || !token) return;
+    if (!indirectSpan) { indirectSpan=160; contacts(indirectSpan); baseline=null; }
+    indirectSpan=Math.max(8,Math.min(4096,indirectSpan*Math.exp(-e.deltaY*scale*.012)));
+    contacts(indirectSpan);
+    clearTimeout(indirectTimer);
+    indirectTimer=setTimeout(finishIndirectPinch,180);
+    return;
+  }
   scroll(e.deltaX * scale, -e.deltaY * scale);
 }, {passive:false});
 window.addEventListener('blur',cancel);
 window.addEventListener('pagehide',e=>{if (!e.persisted) end('Disconnected');});
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) { queue=[]; closeKeyboard(); clearTouch(); frame(0); baseline=null; }
+  if (document.hidden) { queue=[]; closeKeyboard(); contacts(0); clearTouch(); frame(0); baseline=null; }
   else flush(true);
 });
 window.addEventListener('pageshow',e=>{if(e.persisted) flush(true);});
@@ -277,7 +349,8 @@ for (const name of ['help','settings']) el(name+'Open').onclick=()=>{
 };
 function setPaused(value) {
   paused = value;
-  if (value) { queue = []; closeKeyboard(); clearTouch(); frame(0); }
+  if (value) { queue = []; closeKeyboard(); cancel(); frame(0); }
+  if (token && !reconnecting) { queue.push(['h',value?1:0]); flush(); }
   baseline = null;
   el('hands').hidden = value;
   el('resume').hidden = !value;
@@ -423,7 +496,7 @@ function aimSample(event) {
     el('motionStatus').textContent = 'Wrist aiming enabled';
     el('wristSetting').hidden = false;
   }
-  if (!token || paused || document.hidden) { baseline = null; return; }
+  if (!token || paused || pairMode==='pinch' || indirectSpan || document.hidden) { baseline = null; return; }
   const radians = Math.PI/180;
   const angle = (window.screen.orientation?.angle ?? window.orientation ?? 0)*radians;
   const beta = event.beta*radians, gamma = event.gamma*radians;

@@ -1,0 +1,10 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#42678080">
+    <item>
+        <selector>
+            <item android:state_focused="true"><shape><solid android:color="#31444B"/><stroke android:width="2dp" android:color="@color/muted"/><corners android:radius="10dp"/></shape></item>
+            <item android:state_hovered="true"><shape><solid android:color="#31444B"/><corners android:radius="10dp"/></shape></item>
+            <item android:state_activated="true"><shape><solid android:color="#2B3E45"/><corners android:radius="10dp"/></shape></item>
+            <item><shape><solid android:color="@android:color/transparent"/><corners android:radius="10dp"/></shape></item>
+        </selector>
+    </item>
+</ripple>

@@ -18,6 +18,7 @@ public final class ControllerProvider extends ContentProvider {
     private static String link, command;
     private static long lastPoll, commandUntil;
     private static PointerTuning reported, wanted;
+    private static String reportedPhase;
     private static int editMask;
     private static long revision;
     private static Integer reportedWheel, requestedWheel;
@@ -58,9 +59,20 @@ public final class ControllerProvider extends ContentProvider {
     }
 
     private static void clearProfile() {
+        reportedPhase = null;
         reported = wanted = null;
         reportedWheel = requestedWheel = null;
         editMask = 0;
+    }
+
+    static ControllerSelector.Status mouseStatus() {
+        synchronized (lock) {
+            if (online()) {
+                if ("HANDS".equals(reportedPhase)) return ControllerSelector.Status.HANDS;
+                if ("PAUSED".equals(reportedPhase)) return ControllerSelector.Status.PAUSED;
+            }
+            return ControllerSelector.Status.ACTIVE;
+        }
     }
 
     static boolean editWheel(Context context, String session, int speed) {
@@ -179,6 +191,9 @@ public final class ControllerProvider extends ContentProvider {
                 if (profile == null) clearProfile();
                 else {
                     reported = profile;
+                    String phase = extras.getString("phase");
+                    profileChanged |= !java.util.Objects.equals(reportedPhase, phase);
+                    reportedPhase = phase;
                     int wheel = extras.getInt("wheel", 8);
                     Integer nextWheel = wheel >= -7 && wheel <= 7 ? wheel : null;
                     profileChanged |= !java.util.Objects.equals(reportedWheel, nextWheel);
