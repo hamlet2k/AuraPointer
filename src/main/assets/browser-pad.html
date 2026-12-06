@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Aura Pointer · Browser trackpad</title>
+<style>
+:root{color-scheme:dark;font-family:Roboto,system-ui,sans-serif;background:#10191e;color:#f3f8f7}
+*{box-sizing:border-box}body{margin:0;padding:clamp(14px,4vw,32px);min-height:100vh}main{max-width:660px;margin:auto}
+header,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:21px;margin:8px 0}h2{font-size:24px;margin:0 0 6px}p{color:#bdcecf;line-height:1.45}
+section{margin-top:16px}form,#pad{background:#1b2b31;border:1px solid #365158;border-radius:18px;padding:20px}
+label{display:block;margin-bottom:7px}input,button{font:inherit;border-radius:11px;padding:12px 15px}
+input{background:#10191e;border:1px solid #60777b;color:#fff;width:100%;margin-bottom:14px;font-variant-numeric:tabular-nums;letter-spacing:.18em}
+button{background:#8ae7ca;color:#092720;border:0;font-weight:650;cursor:pointer}button:focus-visible,input:focus-visible,#pad:focus-visible{outline:3px solid #b0fbe3}
+.quiet,.actions button{background:#20333a;color:#d6e6e4;border:1px solid #365158}.actions{margin-top:10px}.actions button{flex:1}
+#pad{height:clamp(210px,55vh,580px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;place-items:center;background:radial-gradient(ellipse at center,#24433e,#1a2b30 78%);color:#afd4c9}
+#pad span{pointer-events:none}#status{font-size:14px;min-height:1.4em;margin:6px 0}.actions{touch-action:manipulation}[hidden]{display:none!important}
+</style></head><body><main><header><h1>Aura Pointer</h1><button id="leave" class="quiet" hidden>Disconnect</button></header>
+<p id="status" role="status"></p>
+<section id="entry"><form id="pair"><h2>Browser trackpad</h2><p>Enter the code shown on your Aura puck.</p><label for="code">Pairing code</label><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required><button>Connect</button></form></section>
+<section id="controls" hidden><div id="pad" tabindex="0" aria-label="Aura trackpad"><span>Trackpad</span></div><div class="actions"><button id="left">Left click</button><button id="right">Right click</button></div><p>Slide to move. Tap to click. Hold, then move to drag. Scroll with two fingers or a mouse wheel.</p></section></main><script src="/pad.js"></script></body></html>

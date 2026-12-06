@@ -40,6 +40,10 @@ public final class MotionTestRunner extends Instrumentation {
             SettingsCheck.checkNetworkSetup(this);
             return;
         }
+        if ("browser-server".equals(check)) {
+            BrowserServerCheck.run(this);
+            return;
+        }
         if ("tidy-shortcut".equals(check)) {
             TidyShortcutCheck.run(this);
             return;

@@ -18,7 +18,20 @@ final class SettingsCheck {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         Instrumentation.ActivityMonitor monitor = test.addMonitor(AdvancedActivity.class.getName(), null, false);
         Bundle result = new Bundle();
-        test.runOnMainSync(() -> result.putBoolean("connection_options", clickVisible(main, "Connection options")));
+        test.runOnMainSync(() -> {
+            result.putBoolean("connection_options", clickVisible(main, "Connections"));
+            if (RemoteTarget.saved(main) != null) clickVisible(main,"Aura puck · Wi-Fi");
+            else {
+                clickVisible(main,"Add connection");
+                for (View window : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                    android.widget.ListView options = window.findViewById(android.content.res.Resources.getSystem()
+                            .getIdentifier("select_dialog_listview","id","android"));
+                    if (options == null) continue;
+                    for (int i=0; i<options.getCount(); i++) if ("Wi-Fi".equals(options.getItemAtPosition(i)))
+                        options.performItemClick(options.getChildAt(i),i,options.getItemIdAtPosition(i));
+                }
+            }
+        });
         Activity form = test.waitForMonitorWithTimeout(monitor, 3000);
         test.removeMonitor(monitor);
         if (form != null) test.runOnMainSync(() -> {

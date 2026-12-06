@@ -155,6 +155,11 @@ final class BluetoothController {
                 if (!ok) { fail("Bluetooth registration ended. Reopen the trackpad or tap Retry."); return; }
                 registered = true;
                 state = State.READY;
+                if (page.getIntent().getBooleanExtra("choose_receiver", false)) {
+                    page.getIntent().removeExtra("choose_receiver");
+                    chooseHost();
+                    return;
+                }
                 if (resumeAddress == null && plugged != null && preferences.getBoolean("used", false))
                     resumeAddress = plugged.getAddress();
                 autoConnect();
@@ -300,11 +305,11 @@ final class BluetoothController {
             ready("More than one device matches. Choose the Aura you want to control.");
         } else if (pairing) {
             setup = Setup.WAIT;
-            ready("On the Aura, open Settings → Connected devices → Pair new device. Select this phone and confirm the code. The trackpad opens automatically.");
+            ready("On the Aura, open Settings → Connected devices → Pair new device. Select this phone and confirm the matching code.");
             main.postDelayed(pairingExpired, Math.max(1, pairingUntil - SystemClock.elapsedRealtime()));
         } else {
             setup = Setup.PAIR;
-            ready("Pair this phone from the Aura’s Bluetooth settings. The trackpad opens after you confirm the code."
+            ready("Pair this phone from the Aura’s Bluetooth settings and confirm the matching code."
                     + (bonded.isEmpty() ? "" : " Already paired a renamed Aura? Open Trackpad help."));
         }
     }
@@ -314,7 +319,7 @@ final class BluetoothController {
         return model.equals("android xr puck") || model.equals("xreal aura") || model.equals("xreal aura puck");
     }
 
-    private boolean pairedAura(BluetoothDevice device) {
+    static boolean pairedAura(BluetoothDevice device) {
         if (knownAura(name(device))) return true;
         try {
             ParcelUuid[] services = device.getUuids();
@@ -370,7 +375,7 @@ final class BluetoothController {
         return name(device) + " · " + device.getAddress();
     }
 
-    private String name(BluetoothDevice device) {
+    private static String name(BluetoothDevice device) {
         String name;
         try { name = device.getName(); }
         catch (SecurityException revoked) { name = null; }
@@ -381,6 +386,12 @@ final class BluetoothController {
         main.removeCallbacks(timeout);
         if (link != null && link.host.equals(device)) return;
         if (link != null) stopInput();
+        if (page.setupOnly()) {
+            preferences.edit().putString("receiver", device.getAddress()).apply();
+            page.setResult(android.app.Activity.RESULT_OK);
+            page.finish();
+            return;
+        }
         Link active = new Link(hid, device);
         link = active;
         active.controls.start();

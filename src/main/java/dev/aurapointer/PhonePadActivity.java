@@ -24,6 +24,8 @@ import android.widget.TextView;
 
 public final class PhonePadActivity extends Activity {
     static final String BLUETOOTH = "dev.aurapointer.BLUETOOTH_TRACKPAD";
+    static final String SETUP = "dev.aurapointer.SETUP_BLUETOOTH";
+    private ImageButton tuningButton;
     private BluetoothController bluetooth;
     private LinearLayout connection, navigationBar;
     private TextView connectionStatus;
@@ -43,7 +45,7 @@ public final class PhonePadActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (BLUETOOTH.equals(getIntent().getAction()) && !AuraHardware.isPuck()) {
+        if ((BLUETOOTH.equals(getIntent().getAction()) || setupOnly()) && !AuraHardware.isPuck()) {
             bluetooth = new BluetoothController(this, state);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -53,7 +55,7 @@ public final class PhonePadActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         int inset = Math.round(16 * getResources().getDisplayMetrics().density);
         page.setPadding(0, inset, 0, inset);
-        ScreenHeader heading = new ScreenHeader(this, bluetooth == null ? "Phone trackpad" : "Bluetooth trackpad");
+        ScreenHeader heading = new ScreenHeader(this, setupOnly() ? "Set up Bluetooth" : bluetooth == null ? "Wi-Fi trackpad" : "Bluetooth trackpad");
         heading.setPadding(inset, 0, inset, 0);
         page.addView(heading);
         ImageButton help = icon("Trackpad help", R.drawable.ic_pad_help, this::showHelp);
@@ -69,6 +71,8 @@ public final class PhonePadActivity extends Activity {
             });
             heading.addView(microphone, new LinearLayout.LayoutParams(dp(48), dp(48)));
         }
+        tuningButton = icon("Pointer settings", R.drawable.ic_tuning, this::showTuning);
+        heading.addView(tuningButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
         heading.addView(help, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         if (bluetooth != null) {
@@ -129,6 +133,20 @@ public final class PhonePadActivity extends Activity {
         addNavigationButton("Home on Aura", R.drawable.ic_pad_home, AuraNavigation.HOME);
         addNavigationButton("Recent apps on Aura", R.drawable.ic_pad_recents, AuraNavigation.RECENTS);
         setContentView(page);
+    }
+
+    boolean setupOnly() { return SETUP.equals(getIntent().getAction()); }
+
+    private void showTuning() {
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        TuningControls controls = new TuningControls(this, true);
+        controls.networkSelection(bluetooth == null);
+        controls.setPadding(dp(20), dp(12), dp(20), dp(10));
+        scroll.addView(controls);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Pointer settings").setView(scroll)
+                .setPositiveButton("Done", null).create();
+        dialog.show();
+        dialog.getWindow().setGravity(Gravity.BOTTOM);
     }
 
     private void addPadButton(ImageButton button, int gravity) {
@@ -276,6 +294,7 @@ public final class PhonePadActivity extends Activity {
             }
             connect.setVisibility(button == null ? View.GONE : View.VISIBLE);
             if (button != null) connect.setText(button);
+            tuningButton.setVisibility(active ? View.VISIBLE : View.GONE);
             microphone.setVisibility(active ? View.VISIBLE : View.GONE);
             microphone.setEnabled(active && !bluetooth.hands);
             navigationBar.setVisibility(active ? View.VISIBLE : View.GONE);

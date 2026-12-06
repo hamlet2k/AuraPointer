@@ -15,8 +15,6 @@ import android.service.quicksettings.TileService;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
@@ -37,7 +35,6 @@ public final class PairActivity extends Activity {
     private TextView setupHint;
     private Button enableDeveloperOptions, openWireless;
     private boolean paired;
-    private RadioButton phoneConnection, networkConnection;
     private boolean observingDeveloperOptions;
     private final ContentObserver developerOptionsObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
         @Override public void onChange(boolean selfChange) { refreshSetup(); }
@@ -57,7 +54,7 @@ public final class PairActivity extends Activity {
         page.setBackgroundResource(R.color.surface);
         int pad = Math.round(18 * getResources().getDisplayMetrics().density);
         page.setPadding(pad, pad, pad, pad);
-        page.addView(new ScreenHeader(this, "Connection options"));
+        page.addView(new ScreenHeader(this, "Built-in wrist pointer"));
         ScrollView scroll = new ScrollView(this);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout panel = new LinearLayout(this);
@@ -66,12 +63,6 @@ public final class PairActivity extends Activity {
         panel.setPadding(0, pad, 0, 0);
         scroll.addView(panel);
         setContentView(page);
-        RadioGroup connections = new RadioGroup(this);
-        connections.setOrientation(LinearLayout.HORIZONTAL);
-        panel.addView(connections);
-        RadioButton puckConnection = option(connections, "Aura puck");
-        phoneConnection = option(connections, "Phone");
-        networkConnection = option(connections, "Network device");
         columns = new LinearLayout(this);
         panel.addView(columns);
         systemStep = card("Android settings");
@@ -149,49 +140,13 @@ public final class PairActivity extends Activity {
             finish();
         });
         if (paired) unpair = PairingAccess.addUnpair(this, connectionFields, null);
-        LinearLayout external = card("Bluetooth phone");
-        panel.addView(external, new LinearLayout.LayoutParams(-1, -2));
-        button(external, "Set up Bluetooth phone", () -> PhoneControlSetup.open(this));
-        LinearLayout network = card("Network device (Wi-Fi)");
-        panel.addView(network);
-        TextView networkHint = text(network, "Connect both devices to the same Wi-Fi. On the other device, open Aura Pointer → Connection options. Enter this puck’s IP address and connection port, then choose Pair device with pairing code here for the remaining two fields.", 17);
-        button(network, "Open Wireless debugging", () -> openWirelessDebugging(this, networkHint));
-        panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol) {
-                int width = Math.min(r - l, dp(560));
-                external.setLayoutParams(new LinearLayout.LayoutParams(width, -2));
-                network.setLayoutParams(new LinearLayout.LayoutParams(width, -2));
-            }
-        });
-        connections.setOnCheckedChangeListener((group, id) -> {
-            boolean local = id == puckConnection.getId();
-            columns.setVisibility(local ? View.VISIBLE : View.GONE);
-            external.setVisibility(id == phoneConnection.getId() ? View.VISIBLE : View.GONE);
-            network.setVisibility(id == networkConnection.getId() ? View.VISIBLE : View.GONE);
-            if (local) arrangeCards(panel.getWidth());
-        });
-        boolean phone = state == null ? AuraPhoneControls.tracking() || AuraPhoneControls.prefs(this).getBoolean("phone_selected", false)
-                : state.getBoolean("phone_connection");
-        boolean showNetwork = state != null ? state.getBoolean("network_connection") : PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
-        connections.check(showNetwork ? networkConnection.getId() : phone ? phoneConnection.getId() : puckConnection.getId());
         pairingDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_PAIRING, pairPort);
         connectDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT, connectPort);
     }
 
-    private RadioButton option(RadioGroup group, String label) {
-        RadioButton button = new RadioButton(this);
-        button.setId(View.generateViewId());
-        button.setText(label);
-        button.setMinHeight(dp(48));
-        group.addView(button);
-        return button;
-    }
-
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        if (phoneConnection != null) {
-            state.putBoolean("phone_connection", phoneConnection.isChecked());
-            state.putBoolean("network_connection", networkConnection.isChecked());
+        if (columns != null) {
             state.putBoolean("pair_again", paired && pairingForm.getVisibility() == View.VISIBLE);
             state.putBoolean("manual_port", !paired && manualPort.getVisibility() == View.VISIBLE);
         }
@@ -352,6 +307,7 @@ public final class PairActivity extends Activity {
                 pair.setEnabled(true);
                 if (unpair != null) unpair.setEnabled(true);
                 if (success) {
+                    setResult(RESULT_OK);
                     finish();
                 } else {
                     status.setText("Pairing failed. Open a fresh pairing dialog and use its port and six-digit code.");

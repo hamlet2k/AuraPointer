@@ -26,6 +26,14 @@ import io.github.muntashirakon.adb.AdbStream;
 public final class PointerService extends Service {
     static final String MOUSE = "Aura Pointer Wrist Mouse";
     static final String PHONE_MOUSE = "Aura Pointer Phone Mouse";
+    static final String WEB_MOUSE = "Aura Pointer Browser Mouse";
+    static final String BROWSER = "dev.aurapointer.BROWSER";
+    static volatile boolean browserMode;
+    private static volatile BrowserPadServer browser;
+    static String browserDetails() {
+        BrowserPadServer server = browser;
+        return server == null ? "Starting browser trackpad…" : server.details();
+    }
     static final String CHANGED = "dev.aurapointer.STATE_CHANGED";
     static final String RESUME = "dev.aurapointer.RESUME";
     static final String USE_HANDS = "dev.aurapointer.USE_HANDS";
@@ -62,11 +70,15 @@ public final class PointerService extends Service {
     private static final String CHANNEL = "wrist_pointer";
     private static final int NOTIFICATION = 17;
     static String registerMouse(boolean phone) {
+        return registerMouse(phone ? PHONE_MOUSE : MOUSE, phone);
+    }
+
+    private static String registerMouse(String name, boolean wheel) {
         // The phone adds Generic Desktop Wheel to the two relative axes in its mouse report.
-        return "{\"id\":1,\"command\":\"register\",\"name\":\"" + (phone ? PHONE_MOUSE : MOUSE)
+        return "{\"id\":1,\"command\":\"register\",\"name\":\"" + name
                 + "\",\"vid\":4617,\"pid\":2,\"bus\":\"usb\",\"descriptor\":[5,1,9,2,161,1,9,1,161,0,5,9,"
                 + "25,1,41,3,21,0,37,1,149,3,117,1,129,2,149,1,117,5,129,3,5,1,9,48,9,49,"
-                + (phone ? "9,56," : "") + "21,129,37,127,117,8,149," + (phone ? 3 : 2) + ",129,6,192,192]}\n";
+                + (wheel ? "9,56," : "") + "21,129,37,127,117,8,149," + (wheel ? 3 : 2) + ",129,6,192,192]}\n";
     }
     private HandlerThread thread;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -145,9 +157,10 @@ public final class PointerService extends Service {
             return START_NOT_STICKY;
         }
         if (target == null && AuraPhoneControls.tracking()) AuraPhoneControls.stopTracking();
+        browserMode = target == null && intent != null && BROWSER.equals(intent.getAction());
         recoverPhone = intent == null;
         requestPuckRelease = target != null && intent != null && START_FROM_PHONE.equals(intent.getAction());
-        if (intent != null && HANDOFF.equals(intent.getAction()))
+        if (browserMode || (intent != null && HANDOFF.equals(intent.getAction())))
             handoffUntil = SystemClock.elapsedRealtime() + 24_000;
         if (target != null) {
             hands = recoverPhone && getSharedPreferences("phone_pointer", 0).getBoolean("use_hands", false);
@@ -171,7 +184,7 @@ public final class PointerService extends Service {
         try {
             int port = target == null ? PuckConnection.connectionPort(this) : target.port;
             if (stopping) return;
-            if (port == 0) { fail("Open Connection options and enter the port from the main Wireless debugging page."); return; }
+            if (port == 0) { fail("Open Connections and enter the port from the main Wireless debugging page."); return; }
             connection = target == null ? new PuckConnection() : new PuckConnection(target);
             if (stopping) { connection.close(); return; }
             try {
@@ -207,16 +220,21 @@ public final class PointerService extends Service {
             if (stopping) return;
             requestPuckRelease = false;
             handoffUntil = 0;
-            write(registerMouse(target != null));
+            String localMouse = browserMode ? WEB_MOUSE : MOUSE;
+            write(browserMode ? registerMouse(WEB_MOUSE, true) : registerMouse(target != null));
             long deadline = SystemClock.elapsedRealtime() + 4000;
             boolean registered = false;
             while (!stopping && !mouse.isClosed() && SystemClock.elapsedRealtime() < deadline) {
-                registered = target == null ? hasMouse(this, MOUSE) : connection.remoteMouseRegistered();
+                registered = target == null ? hasMouse(this, localMouse) : connection.remoteMouseRegistered();
                 if (registered) break;
                 SystemClock.sleep(target == null ? 100 : 250);
             }
             if (stopping) return;
             if (!registered) { disconnected("Android XR did not register the wrist mouse."); return; }
+            if (browserMode) {
+                startBrowser();
+                return;
+            }
             SensorManager sensors = getSystemService(SensorManager.class);
             Sensor orientation = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
             if (orientation == null && target != null) orientation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
@@ -258,7 +276,7 @@ public final class PointerService extends Service {
             }
         } catch (Exception e) {
             disconnected(target == null ? "Connection failed. Check Wireless debugging, the connection port, and this app’s pairing."
-                    : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Connection options.");
+                    : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Connections.");
         }
     }
 
@@ -282,7 +300,7 @@ public final class PointerService extends Service {
                 int dx = x / left, dy = y / left, scroll = wheel / left;
                 batch.append("{\"id\":1,\"command\":\"report\",\"report\":[").append(buttons)
                         .append(',').append(dx & 255).append(',').append(dy & 255);
-                if (target != null) batch.append(',').append(scroll & 255);
+                if (target != null || browserMode) batch.append(',').append(scroll & 255);
                 batch.append("]}\n");
                 x -= dx;
                 y -= dy;
@@ -299,9 +317,39 @@ public final class PointerService extends Service {
         mouse.write(bytes, 0, bytes.length);
     }
 
+    private void startBrowser() {
+        try {
+            String address = BrowserPadServer.wifiAddress(this);
+            BrowserPadServer server = new BrowserPadServer(address, BrowserPadServer.asset(this,"browser-pad.html"),
+                    BrowserPadServer.asset(this,"browser-pad.js"),
+                    (buttons,x,y,wheel) -> worker.post(() -> { if (!stopping) report(buttons,x,y,wheel); }),
+                    () -> sendBroadcast(new Intent(CHANGED).setPackage(getPackageName())));
+            server.start(3000, true);
+            synchronized (this) {
+                if (stopping) { server.stop(); return; }
+                browser = server;
+            }
+            main.post(() -> {
+                if (stopping) return;
+                announce(Phase.RUNNING, "Browser trackpad running");
+                getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(session.message));
+            });
+            worker.postDelayed(this::checkConnection,1500);
+        } catch (IOException unavailable) {
+            fail("Couldn’t host the trackpad. Connect the puck to Wi-Fi and start again.");
+        }
+    }
+
     private void checkConnection() {
         if (stopping || mouse == null) return;
-        if (mouse.isClosed() || (target == null && !hasMouse(this, MOUSE))) disconnected("The wrist mouse disconnected.");
+        BrowserPadServer server = browser;
+        if (server != null) {
+            server.tick();
+            try {
+                if (!server.getHostname().equals(BrowserPadServer.wifiAddress(this))) throw new IOException();
+            } catch (IOException unavailable) { fail("Wi-Fi changed. Start the browser trackpad again."); return; }
+        }
+        if (mouse.isClosed() || (target == null && !hasMouse(this, browserMode ? WEB_MOUSE : MOUSE))) disconnected("The pointer disconnected.");
         else {
             try { write("\n"); }
             catch (IOException lost) { disconnected("The wrist mouse disconnected."); return; }
@@ -409,7 +457,14 @@ public final class PointerService extends Service {
     }
 
     @Override public void onDestroy() {
-        stopping = true;
+        BrowserPadServer server;
+        synchronized (this) {
+            stopping = true;
+            server = browser;
+            browser = null;
+            browserMode = false;
+        }
+        if (server != null) new Thread(server::stop, "Close browser trackpad").start();
         navigation.shutdownNow();
         if (target != null) PhoneStandby.service(this, false);
         stopMonitoring();

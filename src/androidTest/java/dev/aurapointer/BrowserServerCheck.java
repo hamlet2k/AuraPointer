@@ -1,0 +1,61 @@
+package dev.aurapointer;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.os.Bundle;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+final class BrowserServerCheck {
+    static void run(Instrumentation test) {
+        List<String> reports = new ArrayList<>();
+        BrowserPadServer server = new BrowserPadServer("127.0.0.1","page","script",
+                (b,x,y,w) -> reports.add(b+","+x+","+y+","+w), () -> {});
+        Bundle result = new Bundle();
+        try {
+            server.start(2000, true);
+            String code = server.details().substring(server.details().length()-6);
+            String origin = "http://127.0.0.1:"+server.getListeningPort();
+            String pair = "X-Aura-Code: "+code+"\r\n";
+            require(post(server,"/pair","http://example.invalid",pair).startsWith("403"),"cross-origin pairing");
+            String ok = post(server,"/pair",origin,pair);
+            require(ok.startsWith("200"),"pair");
+            String auth = "Authorization: Bearer "+ok.substring(4)+"\r\n";
+            require(post(server,"/pair",origin,pair).startsWith("409"),"second controller");
+            String move = "X-Aura-Sequence: 1\r\nX-Aura-Input: 1,12,-4,0;0,0,0,1\r\n";
+            require(post(server,"/input",origin,move).startsWith("401"),"unpaired input");
+            require(post(server,"/input",origin,auth+move.replace("0,0,0,1","0,400,0,0")).startsWith("400")
+                    && reports.isEmpty(),"invalid batch delivered a partial report");
+            require(post(server,"/input",origin,auth+move).startsWith("200") && reports.size()==2,"motion and scroll");
+            require(post(server,"/input",origin,auth+move).startsWith("409") && reports.size()==2,"duplicate input");
+            require(post(server,"/leave",origin,auth).startsWith("200") && reports.get(2).equals("0,0,0,0"),"button release");
+            require(post(server,"/input",origin,auth+move).startsWith("401"),"revoked browser session");
+            result.putString("browser","Pairing, origin, exclusive session, input validation, scrolling, release and revocation passed");
+            test.finish(Activity.RESULT_OK,result);
+        } catch (Exception error) {
+            result.putString("error",error.toString());
+            test.finish(Activity.RESULT_CANCELED,result);
+        } finally { server.stop(); }
+    }
+    private static void require(boolean value,String message) {
+        if (!value) throw new IllegalStateException(message);
+    }
+    private static String post(BrowserPadServer server,String path,String origin,String headers) throws Exception {
+        try (Socket socket = new Socket("127.0.0.1",server.getListeningPort())) {
+            socket.setSoTimeout(3000);
+            String request = "POST "+path+" HTTP/1.1\r\nHost: 127.0.0.1:"+server.getListeningPort()
+                    +"\r\nOrigin: "+origin+"\r\n"+headers+"Connection: close\r\nContent-Length: 0\r\n\r\n";
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
+            String status = in.readLine().split(" ")[1];
+            String line;
+            while ((line=in.readLine())!=null && !line.isEmpty()) { /* headers */ }
+            String body=in.readLine();
+            return status+" "+(body==null ? "" : body);
+        }
+    }
+}

@@ -41,7 +41,7 @@ final class SystemSpeedControls extends LinearLayout {
         numbers = new TextView[keys.length];
         setOrientation(VERTICAL);
         setPadding(0, dp(16), 0, 0);
-        text("System speeds", 19).setAccessibilityHeading(true);
+        text("Aura system speeds", 19).setAccessibilityHeading(true);
         text(builtIn ? "These speeds affect the puck’s built-in touchpad across Aura apps."
                 : "Scrolling changes across Aura apps and is shared with other mice connected to the Aura.", 14);
         for (int i = 0; i < keys.length; i++) {

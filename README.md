@@ -7,14 +7,14 @@ Aura Pointer turns the XREAL Aura puck into a wrist-controlled system mouse. Aim
 ## Install and use
 
 1. Download the latest APK on the puck, open it from Downloads, and approve installation. The [first-install guide](https://aura-pointer.vercel.app/#install-prompts) explains the browser warning, source permission and Play Protect scan.
-2. Connect to Wi-Fi and open **Connection options → Aura puck**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
+2. Connect to Wi-Fi and open **Connections → Set up built-in wrist pointer**. If you see **Enable Developer options**, tap it to open **About this device**, tap **Build number** seven times, and confirm your screen lock if asked. Return to Aura Pointer and choose **Open Wireless debugging**. Turn it on and select **Pair device with pairing code**. Enter the pairing port and six-digit code in Aura Pointer while that dialog is open.
 3. Choose **Start pointer**. You can then leave the settings window. After rebooting, enable Wireless debugging if needed and start the pointer again. Android normally retains pairing.
 
 After the first pairing, choose **Add tile** in Android’s Quick Settings prompt. If you skip it, **Add to Quick Settings** remains available in Aura Pointer. Open Quick Settings from any XR window and tap **Aura Pointer** to turn tracking off or on. The second line shows **Wrist control on** or **Wrist control off**. The puck’s touchpad still works while wrist tracking is off. You can also add or move the tile using the Quick Settings editor.
 
 Shake the puck to bring the cursor to the middle of your current view. For small targets, aim with your wrist and slide a finger on the touchpad to fine-tune the same cursor. Tap to click.
 
-Starting in 0.10, **Flip to pause or resume** is on by default. With wrist control running and the touchpad facing up, roll it face down, hold for about a quarter second, then roll it face up within two seconds. Do the same flip to resume. The touchpad works throughout. While paused, **Resume pointer** in the app and the Quick Settings tile can also resume tracking. Switch the gesture off in **Aiming tips** at any time. **Stop pointer** ends the session, including gesture detection.
+Starting in 0.10, **Flip to pause or resume** is on by default. With wrist control running and the touchpad facing up, roll it face down, hold for about a quarter second, then roll it face up within two seconds. Do the same flip to resume. The touchpad works throughout. While paused, **Resume pointer** in the app and the Quick Settings tile can also resume tracking. Switch the gesture off in **Pointer** at any time. **Stop pointer** ends the session, including gesture detection.
 
 **Stabilization** controls how much small wrist motion the pointer filters. It starts at **Balanced**. Try **Strong** if tapping nudges the cursor, **Light** for more immediate fine aiming, or **Off** for the original response. Changes take effect while tracking.
 
@@ -24,19 +24,19 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 ## Use a phone as the controller
 
-Bluetooth is the default phone connection in the 0.30 preview. Install the preview APK on the phone. The Aura receives Bluetooth mouse, keyboard, and touchpad input. Wireless debugging can stay off on both devices.
+Bluetooth is the default phone connection in this preview. Install the preview APK on the phone. The Aura receives Bluetooth mouse, keyboard, and touchpad input. Wireless debugging can stay off on both devices.
 
-1. On the phone, choose **Open Bluetooth trackpad**. Allow **Nearby devices** and turn on Bluetooth if prompted.
+1. On the phone, choose **Set up Bluetooth**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
-3. After you confirm the code, the phone opens the trackpad automatically. Next time it reconnects to the same Aura. If the Aura is asleep, wake it and tap **Reconnect**. If several Auras match, choose the one you want. For a renamed Aura previously paired outside the app, or to change receivers, open **Trackpad help → Choose paired Aura**. Tap the top-left arrow to leave the trackpad and stop tracking. The Bluetooth pairing stays saved.
+3. After you confirm the code, the app returns to **Pointer**. Choose **Start pointer** to open the trackpad. Next time it reconnects to the same Aura. If the Aura is asleep, wake it and tap **Reconnect**. If several Auras match, choose the one you want. For a renamed Aura previously paired outside the app, or to change receivers, open **Trackpad help → Choose paired Aura**. Tap the top-left arrow to leave the trackpad and stop tracking. The Bluetooth pairing stays saved.
 
 Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. To type, click a field on the Aura and tap the keyboard icon on the phone. Your installed keyboard opens below the trackpad. Click another field to continue typing there. Tap the keyboard icon again to hide it.
 
-The phone connects as a Bluetooth mouse and keyboard. **Phone connection** on the puck opens Android’s Bluetooth settings. The puck’s own wrist pointer and optional Wi-Fi controllers use Wireless debugging.
+The phone connects as a Bluetooth mouse and keyboard. **Connections → Add connection → Bluetooth phone** on the puck opens Android’s Bluetooth settings. The puck’s own wrist pointer and optional Wi-Fi controllers use Wireless debugging.
 
 The trackpad microphone uses your phone’s speech recognition service and may ask for microphone access. Bluetooth types the result into the focused Aura field. Key positions follow the physical keyboard layout selected on the Aura. For the supported Spanish letters and punctuation, select **English (US), International style** as the physical keyboard layout for the phone on the Aura.
 
-On the Bluetooth trackpad, tap with two fingers to right-click. Slide both fingers together to scroll. Point at zoomable content, then spread two fingers to zoom in or pinch them together to zoom out. Adjust **Scroll speed** beside Thumb speed on the phone. Its default is 1×.
+On the Bluetooth trackpad, tap with two fingers to right-click. Slide both fingers together to scroll. Point at zoomable content, then spread two fingers to zoom in or pinch them together to zoom out. Adjust **Bluetooth scroll speed** beside Thumb speed on the phone. Its default is 1×.
 
 Fresh pairings use native touchpad pinch. An upgrade with a saved receiver starts with **Use keyboard zoom shortcuts for pinch** enabled, so you can zoom in apps such as Chrome using the existing pairing. Switch modes in **Trackpad help** on the phone. To use native pinch with an older pairing, you may need to forget the phone in the Aura’s Bluetooth settings and pair it again once.
 
@@ -50,9 +50,18 @@ Swipe one finger up on either pair of side arrows for Recent apps or down for Qu
 
 Bluetooth is the default on phones. To use an Android device as a Wi-Fi trackpad, install Aura Pointer on it and connect both devices to the same Wi-Fi.
 
-1. On the puck, open **Connection options → Network device → Open Wireless debugging**. Enable Wireless debugging and note the IP address and connection port on the main Android settings page.
-2. On the controller, open **Connection options** and enter those two values. On the puck, tap **Pair device with pairing code**. Keep the dialog open and enter its separate pairing port and six-digit code on the controller. Tap **Pair with Aura**.
-3. Tap **Start Wi-Fi pointer** to open the trackpad. To reconnect later, return to **Connection options**. A saved pairing can also be updated or removed there.
+1. On the puck, open **Connections → Add connection → Network device · Wi-Fi → Wireless debugging**. Enable Wireless debugging and note the IP address and connection port on the main Android settings page.
+2. On the controller, open **Connections → Add connection → Wi-Fi** and enter those two values. On the puck, tap **Pair device with pairing code**. Keep the dialog open and enter its separate pairing port and six-digit code on the controller. Tap **Pair with Aura**.
+3. On **Pointer**, select **Aura puck · Wi-Fi** and tap **Start pointer** to open the trackpad. Use **Connections** to edit or forget a pairing. On the puck, selecting a configured controller previews its settings. Start or switch explicitly.
+
+The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to both native phone connections. The settings icon on the trackpad opens the same controls during a session. **Bluetooth scroll speed** applies to the phone’s Bluetooth gestures. **Aura system speeds** over Wi-Fi changes the receiver’s system settings.
+
+### Use a browser as a trackpad
+
+1. On the puck, set up its built-in wrist pointer once and enable Wireless debugging. Open **Connections → Add connection → Browser trackpad**.
+2. In **Pointer**, choose **Start pointer**. The puck displays a local web address and a six-digit pairing code.
+3. Open that address in a browser on the same trusted Wi-Fi and enter the code. The browser needs no APK or Bluetooth pairing. Slide to move, tap to click, hold and slide to drag, and scroll with two fingers or a mouse wheel. Left- and right-click buttons are also available.
+4. **Disconnect** releases the browser and generates a new code. **Stop pointer** on the puck closes the host. A browser session uses local HTTP, accepts one controller at a time, and ends if the puck leaves its Wi-Fi network.
 
 ## Build and release
 

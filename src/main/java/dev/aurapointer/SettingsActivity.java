@@ -24,234 +24,425 @@ import android.widget.Toast;
 
 public final class SettingsActivity extends Activity implements InputManager.InputDeviceListener {
     static final String OPEN_TRACKPAD = "dev.aurapointer.OPEN_TRACKPAD";
+    private static final int WIFI = 21, BT = 22, LOCAL = 23, NEARBY = 24;
+    private static final ControllerSelector.Source PUCK = ControllerSelector.Source.PUCK,
+            NETWORK = ControllerSelector.Source.NETWORK, BT_PHONE = ControllerSelector.Source.BLUETOOTH,
+            BROWSER = ControllerSelector.Source.BROWSER;
+    private ControllerSelector.Source source, afterStop;
+    private final boolean puck = AuraHardware.isPuck();
+    private boolean connections, resumed, openPadWhenReady;
     private InputManager input;
-    private TextView session;
-    private TextView detail;
+    private LinearLayout columns, list, pane, management, tabs, sessionCard, extras;
+    private TextView session, detail, pickerTitle;
+    private Button run, resume, openPad, stopPuck, firstWifi, pointerTab, connectionsTab, receiverPicker;
     private ControllerSelector selector;
     private TuningControls adjustments;
-    private LinearLayout aimingTips;
-    private Button run, resume, connectionOptions, openPad;
-    private boolean openPadWhenReady, resumed;
     private Switch flipControl;
-    private Button addTile, stopRemote;
-    private LinearLayout tuningCard;
     private UpdatePanel updates;
+    private String managementState = "";
+    private final Runnable expiry = this::showSession;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { showSession(); }
     };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        String saved = getSharedPreferences("pointer_ui", 0).getString("source", puck ? "PUCK" : "BLUETOOTH");
+        source = ControllerSelector.Source.valueOf(saved);
+        connections = state != null && state.getBoolean("connections");
         openPadWhenReady = state != null ? state.getBoolean("open_pad") : OPEN_TRACKPAD.equals(getIntent().getAction());
+        if (!puck && (openPadWhenReady || PointerService.session.started())) source = NETWORK;
+        if (state != null && state.getString("after_stop") != null)
+            afterStop = ControllerSelector.Source.valueOf(state.getString("after_stop"));
         input = getSystemService(InputManager.class);
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dp(24), dp(20), dp(24), dp(20));
-        scroll.addView(panel);
+        LinearLayout page = column();
+        page.setPadding(dp(18), dp(12), dp(18), dp(16));
+        scroll.addView(page);
         setContentView(scroll);
-
-        LinearLayout columns = new LinearLayout(this);
-        panel.addView(columns);
-        LinearLayout pointer = card();
-        LinearLayout tuning = card();
-        tuningCard = tuning;
-        columns.addView(pointer);
-        columns.addView(tuning);
-        scroll.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (right - left == oldRight - oldLeft) return;
-            boolean wide = right - left >= dp(620);
-            columns.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-            pointer.setLayoutParams(wide ? new LinearLayout.LayoutParams(0, -1, 0.85f)
-                    : new LinearLayout.LayoutParams(-1, -2));
-            LinearLayout.LayoutParams second = wide ? new LinearLayout.LayoutParams(0, -1, 1.15f)
-                    : new LinearLayout.LayoutParams(-1, -2);
-            if (wide) second.setMarginStart(dp(16)); else second.topMargin = dp(16);
-            tuning.setLayoutParams(second);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        page.addView(bar);
+        TextView brand = label(bar, "Aura Pointer", 23);
+        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        Drawable logo = getDrawable(R.drawable.aura_mark);
+        logo.setBounds(0, 0, dp(30), dp(30));
+        brand.setCompoundDrawablesRelative(logo, null, null, null);
+        brand.setCompoundDrawablePadding(dp(9));
+        brand.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        Button help = button(bar, "Help", this::help);
+        help.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        tabs = new LinearLayout(this);
+        page.addView(tabs);
+        pointerTab = tab("Pointer", false);
+        connectionsTab = tab("Connections", true);
+        columns = new LinearLayout(this);
+        addSpaced(page, columns, 12);
+        list = column();
+        columns.addView(list);
+        pickerTitle = label(list, puck ? "Track with" : "Connection", 19);
+        selector = new ControllerSelector(this, this::select);
+        list.addView(selector);
+        receiverPicker = button(list, "", () -> {
+            if (!hasNetwork() || !knownBt()) return;
+            new android.app.AlertDialog.Builder(this).setTitle("Connection")
+                    .setSingleChoiceItems(new String[]{"Aura puck · Bluetooth","Aura puck · Wi-Fi"},source==NETWORK ? 1 : 0,
+                            (dialog,which) -> { dialog.dismiss(); select(which==1 ? NETWORK : BT_PHONE); }).show();
         });
-
-        TextView title = label(pointer, "Aura Pointer", 30, R.color.ink);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        Drawable mark = getDrawable(R.drawable.aura_mark);
-        mark.setBounds(0, 0, dp(32), dp(32));
-        title.setCompoundDrawablesRelative(mark, null, null, null);
-        title.setCompoundDrawablePadding(dp(10));
-        if (AuraHardware.isPuck()) {
-            selector = new ControllerSelector(this, state, this::showSession);
-            addSpaced(pointer, selector, 10);
-        }
-        session = label(pointer, "", 18, R.color.mint);
-        session.setPadding(0, dp(12), 0, 0);
-        detail = label(pointer, "", 16, R.color.muted);
-        detail.setPadding(0, dp(6), 0, dp(18));
-        run = new Button(this);
+        selector.setVisibility(puck ? View.VISIBLE : View.GONE);
+        receiverPicker.setVisibility(puck ? View.GONE : View.VISIBLE);
+        pane = column();
+        columns.addView(pane);
+        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l == or-ol) return;
+            boolean wide = r-l >= dp(680);
+            columns.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            list.setLayoutParams(new LinearLayout.LayoutParams(wide ? dp(215) : -1, -2));
+            LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(wide ? 0 : -1, -2, wide ? 1 : 0);
+            if (wide) bounds.setMarginStart(dp(18)); else bounds.topMargin = dp(8);
+            pane.setLayoutParams(bounds);
+        });
+        sessionCard = card(pane);
+        session = label(sessionCard, "", 23);
+        session.setAccessibilityHeading(true);
+        detail = label(sessionCard, "", 15);
+        detail.setTextIsSelectable(true);
+        run = button(sessionCard, "", this::runSelected);
         run.setBackgroundResource(R.drawable.control_primary);
         run.setTextColor(getColor(R.color.deep));
-        run.setOnClickListener(v -> {
-            if (selector != null && AuraPhoneControls.tracking()) { AuraPhoneControls.stopTracking(); return; }
-            Intent service = new Intent(this, PointerService.class);
-            if (PointerService.session.started()) {
-                openPadWhenReady = false;
-                stopService(service);
-            }
-            else if (selector != null && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
-                selector.choosePhoneStop();
-            } else if (selector != null && selector.phoneSelected()) {
-                PhoneControlSetup.open(this);
-            } else if (!AuraHardware.isPuck()) {
-                startActivity(new Intent(this, PhonePadActivity.class).setAction(PhonePadActivity.BLUETOOTH));
-            } else if (RemoteTarget.ready(this)) {
-                startForegroundService(service);
-            } else startActivity(new Intent(this, PairActivity.class));
-        });
-        pointer.addView(run);
-        openPad = new Button(this);
-        openPad.setText("Open trackpad");
-        openPad.setOnClickListener(v -> startActivity(new Intent(this, PhonePadActivity.class)));
-        addSpaced(pointer, openPad, 4);
-        resume = new Button(this);
-        resume.setText(R.string.resume_pointer);
-        resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
-        addSpaced(pointer, resume, 4);
-        connectionOptions = new Button(this);
-        connectionOptions.setText("Connection options");
-        connectionOptions.setOnClickListener(v -> startActivity(new Intent(this,
-                AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class)));
-        addSpaced(pointer, connectionOptions, 8);
-        if (Build.VERSION.SDK_INT >= 33) {
-            addTile = new Button(this);
-            addTile.setText(R.string.add_wrist_tile);
-            addTile.setOnClickListener(v -> requestPointerTile());
-            addSpaced(pointer, addTile, 8);
-        }
-
-        if (AuraHardware.isPuck()) {
-            addSpaced(pointer, new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), 4);
-        } else {
-            Button guide = new Button(this, null, android.R.attr.borderlessButtonStyle);
-            guide.setText(R.string.setup_guide_label);
-            guide.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Pair over Bluetooth")
-                    .setMessage("Open the Bluetooth trackpad and make your phone discoverable. On the Aura, open Settings → Connected devices → Pair new device. Select your phone and confirm the matching code on both devices.\n\nNext time, open the trackpad to reconnect. If you have more than one Aura, use Trackpad help to change receivers.")
-                    .setPositiveButton("Done", null).show());
-            addSpaced(pointer, guide, 4);
-            stopRemote = new Button(this, null, android.R.attr.borderlessButtonStyle);
-            stopRemote.setText("Stop Aura pointer");
-            stopRemote.setOnClickListener(v -> BluetoothController.stopPuck(this));
-            addSpaced(pointer, stopRemote, 0);
-        }
-
+        firstWifi = button(sessionCard, "Set up Wi-Fi", this::openNetwork);
+        resume = button(sessionCard, "Resume pointer", () -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
+        openPad = button(sessionCard, "Open trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)));
+        stopPuck = button(sessionCard, "Stop pointer on Aura", () -> BluetoothController.stopPuck(this));
         adjustments = new TuningControls(this, false);
-        tuning.addView(adjustments);
-        if (AuraHardware.isPuck()) {
-            Button aimTest = new Button(this);
-            aimTest.setText(R.string.test_pointer_settings);
-            aimTest.setOnClickListener(v -> startActivity(new Intent(this, PointerActivity.class)));
-            addSpaced(tuning, aimTest, 8);
-        }
-        aimingTips = new LinearLayout(this);
-        aimingTips.setOrientation(LinearLayout.VERTICAL);
-        tuning.addView(aimingTips);
-        TextView tips = label(aimingTips, getString(R.string.aiming_tips), 18, R.color.ink);
-        tips.setPadding(0, dp(12), 0, dp(4));
-        PointerSettings pointerSettings = new PointerSettings(this);
+        adjustments.setPadding(dp(16), dp(12), dp(16), dp(10));
+        adjustments.setBackgroundResource(R.drawable.pointer_panel);
+        addSpaced(pane, adjustments, 12);
+        extras = card(pane);
         flipControl = new Switch(this);
         flipControl.setText(R.string.flip_control);
         flipControl.setMinHeight(dp(48));
-        flipControl.setChecked(pointerSettings.flipEnabled());
-        flipControl.setOnCheckedChangeListener((button, checked) -> pointerSettings.setFlipEnabled(checked));
-        aimingTips.addView(flipControl);
-        label(aimingTips, AuraHardware.isPuck() ? getString(R.string.flip_tip)
-                : "Roll the phone screen face down, hold briefly, then roll it face up within two seconds. Repeat to resume.", 16, R.color.muted);
-        if (AuraHardware.isPuck()) {
-            label(aimingTips, getString(R.string.recenter_tip), 16, R.color.muted);
-            TextView fineAim = label(aimingTips, getString(R.string.touchpad_tip), 16, R.color.muted);
-            fineAim.setPadding(0, dp(4), 0, dp(4));
-        }
-
-        addSpaced(tuning, new WebLinkButton(this, R.string.support_label, R.string.support_url), 4);
+        flipControl.setChecked(new PointerSettings(this).flipEnabled());
+        flipControl.setOnCheckedChangeListener((v,on) -> new PointerSettings(this).setFlipEnabled(on));
+        extras.addView(flipControl);
+        if (puck) button(extras, getString(R.string.test_pointer_settings), () -> startActivity(new Intent(this, PointerActivity.class)));
+        management = column();
+        addSpaced(page, management, 10);
         updates = new UpdatePanel(this);
-        addSpaced(panel, updates, 4);
+        addSpaced(page, updates, 12);
     }
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    private Button tab(String name, boolean manage) {
+        Button tab = button(tabs, name, () -> { connections = manage; showSession(); });
+        tab.setLayoutParams(new LinearLayout.LayoutParams(0, dp(48), 1));
+        return tab;
     }
-
-    private LinearLayout card() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(20), dp(18), dp(20), dp(18));
-        card.setBackgroundResource(R.drawable.pointer_panel);
-        return card;
+    private void select(ControllerSelector.Source next) {
+        source = next;
+        getSharedPreferences("pointer_ui", 0).edit().putString("source", next.name()).apply();
+        showSession();
     }
-
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private LinearLayout column() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+    private LinearLayout card(LinearLayout parent) {
+        LinearLayout box = column();
+        box.setPadding(dp(16), dp(13), dp(16), dp(12));
+        box.setBackgroundResource(R.drawable.pointer_panel);
+        addSpaced(parent, box, 9);
+        return box;
+    }
     private void addSpaced(LinearLayout parent, View view, int margin) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(margin);
         parent.addView(view, p);
     }
-
-    private TextView label(LinearLayout parent, String text, int size, int color) {
+    private TextView label(LinearLayout parent, String name, int size) {
         TextView view = new TextView(this);
-        view.setText(text);
+        view.setText(name);
         view.setTextSize(size);
-        view.setTextColor(getColor(color));
+        view.setTextColor(getColor(R.color.ink));
         parent.addView(view);
         return view;
     }
-
-    @Override protected void onStart() {
-        super.onStart();
-        input.registerInputDeviceListener(this, null);
-        IntentFilter filter = new IntentFilter(PointerService.CHANGED);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(changes, filter);
-        showSession();
-        updates.onOpen();
+    private Button button(LinearLayout parent, String name, Runnable action) {
+        Button button = new Button(this);
+        button.setText(name);
+        button.setAllCaps(false);
+        button.setOnClickListener(v -> action.run());
+        parent.addView(button);
+        return button;
+    }
+    private void help() {
+        new android.app.AlertDialog.Builder(this).setTitle("Aura Pointer help")
+                .setMessage("Use Pointer to start and tune a controller. Use Connections to pair or manage devices.\n\nShake the puck to recenter. Aim with your wrist and slide your thumb to fine-tune. Flip face down and back to pause or resume.")
+                .setNeutralButton("Support", (d,w) -> link(R.string.support_url))
+                .setPositiveButton("Setup guide", (d,w) -> link(puck ? R.string.setup_guide_url : R.string.phone_guide_url))
+                .setNegativeButton("Close", null).show();
+    }
+    private void link(int url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(getString(url)))); }
+        catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, getString(url), Toast.LENGTH_LONG).show(); }
+    }
+    private boolean knownBt() {
+        if (puck) return AuraPhoneControls.tracking() || AuraPhoneControls.prefs(this).contains(AuraPhoneControls.ADDRESS)
+                || !pairedPhones().isEmpty();
+        String saved = getSharedPreferences("bluetooth_pointer", MODE_PRIVATE).getString("receiver", "");
+        android.bluetooth.BluetoothManager manager = getSystemService(android.bluetooth.BluetoothManager.class);
+        if (manager == null || manager.getAdapter() == null) return false;
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return !saved.isEmpty();
+        try {
+            if (!manager.getAdapter().isEnabled()) return !saved.isEmpty();
+            for (android.bluetooth.BluetoothDevice device : manager.getAdapter().getBondedDevices()) {
+                if (device.getAddress().equals(saved) || BluetoothController.pairedAura(device)) return true;
+            }
+            return false;
+        } catch (SecurityException revoked) {
+            return !saved.isEmpty();
+        }
+    }
+    private java.util.List<String> pairedPhones() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        android.bluetooth.BluetoothManager manager = getSystemService(android.bluetooth.BluetoothManager.class);
+        if (manager == null || manager.getAdapter() == null || (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED)) return names;
+        try {
+            for (android.bluetooth.BluetoothDevice device : manager.getAdapter().getBondedDevices()) {
+                android.bluetooth.BluetoothClass type = device.getBluetoothClass();
+                if (type != null && type.getMajorDeviceClass() == android.bluetooth.BluetoothClass.Device.Major.PHONE)
+                    names.add(device.getName() == null ? "Phone" : device.getName());
+            }
+        } catch (SecurityException ignored) {}
+        return names;
+    }
+    private boolean hasNetwork() { return puck ? ControllerProvider.known(this) : RemoteTarget.saved(this) != null; }
+    private boolean webEnabled() { return getSharedPreferences("pointer_ui",0).getBoolean("browser",false); }
+    private void openNetwork() {
+        if (!puck) startActivityForResult(new Intent(this, AdvancedActivity.class), WIFI);
+        else {
+            TextView hint = new TextView(this);
+            hint.setPadding(dp(22),dp(12),dp(22),dp(12));
+            hint.setText("On the other Android device, open Connections and choose Wi-Fi. Enter this Aura’s address and connection port. Then choose Pair device with pairing code on the Aura for the pairing port and code.");
+            new android.app.AlertDialog.Builder(this).setTitle("Network device · Wi-Fi").setView(hint)
+                    .setPositiveButton("Wireless debugging",(d,w)->PairActivity.openWirelessDebugging(this, hint))
+                    .setNegativeButton("Close",null).show();
+        }
+    }
+    private void bluetoothSetup() {
+        if (!puck) startActivityForResult(new Intent(this,PhonePadActivity.class).setAction(PhonePadActivity.SETUP), BT);
+        else if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, NEARBY);
+        else PhoneControlSetup.open(this);
+    }
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request,permissions,results);
+        if (request==NEARBY) PhoneControlSetup.open(this);
+    }
+    private void localSetup() { startActivityForResult(new Intent(this,PairActivity.class),LOCAL); }
+    private void addConnection() {
+        String[] names = puck ? new String[]{"Bluetooth phone","Network device · Wi-Fi","Browser trackpad"} : new String[]{"Bluetooth","Wi-Fi"};
+        new android.app.AlertDialog.Builder(this).setTitle("Add connection").setItems(names,(d,w)->{
+            if (w==0) bluetoothSetup();
+            else if (w==1) openNetwork();
+            else { getSharedPreferences("pointer_ui",0).edit().putBoolean("browser",true).apply(); connections=false; select(BROWSER); }
+        }).show();
+    }
+    @Override protected void onActivityResult(int request, int result, Intent intent) {
+        super.onActivityResult(request,result,intent);
+        if (result==RESULT_OK && (request==WIFI || request==BT || request==LOCAL)) {
+            connections=false; select(request==WIFI ? NETWORK : request==BT ? BT_PHONE : source==BROWSER ? BROWSER : PUCK);
+        }
+    }
+    private void manage(boolean network, boolean bluetooth, boolean paired, boolean online) {
+        String key = network+"|"+bluetooth+"|"+paired+"|"+online+"|"+webEnabled()+"|"+WristPointerTile.isAdded(this);
+        if (key.equals(managementState)) return;
+        managementState=key;
+        management.removeAllViews();
+        label(management,"Connections",24);
+        button(management,"Add connection",this::addConnection);
+        if (puck) {
+            LinearLayout local=card(management);
+            label(local,"This puck",18);
+            button(local,paired ? "Manage built-in wrist pointer" : "Set up built-in wrist pointer",this::localSetup);
+        }
+        LinearLayout saved=card(management);
+        label(saved,puck ? "External controllers" : "Saved connections",18);
+        if (!bluetooth && !network && !webEnabled()) label(saved,"No saved connections",15);
+        if (bluetooth) button(saved,puck ? "Bluetooth phone · Paired" : "Aura puck · Bluetooth",()-> {
+            if (puck) bluetoothSetup();
+            else new android.app.AlertDialog.Builder(this).setTitle("Bluetooth connection")
+                    .setItems(new String[]{"Choose paired Aura","Android Bluetooth settings"},(d,w)->{
+                        if (w==0) startActivityForResult(new Intent(this,PhonePadActivity.class).setAction(PhonePadActivity.SETUP).putExtra("choose_receiver",true), BT);
+                        if (w==1) startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));
+                    }).show();
+        });
+        if (network) button(saved,puck ? "Network device · "+(online ? "Available" : "Offline") : "Aura puck · Wi-Fi",this::openNetwork);
+        if (puck && webEnabled()) button(saved,"Manage browser trackpad",()->new android.app.AlertDialog.Builder(this)
+                .setTitle("Browser trackpad").setMessage("Start a session from Pointer. Each session has its own browser code.")
+                .setPositiveButton("Show in Pointer",(d,w)->{ connections=false; select(BROWSER); })
+                .setNeutralButton("Remove",(d,w)->{ if (PointerService.browserMode) stopService(new Intent(this,PointerService.class)); getSharedPreferences("pointer_ui",0).edit().remove("browser").apply(); if (source==BROWSER) select(PUCK); else showSession(); })
+                .setNegativeButton("Close",null).show());
+        if (puck && Build.VERSION.SDK_INT>=33 && paired && !WristPointerTile.isAdded(this))
+            button(management,getString(R.string.add_wrist_tile),this::requestPointerTile);
     }
 
-    @Override protected void onStop() {
-        input.unregisterInputDeviceListener(this);
-        unregisterReceiver(changes);
-        super.onStop();
+    private void showSession() {
+        if (selector==null) return;
+        boolean network=hasNetwork(), bluetooth=knownBt(), paired=RemoteTarget.ready(this);
+        boolean peer=puck && PointerService.hasMouse(this,PointerService.PHONE_MOUSE);
+        boolean online=puck && ControllerProvider.online();
+        boolean web=puck && PointerService.browserMode;
+        boolean active=PointerService.session.started();
+        boolean local=puck && active && !web;
+        if (source==NETWORK && !network && !peer) source=puck ? PUCK : BT_PHONE;
+        if (source==BROWSER && !webEnabled()) source=PUCK;
+        if (source==BT_PHONE && puck && !bluetooth) source=PUCK;
+        if (!puck && source==BT_PHONE && !bluetooth && network) source=NETWORK;
+        selector.row(PUCK,"Aura puck"+(local ? " · Tracking" : ""),puck);
+        selector.row(BT_PHONE,(puck ? "Bluetooth phone" : "Aura puck · Bluetooth")+(AuraPhoneControls.tracking() ? " · Tracking" : ""),puck ? bluetooth : bluetooth || !network);
+        selector.row(NETWORK,(puck ? "Network device · Wi-Fi" : "Aura puck · Wi-Fi")+(puck && !online && !peer ? " · Offline" : peer || (!puck && active) ? " · Active" : ""),network || peer);
+        selector.row(BROWSER,"Browser trackpad"+(web ? " · Active" : ""),puck && webEnabled());
+        selector.select(source);
+        if (!puck) {
+            receiverPicker.setEnabled(bluetooth && network);
+            receiverPicker.setText((source==NETWORK ? "Aura puck · Wi-Fi" : "Aura puck · Bluetooth")+(bluetooth && network ? "   ▾" : ""));
+        }
+        boolean fresh=!puck && !network && !bluetooth;
+        list.setVisibility(puck || (bluetooth && network) ? View.VISIBLE : View.GONE);
+        columns.setVisibility(connections ? View.GONE : View.VISIBLE);
+        management.setVisibility(connections ? View.VISIBLE : View.GONE);
+        for (Button b : new Button[]{pointerTab,connectionsTab}) {
+            boolean selected = b==(connections ? connectionsTab : pointerTab);
+            b.setSelected(selected);
+            b.setBackgroundResource(selected ? R.drawable.control_primary : R.drawable.control);
+            b.setTextColor(getColor(selected ? R.color.deep : R.color.ink));
+        }
+        if (connections) manage(network,bluetooth,puck && paired,online);
+        boolean mySession = puck ? source==PUCK && local || source==BROWSER && web || source==NETWORK && peer
+                || source==BT_PHONE && AuraPhoneControls.tracking() : source==NETWORK && active;
+        boolean other = !mySession && (active || peer || AuraPhoneControls.tracking());
+        String title=source==PUCK ? "Aura puck" : source==NETWORK ? (puck ? "Network device" : "Aura puck · Wi-Fi")
+                : source==BROWSER ? "Browser trackpad" : puck ? "Bluetooth phone" : "Aura puck · Bluetooth";
+        session.setText(fresh ? "Connect to your Aura" : title);
+        boolean needsLocal=puck && (source==PUCK || source==BROWSER) && !paired;
+        String info="Ready to start";
+        if (fresh) info="Use this phone as a trackpad and wrist pointer.";
+        else if (web && source==BROWSER) info=PointerService.browserDetails();
+        else if (mySession) info=active ? PointerService.session.message : "Tracking";
+        else if (needsLocal) info="Pair the built-in wrist pointer on this puck first.";
+        else if (source==BT_PHONE && puck) info="Paired via Bluetooth. Start the pointer on your phone.";
+        else if (source==NETWORK && puck && !online) info="Offline. Open Aura Pointer on the network device.";
+        else if (source==BROWSER) info="Open a private trackpad on your trusted Wi-Fi. The address and code appear here after you start.";
+        else if (!active && !PointerService.session.message.isEmpty() && (source==NETWORK || source==PUCK)) info=PointerService.session.message;
+        detail.setText(info);
+        String action=mySession ? "Stop pointer" : needsLocal ? "Set up built-in wrist pointer" : source==BT_PHONE && !bluetooth ? "Set up Bluetooth" : other ? "Switch to "+title : "Start pointer";
+        run.setText(action);
+        run.setVisibility(source==BT_PHONE && puck && !mySession ? View.GONE : View.VISIBLE);
+        run.setEnabled(!(source==NETWORK && puck && !online) && afterStop==null);
+        firstWifi.setVisibility(fresh ? View.VISIBLE : View.GONE);
+        boolean hasTuning=!fresh && (source==PUCK || source==NETWORK || !puck);
+        adjustments.setVisibility(hasTuning ? View.VISIBLE : View.GONE);
+        if (hasTuning) adjustments.networkSelection(source==NETWORK);
+        extras.setVisibility(hasTuning && (!puck || source==PUCK) ? View.VISIBLE : View.GONE);
+        resume.setVisibility(mySession && active && PointerService.session.canResume() ? View.VISIBLE : View.GONE);
+        boolean padReady=!puck && (PointerService.session.running() || PointerService.session.canResume());
+        openPad.setVisibility(source==NETWORK && padReady ? View.VISIBLE : View.GONE);
+        stopPuck.setVisibility(!puck && source == BT_PHONE && bluetooth
+                && getSharedPreferences("bluetooth_pointer", MODE_PRIVATE).contains("receiver")
+                ? View.VISIBLE : View.GONE);
+        if (resumed && openPadWhenReady && padReady) {
+            openPadWhenReady=false;
+            startActivity(new Intent(this,PhonePadActivity.class));
+        } else if (!active && !PointerService.session.message.isEmpty()) openPadWhenReady=false;
+        if (!active && afterStop!=null && resumed) {
+            ControllerSelector.Source next=afterStop; afterStop=null;
+            if (puck) startLocal(next);
+            else if (knownBt()) startActivity(new Intent(this,PhonePadActivity.class).setAction(PhonePadActivity.BLUETOOTH));
+            else bluetoothSetup();
+        }
+        selector.removeCallbacks(expiry);
+        if (puck && resumed && online) selector.postDelayed(expiry,Math.max(250,ControllerProvider.remaining()+150));
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        resumed = true;
-        flipControl.setChecked(new PointerSettings(this).flipEnabled());
-        showSession();
-        offerTileAfterPairing();
+    private void startLocal(ControllerSelector.Source which) {
+        Intent service=new Intent(this,PointerService.class);
+        startForegroundService(service.setAction(which==BROWSER ? PointerService.BROWSER : PointerService.HANDOFF));
     }
-
-    @Override protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (OPEN_TRACKPAD.equals(intent.getAction())) {
-            openPadWhenReady = true;
-            showSession();
+    private void runSelected() {
+        boolean active=PointerService.session.started();
+        Intent service=new Intent(this,PointerService.class);
+        if (!puck) {
+            if (source==NETWORK) { if (active) stopService(service); else startNetwork(PointerService.START_FROM_PHONE); }
+            else if (active) { afterStop=BT_PHONE; stopService(service); }
+            else if (!knownBt()) bluetoothSetup();
+            else startActivity(new Intent(this,PhonePadActivity.class).setAction(PhonePadActivity.BLUETOOTH));
+            return;
+        }
+        if (source==BT_PHONE) { if (AuraPhoneControls.tracking()) AuraPhoneControls.stopTracking(); return; }
+        boolean peer=PointerService.hasMouse(this,PointerService.PHONE_MOUSE);
+        if (source==NETWORK) {
+            if (ControllerProvider.request(peer ? "stop" : "start") && !peer && active) stopService(service);
+            return;
+        }
+        if (!RemoteTarget.ready(this)) { localSetup(); return; }
+        if (active) {
+            if ((source==BROWSER)!=PointerService.browserMode) afterStop=source;
+            stopService(service);
+        } else {
+            if (peer && !ControllerProvider.request("stop")) return;
+            startLocal(source);
         }
     }
 
+    void startPhonePointer() { startNetwork(PointerService.START_FROM_PHONE); }
+    private void startNetwork(String action) {
+        if (!hasNetwork() || PointerService.session.started()) return;
+        PointerService.clearStoppedMessage();
+        openPadWhenReady=true; connections=false; select(NETWORK);
+        startForegroundService(new Intent(this,PointerService.class).setAction(action));
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        input.registerInputDeviceListener(this,null);
+        IntentFilter filter=new IntentFilter(PointerService.CHANGED);
+        if (Build.VERSION.SDK_INT>=33) registerReceiver(changes,filter,Context.RECEIVER_NOT_EXPORTED); else registerReceiver(changes,filter);
+        updates.onOpen();
+    }
+    @Override protected void onResume() {
+        super.onResume(); resumed=true;
+        flipControl.setChecked(new PointerSettings(this).flipEnabled());
+        if (!puck) PhoneStandby.screen(this,true);
+        showSession(); offerTileAfterPairing();
+    }
     @Override protected void onPause() {
-        resumed = false;
+        resumed=false;
+        if (!puck) PhoneStandby.screen(this,false);
+        selector.removeCallbacks(expiry);
         super.onPause();
     }
-
+    @Override protected void onStop() {
+        input.unregisterInputDeviceListener(this); unregisterReceiver(changes); super.onStop();
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (OPEN_TRACKPAD.equals(intent.getAction())) { openPadWhenReady=true; connections=false; select(NETWORK); }
+    }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        state.putBoolean("open_pad", openPadWhenReady);
+        state.putBoolean("open_pad",openPadWhenReady);
+        state.putBoolean("connections",connections);
+        if (afterStop!=null) state.putString("after_stop",afterStop.name());
     }
-
     @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
-        if (focused) offerTileAfterPairing();
+        super.onWindowFocusChanged(focused); if (focused) offerTileAfterPairing();
     }
 
     private void offerTileAfterPairing() {
-        if (!AuraHardware.isPuck() || Build.VERSION.SDK_INT < 33 || addTile == null || !hasWindowFocus()) return;
+        if (!AuraHardware.isPuck() || Build.VERSION.SDK_INT < 33 || !hasWindowFocus()) return;
         SharedPreferences prefs = getSharedPreferences("local_pairing", MODE_PRIVATE);
         if (!prefs.getBoolean(WristPointerTile.OFFER_AFTER_PAIRING, false)) return;
         prefs.edit().remove(WristPointerTile.OFFER_AFTER_PAIRING).apply();
@@ -271,67 +462,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                                 Toast.LENGTH_LONG).show();
                     }
                 });
-    }
-
-    private void showSession() {
-        RemoteTarget target = RemoteTarget.active(this);
-        boolean puck = AuraHardware.isPuck();
-        boolean legacy = puck && PointerService.hasLegacyMouse(this);
-        boolean paired = RemoteTarget.ready(this);
-        PointerService.Session pointer = PointerService.session;
-        String status = pointer.message;
-        boolean active = pointer.started();
-        boolean peer = puck && PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
-        run.setVisibility(View.VISIBLE);
-        if (peer) {
-            session.setText("External phone active");
-            detail.setText("To switch controllers, stop the pointer on the phone and start it here.");
-        } else if (legacy) {
-            session.setText("Developer test running");
-            detail.setText("You can start the standalone pointer when the test ends.");
-        } else if (pointer.phase == PointerService.Phase.HANDS) {
-            session.setText(status);
-            detail.setText("Phone movement and touch are paused. Resume when you want to point again.");
-        } else if (pointer.phase == PointerService.Phase.PAUSED) {
-            session.setText(status);
-            detail.setText(target == null ? "The touchpad still works. Resume here or in Quick Settings."
-                    : "Phone aiming is paused. Resume here or in Quick Settings.");
-        } else if (active) {
-            session.setText(status.isEmpty() ? "Starting pointer…" : status);
-            detail.setText(target == null ? "You can leave this window and point in other apps."
-                    : "Aim with this phone. Use its trackpad for fine movement, clicks and scrolling.");
-        } else if (!puck) {
-            session.setText(R.string.bluetooth_phone_control);
-            detail.setText(R.string.bluetooth_phone_ready);
-        } else if (!status.isEmpty()) {
-            session.setText("Pointer stopped");
-            detail.setText(status);
-        } else if (paired) {
-            session.setText("Paired · Ready to start");
-            detail.setText(target == null ? "After a puck restart, start the pointer here. Keep Wireless debugging on."
-                    : "This phone controls the Aura at " + target.address + ".");
-        } else {
-            session.setText("Set up wrist control");
-            detail.setText("Pair once on this puck to use its motion as the system mouse.");
-        }
-        if (!puck) run.setText(active ? "Stop Wi-Fi pointer" : "Open Bluetooth trackpad");
-        else run.setText(active ? "Stop pointer" : paired ? "Start pointer" : "Connection options");
-        run.setEnabled(!paired || active || (!peer && !legacy));
-        boolean padReady = target != null && (pointer.running() || pointer.canResume());
-        openPad.setVisibility(padReady ? View.VISIBLE : View.GONE);
-        if (resumed && openPadWhenReady && padReady) {
-            openPadWhenReady = false;
-            startActivity(new Intent(this, PhonePadActivity.class));
-        } else if (!active && !status.isEmpty()) openPadWhenReady = false;
-        resume.setText(pointer.phase == PointerService.Phase.HANDS ? "Resume phone pointer" : getString(R.string.resume_pointer));
-        resume.setVisibility(pointer.canResume() ? View.VISIBLE : View.GONE);
-        if (addTile != null) addTile.setVisibility(puck && paired && !WristPointerTile.isAdded(this) ? View.VISIBLE : View.GONE);
-        if (selector != null) selector.render(peer, session, detail, run);
-        boolean phoneView = selector != null && selector.phoneSelected();
-        if (stopRemote != null) stopRemote.setVisibility(getSharedPreferences("bluetooth_pointer", MODE_PRIVATE).contains("receiver") ? View.VISIBLE : View.GONE);
-        connectionOptions.setVisibility(!puck || paired || peer || phoneView ? View.VISIBLE : View.GONE);
-        tuningCard.setVisibility(phoneView && !peer ? View.GONE : View.VISIBLE);
-        aimingTips.setVisibility(peer ? View.GONE : View.VISIBLE);
     }
 
     @Override public void onInputDeviceAdded(int id) { showSession(); }

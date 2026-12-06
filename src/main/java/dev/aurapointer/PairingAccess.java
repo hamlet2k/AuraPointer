@@ -83,7 +83,7 @@ final class PairingAccess {
                 activity.runOnUiThread(() -> {
                     if (activity.isDestroyed() || activity.isFinishing()) return;
                     button.setEnabled(true);
-                    Toast.makeText(activity, "Couldn’t unpair. Reopen Connection options and try again.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Couldn’t unpair. Reopen Connections and try again.", Toast.LENGTH_LONG).show();
                 });
                 return;
             }

@@ -1,11 +1,7 @@
 package dev.aurapointer;
 
 import android.app.Activity;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -19,24 +15,16 @@ import android.widget.TextView;
 public final class AdvancedActivity extends Activity {
     private LinearLayout card, form, pairingFields;
     private EditText address, connectPort, pairPort, code;
-    private Button submit, replace, sourceAction, unpair, wifi;
+    private Button submit, replace, unpair;
     private RemoteTarget formTarget;
-    private SystemSpeedControls systemSpeeds;
     private TextView help, status;
-    private boolean pairing, busy, openingPad, resumed;
-    private final BroadcastReceiver changes = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            RemoteTarget target = RemoteTarget.saved(context);
-            if (systemSpeeds != null && target != null && intent.hasExtra("mouse_scroll")
-                    && target.address.equals(intent.getStringExtra("receiver")))
-                systemSpeeds.phoneWheel(intent.getIntExtra("mouse_scroll", 0));
-            refresh();
-        }
+    private boolean pairing, busy;
+    private final android.content.BroadcastReceiver changes = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) { refresh(); }
     };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        openingPad = state != null && state.getBoolean("opening_pad");
         if (AuraHardware.isPuck()) {
             startActivity(new Intent(this, PairActivity.class));
             finish();
@@ -44,7 +32,7 @@ public final class AdvancedActivity extends Activity {
         }
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(18));
-        page.addView(new ScreenHeader(this, "Advanced connections"));
+        page.addView(new ScreenHeader(this, "Wi-Fi connection"));
         ScrollView scroll = new ScrollView(this);
         page.addView(scroll);
         LinearLayout center = column();
@@ -60,29 +48,11 @@ public final class AdvancedActivity extends Activity {
         setContentView(page);
         text("Network device (Wi-Fi)", 20);
         help = text("", 16);
-        wifi = button("", () -> {
-            if (PointerService.session.started()) stopService(new Intent(this, PointerService.class));
-            else startWifi(PointerService.START_FROM_PHONE);
-        });
         buildPhoneForm(state);
-        sourceAction = button("Open trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)));
         status = text("", 16);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.phone_guide_url));
-        if (RemoteTarget.saved(this) != null) {
-            systemSpeeds = new SystemSpeedControls(this, null);
-            card.addView(systemSpeeds);
-        }
         refresh();
-    }
-
-    void startPhonePointer() { startWifi(PointerService.HANDOFF); }
-
-    private void startWifi(String action) {
-        if (RemoteTarget.saved(this) == null || PointerService.session.started()) return;
-        openingPad = true;
-        PointerService.clearStoppedMessage();
-        startForegroundService(new Intent(this, PointerService.class).setAction(action));
     }
 
     private void buildPhoneForm(Bundle state) {
@@ -118,13 +88,11 @@ public final class AdvancedActivity extends Activity {
             pairing = false;
             address.setText(saved.address);
             connectPort.setText(Integer.toString(saved.port));
-            recreate();
+            setResult(RESULT_OK);
+            finish();
             return;
         }
         boolean started = PointerService.session.started();
-        wifi.setText(started ? "Stop Wi-Fi pointer" : "Start Wi-Fi pointer");
-        wifi.setVisibility(started || (!pairing && saved != null) ? View.VISIBLE : View.GONE);
-        wifi.setEnabled(!busy);
         address.setEnabled(pairing && !busy && !started);
         connectPort.setEnabled(!busy && !started);
         pairingFields.setVisibility(pairing && !started ? View.VISIBLE : View.GONE);
@@ -132,7 +100,7 @@ public final class AdvancedActivity extends Activity {
         code.setEnabled(!busy);
         if (started) {
             help.setText(PointerService.session.phase == PointerService.Phase.CONNECTING
-                    ? PointerService.session.message : "Use this phone’s trackpad to click, drag or scroll on the Aura.");
+                    ? PointerService.session.message : "Stop the Wi-Fi pointer before editing its connection.");
         } else {
             help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the Aura’s Wireless debugging screen, copy the IP address and connection port. Then tap Pair device with pairing code for the pairing port and six-digit code."
                     : "The phone looks up a changed connection port on the same Wi-Fi. If discovery fails, copy the current port from the receiving Aura.");
@@ -142,14 +110,6 @@ public final class AdvancedActivity extends Activity {
         submit.setEnabled(!busy);
         replace.setVisibility(!started && !pairing ? View.VISIBLE : View.GONE);
         if (unpair != null) unpair.setEnabled(!busy);
-        sourceAction.setVisibility(PointerService.session.running() || PointerService.session.canResume() ? View.VISIBLE : View.GONE);
-        if (openingPad && resumed && sourceAction.getVisibility() == View.VISIBLE) {
-            openingPad = false;
-            startActivity(new Intent(this, PhonePadActivity.class));
-        } else if (!started && !busy && !pairing && !PointerService.session.message.isEmpty()) {
-            openingPad = false;
-            status.setText(PointerService.session.message);
-        }
     }
 
     private void submit() {
@@ -204,16 +164,21 @@ public final class AdvancedActivity extends Activity {
     private void finishSelection() {
         PointerService.clearStoppedMessage();
         sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
-        recreate();
+        setResult(RESULT_OK);
+        finish();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (form != null) refresh();
     }
 
     @Override protected void onStart() {
         super.onStart();
         if (form == null) return;
-        IntentFilter filter = new IntentFilter(PointerService.CHANGED);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
+        android.content.IntentFilter filter = new android.content.IntentFilter(PointerService.CHANGED);
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, filter);
-        refresh();
     }
 
     @Override protected void onStop() {
@@ -221,24 +186,11 @@ public final class AdvancedActivity extends Activity {
         super.onStop();
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        resumed = true;
-        if (form != null) { PhoneStandby.screen(this, true); refresh(); }
-    }
-
-    @Override protected void onPause() {
-        resumed = false;
-        if (form != null) PhoneStandby.screen(this, false);
-        super.onPause();
-    }
-
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (form == null) return;
         state.putBoolean("pairing", pairing);
         state.putString("form_key", formTarget == null ? null : formTarget.keyAlias);
-        state.putBoolean("opening_pad", openingPad);
         state.putString("address", address.getText().toString());
         state.putString("port", connectPort.getText().toString());
         state.putString("pair_port", pairPort.getText().toString());

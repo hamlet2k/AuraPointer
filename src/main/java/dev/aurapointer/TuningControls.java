@@ -8,7 +8,9 @@ import android.content.SharedPreferences;
 import android.hardware.input.InputManager;
 import android.os.Build;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -24,8 +26,10 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     private final boolean compact, puck;
     private final SeekBar[] bars = new SeekBar[4];
     private SeekBar scrollSpeed;
+    private GridLayout grid;
+    private boolean wide;
     private String bound;
-    private boolean switching;
+    private Boolean selectedNetwork;
     private SystemSpeedControls systemSpeeds;
     private final Runnable expiry = this::refresh;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -47,8 +51,8 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         refresh();
     }
 
-    void switching(boolean value) {
-        if (switching != value) { switching = value; refresh(); }
+    void networkSelection(boolean value) {
+        if (selectedNetwork == null || selectedNetwork != value) { selectedNetwork = value; refresh(); }
     }
 
     @Override protected void onAttachedToWindow() {
@@ -75,28 +79,29 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     @Override public void onInputDeviceChanged(int id) { refresh(); }
 
     private void refresh() {
-        boolean remote = puck && PointerService.hasMouse(getContext(), PointerService.PHONE_MOUSE);
+        boolean remote = puck && (selectedNetwork != null ? selectedNetwork : PointerService.hasMouse(getContext(), PointerService.PHONE_MOUSE));
         ControllerProvider.PhoneProfile phone = remote ? ControllerProvider.phoneProfile() : null;
-        boolean wifiActive = !puck && PointerService.session.started();
+        boolean wifiActive = !puck && (selectedNetwork != null ? selectedNetwork : PointerService.session.started());
         String local = wifiActive ? "phone-wifi" : "local";
-        String id = switching ? "switching" : !remote ? local : phone == null ? "unavailable" : phone.session;
+        String id = !remote ? local : phone == null ? "unavailable" : phone.session;
         PointerTuning values = remote ? (phone == null ? null : phone.values) : settings.profile();
         removeCallbacks(expiry);
         if (phone != null && isAttachedToWindow()) postDelayed(expiry, ControllerProvider.remaining() + 100);
         if (!id.equals(bound)) {
             bound = id;
             removeAllViews();
+            grid = null;
             systemSpeeds = null;
             scrollSpeed = null;
             java.util.Arrays.fill(bars, null);
-            String title = switching ? "Switching controllers…" : (remote || !puck ? "Phone settings" : "Aura puck settings");
+            String title = puck ? "Pointer settings" : "This phone’s settings";
             TextView heading = label(title, 21, R.color.ink);
             heading.setAccessibilityHeading(true);
             heading.setPadding(0, 0, 0, Math.round(8 * getResources().getDisplayMetrics().density));
             addView(heading);
-            if (switching) return;
+            if (!puck) addView(label("Shared by Bluetooth and Wi-Fi.", 14, R.color.muted));
             if (values == null) {
-                addView(label("Waiting for the phone’s settings. Both devices need version 0.17 or later.", 15, R.color.muted));
+                addView(label("Start the Wi-Fi pointer to adjust the connected controller’s settings here.", 15, R.color.muted));
                 return;
             }
             buildControls(phone, values);
@@ -112,6 +117,9 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     }
 
     private void buildControls(ControllerProvider.PhoneProfile phone, PointerTuning values) {
+        grid = new GridLayout(getContext());
+        grid.setColumnCount(wide ? 2 : 1);
+        addView(grid);
         bars[PointerTuning.SPEED] = slider("Sensitivity", "Distance per wrist turn",
                 PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, values.get(PointerTuning.SPEED),
                 value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
@@ -127,8 +135,8 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             bars[PointerTuning.THUMB] = slider("Thumb speed", "Distance per finger slide on the phone trackpad",
                     1, 12, values.get(PointerTuning.THUMB), value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
                     value -> save(phone, PointerTuning.THUMB, value));
-        if (!puck && !PointerService.session.started())
-            scrollSpeed = slider("Scroll speed", "Distance per two-finger swipe", 1, 12, settings.scrollSpeed(),
+        if (!puck && !(selectedNetwork != null ? selectedNetwork : PointerService.session.started()))
+            scrollSpeed = slider("Bluetooth scroll speed", "Distance per two-finger swipe", 1, 12, settings.scrollSpeed(),
                     value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0), settings::setScrollSpeed);
         Button reset = new Button(getContext());
         reset.setText(R.string.reset_tuning);
@@ -140,25 +148,24 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     }
 
     private void save(ControllerProvider.PhoneProfile phone, int field, int value) {
-        if (!switching) {
-            if (phone != null) ControllerProvider.editPhone(getContext(), phone, field, value);
-            else if (!puck || !PointerService.hasMouse(getContext(), PointerService.PHONE_MOUSE)) {
-                if (field < 0) settings.resetTuning();
-                else settings.applyTuning(settings.profile().with(field, value), 1 << field);
-            }
-        }
+        if (phone != null) ControllerProvider.editPhone(getContext(), phone, field, value);
+        else if (field < 0) settings.resetTuning();
+        else settings.applyTuning(settings.profile().with(field, value), 1 << field);
         refresh();
     }
 
     private SeekBar slider(String name, String hint, int min, int max, int current,
                            IntFunction<String> format, IntConsumer save) {
+        LinearLayout cell = new LinearLayout(getContext());
+        cell.setOrientation(VERTICAL);
+        addCell(cell);
         LinearLayout row = new LinearLayout(getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
-        addView(row);
-        row.addView(label(name, 20, R.color.ink), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        TextView number = label(format.apply(current), 19, R.color.mint);
+        cell.addView(row);
+        row.addView(label(name, 16, R.color.ink), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        TextView number = label(format.apply(current), 15, R.color.mint);
         row.addView(number);
-        if (!compact) addView(label(hint, 15, R.color.muted));
+        if (!compact) cell.addView(label(hint, 13, R.color.muted));
         SeekBar bar = new SeekBar(getContext());
         bar.setContentDescription(name);
         bar.setMin(min);
@@ -173,8 +180,35 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             @Override public void onStartTrackingTouch(SeekBar slider) {}
             @Override public void onStopTrackingTouch(SeekBar slider) {}
         });
-        addView(bar);
+        cell.addView(bar);
         return bar;
+    }
+
+    private void addCell(View cell) {
+        int index = grid.getChildCount(), columns = grid.getColumnCount();
+        GridLayout.LayoutParams layout = new GridLayout.LayoutParams(
+                GridLayout.spec(index / columns), GridLayout.spec(index % columns, 1f));
+        layout.width = 0;
+        layout.setGravity(Gravity.FILL_HORIZONTAL);
+        int gap = wide ? Math.round(12 * getResources().getDisplayMetrics().density) : 0;
+        cell.setPaddingRelative(0, 0, gap, 0);
+        grid.addView(cell, layout);
+    }
+
+    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        boolean next = width >= 545 * getResources().getDisplayMetrics().density;
+        if (wide == next) return;
+        wide = next;
+        post(() -> {
+            int columns = wide ? 2 : 1;
+            if (grid == null || grid.getColumnCount() == columns) return;
+            View[] cells = new View[grid.getChildCount()];
+            for (int i = 0; i < cells.length; i++) cells[i] = grid.getChildAt(i);
+            grid.removeAllViews();
+            grid.setColumnCount(columns);
+            for (View cell : cells) addCell(cell);
+        });
     }
 
     private TextView label(String text, int size, int color) {

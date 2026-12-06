@@ -78,7 +78,7 @@ public final class WristPointerTile extends TileService implements InputManager.
             state = Tile.STATE_UNAVAILABLE;
             detail = "Developer test running";
         } else if (!active && !AuraHardware.isPuck()) {
-            detail = "Open Bluetooth trackpad";
+            detail = phoneWifiSelected() ? "Start Wi-Fi pointer" : "Open Bluetooth trackpad";
         } else if (!active && !paired) {
             detail = "Pair this puck";
         }
@@ -105,12 +105,16 @@ public final class WristPointerTile extends TileService implements InputManager.
                 || PointerService.hasMouse(this, PointerService.PHONE_MOUSE))) {
             updateState();
         } else if (!AuraHardware.isPuck()) {
-            launch(PhonePadActivity.class);
+            launch(phoneWifiSelected() ? TileStartActivity.class : PhonePadActivity.class);
         } else if (!RemoteTarget.ready(this)) {
             launch(SettingsActivity.class);
         } else {
             launch(TileStartActivity.class);
         }
+    }
+
+    private boolean phoneWifiSelected() {
+        return "NETWORK".equals(getSharedPreferences("pointer_ui",0).getString("source","")) && RemoteTarget.saved(this) != null;
     }
 
     @SuppressWarnings("deprecation")
