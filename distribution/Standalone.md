@@ -29,7 +29,9 @@ In 0.10, **Flip to pause or resume** is on by default. From touchpad-up, roll th
 
 If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Balanced** is the default. **Light** follows smaller wrist turns, and **Off** restores the original wrist response. The control affects wrist movement only.
 
-On the puck, choose **Test pointer settings** to tune all three sliders while aiming at the rings. Your changes apply immediately and carry back to the main screen. **Reset to defaults** on either screen restores the puck’s 2.5× sensitivity, 75% acceleration and Balanced stabilization.
+On the puck, choose **Test pointer settings** to tune all three settings while aiming at the rings. In 0.41, tap **−** or **+** for a single step, or drag a slider and release it to apply the value. Both screens share your saved settings. **Reset to defaults** restores the puck’s 2.5× sensitivity, 75% acceleration and Balanced stabilization. System speed changes still require **Save on Aura**.
+
+If the pointer moves farther on the outward turn than on the return, try **Acceleration** at **0%** and repeat the same motion. Acceleration gives faster turns more distance. To keep a window under the pointer while scrolling its contents, flip to pause wrist movement and use the puck’s touchpad. Flip again when you want to aim.
 
 ## Use another controller
 

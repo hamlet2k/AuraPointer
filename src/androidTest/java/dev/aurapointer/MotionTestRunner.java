@@ -88,6 +88,10 @@ public final class MotionTestRunner extends Instrumentation {
             RingCheck.run(this);
             return;
         }
+        if ("tuning-steps".equals(check)) {
+            SettingsCheck.checkSteps(this);
+            return;
+        }
         if ("settings".equals(check)) {
             SettingsCheck.run(this);
             return;

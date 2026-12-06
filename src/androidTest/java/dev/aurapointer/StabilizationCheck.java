@@ -41,6 +41,18 @@ final class StabilizationCheck {
         return t.path;
     }
 
+    private static int roundTrips(PointerSettings settings, int outbound, int inbound) {
+        Trace trace = new Trace(settings, 100);
+        trace.pose(0, 0);
+        for (int cycle = 0; cycle < 8; cycle++) {
+            for (int i = 1; i <= outbound; i++) trace.pose(10.0 * i / outbound, 0);
+            for (int i = 0; i < 100; i++) trace.pose(10, 0);
+            for (int i = 1; i <= inbound; i++) trace.pose(10.0 * (1 - (double) i / inbound), 0);
+            for (int i = 0; i < 100; i++) trace.pose(0, 0);
+        }
+        return trace.x;
+    }
+
     static void run(Instrumentation test) {
         PointerSettings settings = new PointerSettings(test.getTargetContext());
         int savedLevel = settings.stability(), savedSpeed = settings.speed(), savedBoost = settings.boost();
@@ -78,6 +90,18 @@ final class StabilizationCheck {
             reset.pose(-30, -15);
             require(reset.path == 0, "Reset after a level change, sensor gap or vertical orientation");
             result.putBoolean("slow_aim_fast_sweeps_reset", true);
+            settings.setStability(PointerSettings.DEFAULT_STABILITY);
+            Trace stationary = new Trace(settings, 100);
+            for (int i = 0; i < 1000; i++) stationary.pose(12, 7);
+            int symmetric = roundTrips(settings, 40, 40);
+            int boosted = roundTrips(settings, 10, 100);
+            settings.setBoost(0);
+            int unboosted = roundTrips(settings, 10, 100);
+            result.putString("eight_round_trips", "symmetric=" + symmetric + ", fast out/slow back="
+                    + boosted + ", fast out/slow back with acceleration off=" + unboosted + " HID counts");
+            result.putInt("stationary_path", stationary.path);
+            require(stationary.path == 0 && Math.abs(symmetric) <= 8, "Cumulative motion at rest or on symmetric return");
+            require(boosted > 100 && Math.abs(unboosted) <= 8, "Unexpected return distance with unequal turn speeds");
         } catch (AssertionError error) {
             result.putString("error", error.toString());
         } finally {

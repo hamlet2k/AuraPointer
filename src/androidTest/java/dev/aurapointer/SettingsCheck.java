@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.SeekBar;
@@ -111,7 +112,80 @@ final class SettingsCheck {
         ArrayList<View> matches = new ArrayList<>();
         activity.findViewById(android.R.id.content).findViewsWithText(matches, label,
                 View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        return (SeekBar) matches.get(0);
+        for (View view : matches)
+            if (view instanceof SeekBar && label.contentEquals(view.getContentDescription())) return (SeekBar) view;
+        throw new AssertionError("Missing slider: " + label);
+    }
+
+    static void checkSteps(Instrumentation test) {
+        Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        PointerSettings settings = new PointerSettings(activity);
+        int before = settings.speed(), boost = settings.boost();
+        test.runOnMainSync(() -> {
+            settings.setSpeed(10);
+            activity.setContentView(new TuningControls(activity, false));
+        });
+        test.waitForIdleSync();
+        Bundle result = new Bundle();
+        test.runOnMainSync(() -> {
+            try {
+                SeekBar bar = findSlider(activity, "Sensitivity");
+                StepSlider row = (StepSlider) bar.getParent();
+                View minus = row.getChildAt(0), plus = row.getChildAt(2);
+                long start = SystemClock.uptimeMillis();
+                touch(bar, start, MotionEvent.ACTION_DOWN, .4f);
+                touch(bar, start, MotionEvent.ACTION_MOVE, .8f);
+                int preview = bar.getProgress();
+                settings.setBoost(boost == 0 ? 1 : 0); // Refresh while dragging.
+                result.putBoolean("preview_holds_current_speed", preview > 10 && bar.getProgress() == preview
+                        && settings.speed() == 10 && !plus.isEnabled());
+                touch(bar, start, MotionEvent.ACTION_UP, .8f);
+                result.putBoolean("release_persists", new PointerSettings(activity).speed() == preview);
+                start = SystemClock.uptimeMillis();
+                touch(bar, start, MotionEvent.ACTION_DOWN, .8f);
+                touch(bar, start, MotionEvent.ACTION_MOVE, .1f);
+                touch(bar, start, MotionEvent.ACTION_CANCEL, .1f);
+                result.putBoolean("cancel_discards", settings.speed() == preview && bar.getProgress() == preview);
+                adjust(bar, bar.getMin());
+                boolean atMinimum = !minus.isEnabled() && plus.isEnabled();
+                plus.performClick();
+                result.putBoolean("recover_one_step", atMinimum && settings.speed() == PointerSettings.MIN_SPEED + 1);
+                adjust(bar, bar.getMax());
+                boolean atMaximum = !plus.isEnabled() && minus.isEnabled();
+                minus.performClick();
+                result.putBoolean("decrease_one_step", atMaximum && settings.speed() == PointerSettings.MAX_SPEED - 1);
+                if (!AuraHardware.isPuck()) {
+                    SystemSpeedControls system = new SystemSpeedControls(activity,
+                            new ControllerProvider.PhoneProfile("test-receiver", settings.profile()));
+                    activity.setContentView(system);
+                    system.phoneWheel(0);
+                    SeekBar wheel = findSlider(activity, "Mouse scrolling speed");
+                    StepSlider speedRow = (StepSlider) wheel.getParent();
+                    View saveButton = system.getChildAt(system.getChildCount() - 1);
+                    boolean clean = saveButton.getVisibility() == View.GONE;
+                    speedRow.getChildAt(2).performClick();
+                    system.phoneWheel(0);
+                    boolean staged = wheel.getProgress() == 1 && saveButton.getVisibility() == View.VISIBLE;
+                    speedRow.getChildAt(0).performClick();
+                    result.putBoolean("system_steps_wait_for_save", clean && staged
+                            && wheel.getProgress() == 0 && saveButton.getVisibility() == View.GONE);
+                }
+            } finally {
+                settings.setSpeed(before);
+                settings.setBoost(boost);
+                activity.finish();
+            }
+        });
+        boolean passed = true;
+        for (String key : result.keySet()) passed &= result.getBoolean(key);
+        test.finish(passed ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+    }
+
+    private static void touch(View bar, long down, int action, float fraction) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                bar.getWidth() * fraction, bar.getHeight() / 2f, 0);
+        try { bar.dispatchTouchEvent(event); } finally { event.recycle(); }
     }
 
     static void tune(Activity activity, int speed, int boost, int stability) {

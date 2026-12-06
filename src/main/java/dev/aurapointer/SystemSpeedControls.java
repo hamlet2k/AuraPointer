@@ -8,7 +8,6 @@ import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import io.github.muntashirakon.adb.AdbPairingRequiredException;
 import java.util.Arrays;
@@ -18,7 +17,7 @@ final class SystemSpeedControls extends LinearLayout {
     private final String phoneSession;
     private final boolean puck;
     private final PuckConnection.Speed[] keys;
-    private final SeekBar[] sliders;
+    private final StepSlider[] sliders;
     private final TextView[] numbers;
     private final TextView status;
     private final Button save;
@@ -39,7 +38,7 @@ final class SystemSpeedControls extends LinearLayout {
         boolean builtIn = puck && phone == null;
         keys = builtIn ? new PuckConnection.Speed[]{PuckConnection.Speed.PUCK_THUMB, PuckConnection.Speed.PUCK_SCROLL}
                 : new PuckConnection.Speed[]{PuckConnection.Speed.MOUSE_SCROLL};
-        sliders = new SeekBar[keys.length];
+        sliders = new StepSlider[keys.length];
         numbers = new TextView[keys.length];
         setOrientation(VERTICAL);
         setPadding(0, dp(16), 0, 0);
@@ -63,22 +62,10 @@ final class SystemSpeedControls extends LinearLayout {
             TextView number = numbers[i] = new TextView(context);
             number.setTextColor(context.getColor(R.color.mint));
             row.addView(number);
-            SeekBar bar = sliders[i] = new SeekBar(context);
-            bar.setContentDescription(name);
-            bar.setMin(-7);
-            bar.setMax(7);
-            bar.setMinimumHeight(dp(48));
-            bar.setEnabled(false);
-            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(SeekBar slider, int value, boolean fromUser) {
-                    number.setText(Integer.toString(value));
-                    if (fromUser) {
-                        saveVisibility();
-                    }
-                }
-                @Override public void onStartTrackingTouch(SeekBar slider) {}
-                @Override public void onStopTrackingTouch(SeekBar slider) {}
-            });
+            StepSlider bar = sliders[i] = new StepSlider(context, name, -7, 7, 0,
+                    value -> number.setText(Integer.toString(value)), value -> saveVisibility());
+            bar.setEditable(false);
+            number.setText("—");
             addView(bar);
         }
         reverseScroll = builtIn ? new android.widget.Switch(context) : null;
@@ -143,9 +130,9 @@ final class SystemSpeedControls extends LinearLayout {
     private void display(int[] actual, String text, boolean retry) {
         original = actual;
         for (int i = 0; i < sliders.length; i++) {
-            sliders[i].setEnabled(actual != null);
+            sliders[i].setEditable(actual != null);
             if (actual != null) sliders[i].setProgress(actual[i]);
-            numbers[i].setText(actual == null ? "—" : Integer.toString(actual[i]));
+            else numbers[i].setText("—");
         }
         if (reverseScroll != null) {
             reverseScroll.setEnabled(false);
@@ -161,7 +148,7 @@ final class SystemSpeedControls extends LinearLayout {
     void remote(ControllerProvider.PhoneProfile phone) {
         if (phoneSession == null || phone == null || !phoneSession.equals(phone.session)) return;
         if (phone.savingWheel) {
-            sliders[0].setEnabled(false);
+            sliders[0].setEditable(false);
             save.setVisibility(GONE);
             message("Saving on Aura…");
         } else if (phone.wheel == null) {
@@ -226,7 +213,7 @@ final class SystemSpeedControls extends LinearLayout {
         boolean desiredReverse = reverseScroll != null && reverseScroll.isChecked();
         if (reverseScroll != null) reverseScroll.setEnabled(false);
         busy = true;
-        for (SeekBar slider : sliders) slider.setEnabled(false);
+        for (StepSlider slider : sliders) slider.setEditable(false);
         save.setVisibility(GONE);
         message(write ? "Saving on Aura…" : "Reading from Aura…");
         new Thread(() -> {

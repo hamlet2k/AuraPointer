@@ -12,7 +12,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -24,8 +23,8 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         InputManager.InputDeviceListener {
     private final PointerSettings settings;
     private final boolean compact, puck;
-    private final SeekBar[] bars = new SeekBar[4];
-    private SeekBar scrollSpeed;
+    private final StepSlider[] bars = new StepSlider[4];
+    private StepSlider scrollSpeed;
     private android.widget.Switch reverseScroll;
     private boolean updatingReverse;
     private GridLayout grid;
@@ -181,7 +180,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         refresh();
     }
 
-    private SeekBar slider(String name, String hint, int min, int max, int current,
+    private StepSlider slider(String name, String hint, int min, int max, int current,
                            IntFunction<String> format, IntConsumer save) {
         LinearLayout cell = new LinearLayout(getContext());
         cell.setOrientation(VERTICAL);
@@ -197,20 +196,8 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             caption.setPadding(0, dp(3), 0, 0);
             cell.addView(caption);
         }
-        SeekBar bar = new SeekBar(getContext());
-        bar.setContentDescription(name);
-        bar.setMin(min);
-        bar.setMax(max);
-        bar.setProgress(current);
-        bar.setMinimumHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar slider, int value, boolean fromUser) {
-                number.setText(format.apply(value));
-                if (fromUser) save.accept(value);
-            }
-            @Override public void onStartTrackingTouch(SeekBar slider) {}
-            @Override public void onStopTrackingTouch(SeekBar slider) {}
-        });
+        StepSlider bar = new StepSlider(getContext(), name, min, max, current,
+                value -> number.setText(format.apply(value)), save);
         cell.addView(bar);
         return bar;
     }

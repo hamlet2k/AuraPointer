@@ -18,15 +18,25 @@ for (const name of ['thumb','scroll','wrist']) {
     const saved = Number(localStorage.getItem(key));
     if (saved >= Number(input.min) && saved <= Number(input.max)) input.value = saved;
   } catch { /* Private browsing can disable storage. */ }
-  const update = () => {
-    speeds[name] = Number(input.value);
+  const minus = input.previousElementSibling, plus = input.nextElementSibling;
+  const preview = () => {
     el(name+'Value').value = input.value + '×';
+    minus.disabled = Number(input.value) <= Number(input.min);
+    plus.disabled = Number(input.value) >= Number(input.max);
   };
-  update();
-  input.oninput = () => {
-    update();
+  const commit = () => {
+    preview();
+    if (speeds[name] === Number(input.value)) return;
+    speeds[name] = Number(input.value);
     try { localStorage.setItem(key,input.value); } catch { /* Available for this session. */ }
   };
+  speeds[name] = Number(input.value);
+  preview();
+  input.oninput = preview;
+  input.onchange = commit;
+  input.onpointercancel = () => { input.value = speeds[name]; preview(); };
+  minus.onclick = () => { input.stepDown(); commit(); };
+  plus.onclick = () => { input.stepUp(); commit(); };
 }
 
 const reverseScroll = el('reverseScroll');

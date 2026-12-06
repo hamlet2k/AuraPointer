@@ -45,7 +45,10 @@ nav { padding-top:4px } nav .icon { flex:1;height:52px;border-radius:14px }
 dialog { color:#f3f8f7; max-height:85vh; overflow:auto; }
 dialog::backdrop { background:#061014ae }
 .slider { display:grid; grid-template-columns:1fr auto; gap:4px;margin:14px 0 }
-.slider input { grid-column:1/-1;width:100%;height:30px; accent-color:#8ae7ca }
+.steps { grid-column:1/-1;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:6px }
+.steps input { margin:0;width:100%;height:48px;accent-color:#8ae7ca }
+.steps button { height:48px;font-size:22px;border-radius:12px;border:1px solid #365158;background:#20333a;color:#8ae7ca }
+.steps button:disabled { opacity:.4 }
 output { color:#8ae7ca } #aim { background:#20333a;color:#f3f8f7;border:1px solid #365158;border-radius:10px;padding:10px } #motionStatus:empty {display:none}
 </style>
 </head><body>
@@ -89,12 +92,15 @@ output { color:#8ae7ca } #aim { background:#20333a;color:#f3f8f7;border:1px soli
 </section>
 </main>
 <dialog id="settingsPanel" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Pointer settings</h2>
-  <label class="slider" for="thumb">Thumb speed <output id="thumbValue">3.5×</output><input id="thumb" type="range" min="0.25" max="4" step="0.25" value="3.5"></label>
-  <label class="slider" for="scroll">Scroll speed <output id="scrollValue">1×</output><input id="scroll" type="range" min="0.25" max="4" step="0.25" value="1"></label>
+  <div class="slider"><label for="thumb">Thumb speed</label><output id="thumbValue" for="thumb">3.5×</output>
+    <div class="steps"><button type="button" aria-label="Decrease thumb speed">−</button><input id="thumb" type="range" min="0.25" max="4" step="0.25" value="3.5"><button type="button" aria-label="Increase thumb speed">+</button></div></div>
+  <div class="slider"><label for="scroll">Scroll speed</label><output id="scrollValue" for="scroll">1×</output>
+    <div class="steps"><button type="button" aria-label="Decrease scroll speed">−</button><input id="scroll" type="range" min="0.25" max="4" step="0.25" value="1"><button type="button" aria-label="Increase scroll speed">+</button></div></div>
   <p><label><input type="checkbox" id="reverseScroll" style="width:auto"> Reverse scroll direction</label></p>
   <button id="aim">Enable wrist aiming</button><p id="motionStatus" role="status"></p>
   <p><label><input type="checkbox" id="allowPaste" style="width:auto"> Use the Aura clipboard for accented characters, emoji and multiline text</label></p>
-  <label class="slider" id="wristSetting" for="wrist" hidden>Wrist sensitivity <output id="wristValue">1×</output><input id="wrist" type="range" min="0.25" max="4" step="0.25" value="1"></label>
+  <div class="slider" id="wristSetting" hidden><label for="wrist">Wrist sensitivity</label><output id="wristValue" for="wrist">1×</output>
+    <div class="steps"><button type="button" aria-label="Decrease wrist sensitivity">−</button><input id="wrist" type="range" min="0.25" max="4" step="0.25" value="1"><button type="button" aria-label="Increase wrist sensitivity">+</button></div></div>
   <form method="dialog"><button class="primary">Done</button></form>
 </dialog>
 <dialog id="helpPanel" aria-labelledby="helpTitle"><h2 id="helpTitle">Trackpad help</h2>
