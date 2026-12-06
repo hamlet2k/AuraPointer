@@ -16,6 +16,32 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 final class RemoteTargetCheck {
+    private static void checkBrowserLinks(Context context) {
+        String http = "http://192.168.1.7:8765", https = "https://aura.example:8765";
+        require(http.equals(BrowserLinks.origin(http + "/")), "HTTP browser address");
+        for (String invalid : new String[]{"https://aura.example", "intent://open:8765",
+                http + "/other", https + "?code=123", "https://a@aura.example:8765"})
+            require(BrowserLinks.origin(invalid) == null, "invalid browser origin " + invalid);
+        NsdServiceInfo announced = new NsdServiceInfo();
+        announced.setPort(8765);
+        announced.setHost(InetAddresses.parseNumericAddress("192.168.1.7"));
+        announced.setAttribute("id", "89873a03-58e5-43d7-99c0-390691a4b365");
+        announced.setAttribute("url", http);
+        announced.setAttribute("active", "0");
+        require(BrowserLinks.read(announced).stopped, "configured puck is idle");
+        announced.setAttribute("url", "http://192.168.1.8:8765");
+        require(BrowserLinks.read(announced) == null, "HTTP host must match discovery");
+        announced.setAttribute("url", https);
+        announced.setAttribute("active", "1");
+        BrowserLinks.Link ready = BrowserLinks.read(announced);
+        require(!ready.stopped && https.equals(ready.url), "advertised HTTPS certificate hostname");
+        BrowserLinks links = new BrowserLinks(context, () -> {});
+        links.save(ready);
+        require(links.available() && https.equals(new BrowserLinks(context, () -> {}).selected().url), "saved browser URL");
+        links.forget();
+        require(!links.available(), "remove saved browser URL");
+    }
+
     static void run(Instrumentation test) {
         Context isolated = new ContextWrapper(test.getTargetContext()) {
             @Override public SharedPreferences getSharedPreferences(String name, int mode) {
@@ -29,7 +55,9 @@ final class RemoteTargetCheck {
             local.edit().clear().commit();
             phone.edit().clear().commit();
             isolated.getSharedPreferences("controller_connections", 0).edit().clear().commit();
+            isolated.getSharedPreferences("browser_link", 0).edit().clear().commit();
             require(!ControllerConnections.has(isolated, ControllerSelector.Source.BROWSER), "browser opt-in");
+            checkBrowserLinks(isolated);
             require(RemoteTarget.active(isolated) == null && !RemoteTarget.ready(isolated), "fresh install");
             require(AuraHardware.matches("XREAL", "axrpuck"), "Aura puck identifiers");
             require(!AuraHardware.matches("XREAL", "other") && !AuraHardware.matches("other", "axrpuck"),

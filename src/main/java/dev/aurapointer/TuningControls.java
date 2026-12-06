@@ -99,7 +99,8 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             String title = puck ? "Pointer settings" : "This phone’s settings";
             TextView heading = label(title, 21, R.color.ink);
             heading.setAccessibilityHeading(true);
-            heading.setPadding(0, 0, 0, Math.round(8 * getResources().getDisplayMetrics().density));
+            heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+            heading.setPadding(0, 0, 0, dp(6));
             addView(heading);
             if (!puck) addView(label("Shared by Bluetooth and Wi-Fi.", 14, R.color.muted));
             if (values == null) {
@@ -122,6 +123,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     private void buildControls(ControllerProvider.PhoneProfile phone, PointerTuning values) {
         grid = new GridLayout(getContext());
         grid.setColumnCount(wide ? 2 : 1);
+        grid.setPadding(0, dp(compact ? 4 : 10), 0, 0);
         addView(grid);
         bars[PointerTuning.SPEED] = slider("Sensitivity", "Distance per wrist turn",
                 PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, values.get(PointerTuning.SPEED),
@@ -154,9 +156,9 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         Button reset = new Button(getContext());
         reset.setText(R.string.reset_tuning);
         reset.setOnClickListener(v -> save(phone, -1, 0));
-        LayoutParams params = new LayoutParams(compact ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT,
-                LayoutParams.WRAP_CONTENT);
-        params.gravity = Gravity.END;
+        LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        params.gravity = compact ? Gravity.END : Gravity.START;
+        params.topMargin = dp(compact ? 4 : 8);
         addView(reset, params);
     }
 
@@ -178,7 +180,11 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         row.addView(label(name, 16, R.color.ink), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView number = label(format.apply(current), 15, R.color.mint);
         row.addView(number);
-        if (!compact) cell.addView(label(hint, 13, R.color.muted));
+        if (!compact) {
+            TextView caption = label(hint, 13, R.color.muted);
+            caption.setPadding(0, dp(3), 0, 0);
+            cell.addView(caption);
+        }
         SeekBar bar = new SeekBar(getContext());
         bar.setContentDescription(name);
         bar.setMin(min);
@@ -203,10 +209,12 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
                 GridLayout.spec(index / columns), GridLayout.spec(index % columns, 1f));
         layout.width = 0;
         layout.setGravity(Gravity.FILL_HORIZONTAL);
-        int gap = wide ? Math.round(12 * getResources().getDisplayMetrics().density) : 0;
-        cell.setPaddingRelative(0, 0, gap, 0);
+        int col = index % columns;
+        cell.setPaddingRelative(col > 0 ? dp(8) : 0, 0, col < columns - 1 ? dp(8) : 0, compact ? 0 : dp(6));
         grid.addView(cell, layout);
     }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);

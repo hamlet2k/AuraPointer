@@ -30,6 +30,7 @@ final class BrowserHttps {
     }
 
     static boolean hasIdentity(Context context) { return prefs(context).contains("alias"); }
+    static String hostname(Context context) { return hasIdentity(context) ? prefs(context).getString("host", null) : null; }
     static void forget(Context context) { prefs(context).edit().clear().apply(); }
 
     private static void changed(Activity activity) {

@@ -151,7 +151,14 @@ final class SettingsCheck {
     static boolean clickVisible(Activity activity, String label) {
         ArrayList<View> matches = new ArrayList<>();
         activity.findViewById(android.R.id.content).findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT);
-        return matches.size() == 1 && matches.get(0).isShown() && matches.get(0).performClick();
+        View action = null;
+        for (View match : matches) {
+            if (!(match instanceof android.widget.TextView) || !match.isShown() || !match.isClickable()
+                    || !label.contentEquals(((android.widget.TextView)match).getText())) continue;
+            if (action != null) return false;
+            action = match;
+        }
+        return action != null && action.performClick();
     }
 
     private static boolean awaitMouse(Activity activity, boolean expected) {

@@ -60,6 +60,8 @@ The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to
 
 ### Use a browser as a trackpad
 
+On an Android phone running Aura Pointer, **Pointer → Track with** lists the saved Bluetooth and Wi-Fi controllers and nearby browser trackpads. Choose **Browser trackpad → Open browser trackpad** to open the puck’s address in your browser. The phone can discover a configured trackpad while Aura Pointer is open on the puck or the trackpad is running. Start it on the puck before opening the link. If discovery is unavailable, use **Connections → Add connection → Browser trackpad** and enter the address displayed on the puck. Removing this shortcut on the phone only removes its local entry.
+
 1. On the puck, open **Connections → Add connection → Browser trackpad**. This adds a saved connection and opens its Pointer panel. If you see **Enable cursor control**, follow the Android Wireless debugging step shown there. Completing it starts the trackpad automatically.
 2. If the puck already has cursor access, tap **Start trackpad**. After a reboot, you may need to turn Wireless debugging back on. The puck displays a web address and a six-digit **browser code**.
 3. Open the address in a browser on the same trusted Wi-Fi and enter the code. Slide one finger to move, tap to click, hold and slide to drag, and tap with two fingers to right-click. Slide two fingers vertically or horizontally to scroll. **Pointer settings** controls thumb speed (initially 3.5×) and scroll speed (1×). Turn on **Reverse scroll direction** in the same panel to flip both axes. The browser remembers your adjustments for that address.

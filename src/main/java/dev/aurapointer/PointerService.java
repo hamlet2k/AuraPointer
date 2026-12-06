@@ -33,6 +33,10 @@ public final class PointerService extends Service {
     static volatile boolean browserNeedsConnection;
     private static volatile BrowserPadServer browser;
     private static volatile Thread closingBrowser;
+    static String browserOrigin() {
+        BrowserPadServer server = browser;
+        return server == null ? null : server.origin();
+    }
     static String browserDetails() {
         BrowserPadServer server = browser;
         return server == null ? "Starting browser trackpad…" : server.details();
@@ -383,6 +387,7 @@ public final class PointerService extends Service {
             }
             main.post(() -> {
                 if (stopping) return;
+                BrowserAnnouncement.refresh(this);
                 announce(Phase.RUNNING, "Browser trackpad running");
                 getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(session.message));
             });
@@ -523,6 +528,7 @@ public final class PointerService extends Service {
             browserMode = false;
         }
         if (server != null) {
+            BrowserAnnouncement.refresh(this);
             closingBrowser = new Thread(server::stop, "Close browser trackpad");
             closingBrowser.start();
         }

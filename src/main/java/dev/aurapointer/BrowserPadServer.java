@@ -84,6 +84,7 @@ final class BrowserPadServer extends NanoHTTPD {
         return token == null ? "Open this address on a device on the same Wi-Fi\n" + origin + "\nBrowser code  " + pin
                 : "Browser connected\n" + origin;
     }
+    String origin() { return origin; }
     private void newCode() {
         pin = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
     }

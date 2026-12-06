@@ -43,9 +43,13 @@ final class SystemSpeedControls extends LinearLayout {
         numbers = new TextView[keys.length];
         setOrientation(VERTICAL);
         setPadding(0, dp(16), 0, 0);
-        text("Aura system speeds", 19).setAccessibilityHeading(true);
-        text(builtIn ? "These speeds affect the puck’s built-in touchpad across Aura apps."
+        TextView heading = text("Aura system speeds", 19);
+        heading.setAccessibilityHeading(true);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        TextView description = text(builtIn ? "These speeds affect the puck’s built-in touchpad across Aura apps."
                 : "Scrolling changes across Aura apps and is shared with other mice connected to the Aura.", 14);
+        description.setTextColor(context.getColor(R.color.muted));
+        description.setPadding(0, dp(4), 0, dp(6));
         for (int i = 0; i < keys.length; i++) {
             String name = keys[i] == PuckConnection.Speed.PUCK_THUMB ? "Puck thumb speed"
                     : builtIn ? "Puck scrolling speed" : "Mouse scrolling speed";
@@ -98,7 +102,9 @@ final class SystemSpeedControls extends LinearLayout {
                 remote(ControllerProvider.phoneProfile());
             } else message("The phone disconnected. Reconnect it to save.");
         });
-        addView(save, -2, -2);
+        LayoutParams bounds = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        bounds.topMargin = dp(8);
+        addView(save, bounds);
         save.setVisibility(GONE);
         if (phone != null) remote(phone);
     }

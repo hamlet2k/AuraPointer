@@ -18,7 +18,9 @@ final class ControllerConnections {
     static synchronized boolean has(Context context, Source source) {
         SharedPreferences entries = entries(context);
         boolean puck = AuraHardware.isPuck();
-        if (!puck && (source == Source.PUCK || source == Source.BROWSER)) return false;
+        if (!puck && source == Source.PUCK) return false;
+        if (!puck && source == Source.BROWSER)
+            return context.getSharedPreferences("browser_link", Context.MODE_PRIVATE).contains("url") && !removed(context, source);
         if (!puck && source == Source.NETWORK) return RemoteTarget.saved(context) != null;
         if (entries.contains(source.name())) return entries.getBoolean(source.name(), false);
         switch (source) {
