@@ -37,7 +37,7 @@ public final class PairActivity extends Activity {
     private TextView setupHint;
     private Button enableDeveloperOptions, openWireless;
     private boolean paired;
-    private RadioButton phoneConnection;
+    private RadioButton phoneConnection, networkConnection;
     private boolean observingDeveloperOptions;
     private final ContentObserver developerOptionsObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
         @Override public void onChange(boolean selfChange) { refreshSetup(); }
@@ -71,6 +71,7 @@ public final class PairActivity extends Activity {
         panel.addView(connections);
         RadioButton puckConnection = option(connections, "Aura puck");
         phoneConnection = option(connections, "Phone");
+        networkConnection = option(connections, "Network device");
         columns = new LinearLayout(this);
         panel.addView(columns);
         systemStep = card("Android settings");
@@ -151,22 +152,28 @@ public final class PairActivity extends Activity {
         LinearLayout external = card("Bluetooth phone");
         panel.addView(external, new LinearLayout.LayoutParams(-1, -2));
         button(external, "Set up Bluetooth phone", () -> PhoneControlSetup.open(this));
-        if (ControllerProvider.known(this)) {
-            TextView old = text(external, "Existing Wi-Fi connection", 17);
-            button(external, "Manage saved Wi-Fi pairing", () -> openWirelessDebugging(this, old));
-        }
+        LinearLayout network = card("Network device (Wi-Fi)");
+        panel.addView(network);
+        TextView networkHint = text(network, "Connect both devices to the same Wi-Fi. On the other device, open Aura Pointer → Connection options. Enter this puck’s IP address and connection port, then choose Pair device with pairing code here for the remaining two fields.", 17);
+        button(network, "Open Wireless debugging", () -> openWirelessDebugging(this, networkHint));
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol) external.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
+            if (r - l != or - ol) {
+                int width = Math.min(r - l, dp(560));
+                external.setLayoutParams(new LinearLayout.LayoutParams(width, -2));
+                network.setLayoutParams(new LinearLayout.LayoutParams(width, -2));
+            }
         });
         connections.setOnCheckedChangeListener((group, id) -> {
-            boolean phone = id == phoneConnection.getId();
-            columns.setVisibility(phone ? View.GONE : View.VISIBLE);
-            external.setVisibility(phone ? View.VISIBLE : View.GONE);
-            if (!phone) arrangeCards(panel.getWidth());
+            boolean local = id == puckConnection.getId();
+            columns.setVisibility(local ? View.VISIBLE : View.GONE);
+            external.setVisibility(id == phoneConnection.getId() ? View.VISIBLE : View.GONE);
+            network.setVisibility(id == networkConnection.getId() ? View.VISIBLE : View.GONE);
+            if (local) arrangeCards(panel.getWidth());
         });
         boolean phone = state == null ? AuraPhoneControls.tracking() || AuraPhoneControls.prefs(this).getBoolean("phone_selected", false)
                 : state.getBoolean("phone_connection");
-        connections.check(phone ? phoneConnection.getId() : puckConnection.getId());
+        boolean showNetwork = state != null ? state.getBoolean("network_connection") : PointerService.hasMouse(this, PointerService.PHONE_MOUSE);
+        connections.check(showNetwork ? networkConnection.getId() : phone ? phoneConnection.getId() : puckConnection.getId());
         pairingDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_PAIRING, pairPort);
         connectDiscovery = discover(AdbMdns.SERVICE_TYPE_TLS_CONNECT, connectPort);
     }
@@ -184,6 +191,7 @@ public final class PairActivity extends Activity {
         super.onSaveInstanceState(state);
         if (phoneConnection != null) {
             state.putBoolean("phone_connection", phoneConnection.isChecked());
+            state.putBoolean("network_connection", networkConnection.isChecked());
             state.putBoolean("pair_again", paired && pairingForm.getVisibility() == View.VISIBLE);
             state.putBoolean("manual_port", !paired && manualPort.getVisibility() == View.VISIBLE);
         }

@@ -32,7 +32,7 @@ Bluetooth is the default phone connection in the 0.30 preview. Install the previ
 
 Aim with your wrist and slide your thumb to fine-tune. Tap to click, hold and slide to drag, or scroll with two fingers. To type, click a field on the Aura and tap the keyboard icon on the phone. Your installed keyboard opens below the trackpad. Click another field to continue typing there. Tap the keyboard icon again to hide it.
 
-The phone connects as a Bluetooth mouse and keyboard. **Phone connection** on the puck opens Android’s Bluetooth settings. Wireless debugging is needed only for the puck’s own wrist pointer and existing Wi-Fi controllers.
+The phone connects as a Bluetooth mouse and keyboard. **Phone connection** on the puck opens Android’s Bluetooth settings. The puck’s own wrist pointer and optional Wi-Fi controllers use Wireless debugging.
 
 The trackpad microphone uses your phone’s speech recognition service and may ask for microphone access. Bluetooth types the result into the focused Aura field. Key positions follow the physical keyboard layout selected on the Aura. For the supported Spanish letters and punctuation, select **English (US), International style** as the physical keyboard layout for the phone on the Aura.
 
@@ -46,9 +46,13 @@ Swipe one finger up on either pair of side arrows for Recent apps or down for Qu
 
 **Stop pointer** ends tracking and keeps the Bluetooth pairing. Stopping an approved phone from the puck returns the phone to its main screen. The puck’s built-in touchpad stays available.
 
-### Existing Wi-Fi controllers
+### Connect a network device over Wi-Fi
 
-New phone setups use Bluetooth. Phones with an existing Wi-Fi pairing can still start, repair, or remove that saved connection under **Existing Wi-Fi connection** during this transition release.
+Bluetooth is the default on phones. To use an Android device as a Wi-Fi trackpad, install Aura Pointer on it and connect both devices to the same Wi-Fi.
+
+1. On the puck, open **Connection options → Network device → Open Wireless debugging**. Enable Wireless debugging and note the IP address and connection port on the main Android settings page.
+2. On the controller, open **Connection options** and enter those two values. On the puck, tap **Pair device with pairing code**. Keep the dialog open and enter its separate pairing port and six-digit code on the controller. Tap **Pair with Aura**.
+3. Tap **Start Wi-Fi pointer** to open the trackpad. To reconnect later, return to **Connection options**. A saved pairing can also be updated or removed there.
 
 ## Build and release
 

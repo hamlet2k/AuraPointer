@@ -36,6 +36,10 @@ public final class MotionTestRunner extends Instrumentation {
             SettingsCheck.checkBluetoothSetup(this);
             return;
         }
+        if ("network-setup".equals(check)) {
+            SettingsCheck.checkNetworkSetup(this);
+            return;
+        }
         if ("tidy-shortcut".equals(check)) {
             TidyShortcutCheck.run(this);
             return;

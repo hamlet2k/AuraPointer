@@ -70,9 +70,10 @@ final class ControllerSelector extends LinearLayout {
         boolean active = AuraPhoneControls.tracking();
         if (active && !lastPhoneActive) select(true);
         lastPhoneActive = active;
-        choices.check(phoneSelected ? phone.getId() : puck.getId());
+        if (peer) choices.clearCheck();
+        else choices.check(phoneSelected ? phone.getId() : puck.getId());
         if (peer) {
-            status.setText("Existing Wi-Fi pointer active");
+            status.setText("Tracking with network device (Wi-Fi)");
             detail.setText("");
             run.setText("Stop pointer");
             run.setEnabled(ControllerProvider.online());

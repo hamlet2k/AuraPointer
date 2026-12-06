@@ -20,6 +20,7 @@ public final class AdvancedActivity extends Activity {
     private LinearLayout card, form, pairingFields;
     private EditText address, connectPort, pairPort, code;
     private Button submit, replace, sourceAction, unpair, wifi;
+    private RemoteTarget formTarget;
     private SystemSpeedControls systemSpeeds;
     private TextView help, status;
     private boolean pairing, busy, openingPad, resumed;
@@ -41,7 +42,6 @@ public final class AdvancedActivity extends Activity {
             finish();
             return;
         }
-        if (RemoteTarget.saved(this) == null) { finish(); return; }
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(18));
         page.addView(new ScreenHeader(this, "Advanced connections"));
@@ -58,7 +58,7 @@ public final class AdvancedActivity extends Activity {
             if (r - l != or - ol) card.setLayoutParams(new LinearLayout.LayoutParams(Math.min(r - l, dp(560)), -2));
         });
         setContentView(page);
-        text("Wi-Fi with Wireless debugging", 20);
+        text("Network device (Wi-Fi)", 20);
         help = text("", 16);
         wifi = button("", () -> {
             if (PointerService.session.started()) stopService(new Intent(this, PointerService.class));
@@ -87,6 +87,8 @@ public final class AdvancedActivity extends Activity {
 
     private void buildPhoneForm(Bundle state) {
         RemoteTarget saved = RemoteTarget.saved(this);
+        formTarget = saved;
+        if (state != null && saved != null && !saved.keyAlias.equals(state.getString("form_key"))) state = null;
         pairing = saved == null || (state != null && state.getBoolean("pairing"));
         form = column();
         card.addView(form);
@@ -100,20 +102,30 @@ public final class AdvancedActivity extends Activity {
         pairPort = ConnectionFields.number(pairingFields, "Pairing port", 5, false);
         code = ConnectionFields.number(pairingFields, "Six-digit pairing code", 6, true);
         code.setSaveEnabled(false);
-        address.setText(saved.address);
+        address.setText(state != null ? state.getString("address") : saved == null ? "" : saved.address);
         connectPort.setText(state != null ? state.getString("port") : saved == null ? "" : Integer.toString(saved.port));
         if (state != null) pairPort.setText(state.getString("pair_port"));
         submit = button("", this::submit);
-        replace = button("Repair existing Wi-Fi pairing", () -> { pairing = true; refresh(); });
+        replace = button("Pair again or change Aura", () -> { pairing = true; refresh(); });
         if (saved != null) unpair = PairingAccess.addUnpair(this, card, saved);
     }
 
     private void refresh() {
+        // Pairing can finish while Android is recreating the form (for example on a foldable).
+        RemoteTarget saved = RemoteTarget.saved(this);
+        if (saved != null && (formTarget == null || !saved.keyAlias.equals(formTarget.keyAlias))) {
+            formTarget = saved;
+            pairing = false;
+            address.setText(saved.address);
+            connectPort.setText(Integer.toString(saved.port));
+            recreate();
+            return;
+        }
         boolean started = PointerService.session.started();
         wifi.setText(started ? "Stop Wi-Fi pointer" : "Start Wi-Fi pointer");
-        wifi.setVisibility(started || (!pairing && RemoteTarget.saved(this) != null) ? View.VISIBLE : View.GONE);
+        wifi.setVisibility(started || (!pairing && saved != null) ? View.VISIBLE : View.GONE);
         wifi.setEnabled(!busy);
-        address.setEnabled(false);
+        address.setEnabled(pairing && !busy && !started);
         connectPort.setEnabled(!busy && !started);
         pairingFields.setVisibility(pairing && !started ? View.VISIBLE : View.GONE);
         pairPort.setEnabled(!busy);
@@ -122,7 +134,7 @@ public final class AdvancedActivity extends Activity {
             help.setText(PointerService.session.phase == PointerService.Phase.CONNECTING
                     ? PointerService.session.message : "Use this phone’s trackpad to click, drag or scroll on the Aura.");
         } else {
-            help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the receiving Aura, open Wireless debugging. Enter that puck’s values below."
+            help.setText(pairing ? "Connect both devices to the same Wi-Fi. On the Aura’s Wireless debugging screen, copy the IP address and connection port. Then tap Pair device with pairing code for the pairing port and six-digit code."
                     : "The phone looks up a changed connection port on the same Wi-Fi. If discovery fails, copy the current port from the receiving Aura.");
         }
         submit.setText(pairing ? "Pair with Aura" : "Save connection");
@@ -134,7 +146,7 @@ public final class AdvancedActivity extends Activity {
         if (openingPad && resumed && sourceAction.getVisibility() == View.VISIBLE) {
             openingPad = false;
             startActivity(new Intent(this, PhonePadActivity.class));
-        } else if (!started && !PointerService.session.message.isEmpty()) {
+        } else if (!started && !busy && !pairing && !PointerService.session.message.isEmpty()) {
             openingPad = false;
             status.setText(PointerService.session.message);
         }
@@ -171,10 +183,13 @@ public final class AdvancedActivity extends Activity {
             }
             final boolean success = paired;
             runOnUiThread(() -> {
-                if (success) sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
-                if (isDestroyed() || isFinishing()) return;
+                if (isDestroyed() || isFinishing()) {
+                    if (success) sendBroadcast(new Intent(PointerService.CHANGED).setPackage(getPackageName()));
+                    return;
+                }
                 busy = false;
                 if (success) {
+                    formTarget = target;
                     pairing = false;
                     finishSelection();
                     return;
@@ -222,6 +237,7 @@ public final class AdvancedActivity extends Activity {
         super.onSaveInstanceState(state);
         if (form == null) return;
         state.putBoolean("pairing", pairing);
+        state.putString("form_key", formTarget == null ? null : formTarget.keyAlias);
         state.putBoolean("opening_pad", openingPad);
         state.putString("address", address.getText().toString());
         state.putString("port", connectPort.getText().toString());

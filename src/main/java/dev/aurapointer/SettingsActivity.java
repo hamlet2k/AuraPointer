@@ -116,7 +116,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         resume.setOnClickListener(v -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
         addSpaced(pointer, resume, 4);
         connectionOptions = new Button(this);
-        connectionOptions.setText(AuraHardware.isPuck() ? "Connection options" : "Existing Wi-Fi connection");
+        connectionOptions.setText("Connection options");
         connectionOptions.setOnClickListener(v -> startActivity(new Intent(this,
                 AuraHardware.isPuck() ? PairActivity.class : AdvancedActivity.class)));
         addSpaced(pointer, connectionOptions, 8);
@@ -329,9 +329,8 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         if (selector != null) selector.render(peer, session, detail, run);
         boolean phoneView = selector != null && selector.phoneSelected();
         if (stopRemote != null) stopRemote.setVisibility(getSharedPreferences("bluetooth_pointer", MODE_PRIVATE).contains("receiver") ? View.VISIBLE : View.GONE);
-        connectionOptions.setVisibility(puck ? ((paired && !phoneView) || peer || (phoneView && AuraPhoneControls.tracking()) ? View.VISIBLE : View.GONE)
-                : RemoteTarget.saved(this) != null ? View.VISIBLE : View.GONE);
-        tuningCard.setVisibility(phoneView ? View.GONE : View.VISIBLE);
+        connectionOptions.setVisibility(!puck || paired || peer || phoneView ? View.VISIBLE : View.GONE);
+        tuningCard.setVisibility(phoneView && !peer ? View.GONE : View.VISIBLE);
         aimingTips.setVisibility(peer ? View.GONE : View.VISIBLE);
     }
 

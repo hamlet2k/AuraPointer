@@ -13,6 +13,30 @@ import java.util.ArrayList;
 
 /** Exercises the native aiming controls and the settings read by a live motion session. */
 final class SettingsCheck {
+    static void checkNetworkSetup(Instrumentation test) {
+        Activity main = test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(AdvancedActivity.class.getName(), null, false);
+        Bundle result = new Bundle();
+        test.runOnMainSync(() -> result.putBoolean("connection_options", clickVisible(main, "Connection options")));
+        Activity form = test.waitForMonitorWithTimeout(monitor, 3000);
+        test.removeMonitor(monitor);
+        if (form != null) test.runOnMainSync(() -> {
+            if (RemoteTarget.saved(form) != null) clickVisible(form, "Pair again or change Aura");
+            for (String field : new String[]{"Aura IP address", "Connection port", "Pairing port", "Six-digit pairing code"}) {
+                ArrayList<View> matches = new ArrayList<>();
+                form.findViewById(android.R.id.content).findViewsWithText(matches, field, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                result.putBoolean(field, matches.stream().anyMatch(view -> view instanceof android.widget.EditText
+                        && field.contentEquals(view.getContentDescription()) && view.isShown() && view.isEnabled()));
+            }
+            form.finish();
+        });
+        test.runOnMainSync(main::finish);
+        boolean passed = form != null && result.size() == 5;
+        for (String key : result.keySet()) passed &= result.getBoolean(key);
+        test.finish(passed ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+    }
+
     static void checkBluetoothSetup(Instrumentation test) {
         Bundle result = new Bundle();
         Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
