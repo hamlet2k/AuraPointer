@@ -20,6 +20,7 @@ import static fi.iki.elonen.NanoHTTPD.Response.Status.*;
 
 /** A single user-started trackpad on the Wi-Fi interface. Only relative mouse reports cross this boundary. */
 final class BrowserPadServer extends NanoHTTPD {
+    static final int PORT = 8765;
     private final String address, page, script;
     private final PhoneTrackpad.Output mouse;
     private final Runnable changed;
@@ -30,7 +31,7 @@ final class BrowserPadServer extends NanoHTTPD {
     private boolean closed;
 
     BrowserPadServer(String address, String page, String script, PhoneTrackpad.Output mouse, Runnable changed) {
-        super(address, 0);
+        super(address, PORT);
         this.address = address;
         this.page = page;
         this.script = script;
@@ -85,6 +86,15 @@ final class BrowserPadServer extends NanoHTTPD {
     }
     synchronized void tick() {
         if (token != null && SystemClock.elapsedRealtime() - lastSeen > 6000) disconnect();
+    }
+    @Override public void start(int timeout, boolean daemon) throws IOException {
+        try {
+            super.start(timeout, daemon);
+        } catch (IOException failed) {
+            // NanoHTTPD creates a socket before binding and leaves it open on a bind error.
+            stop();
+            throw failed;
+        }
     }
     @Override public void stop() {
         synchronized (this) { closed = true; token = null; }

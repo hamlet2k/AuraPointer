@@ -63,6 +63,8 @@ The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to
 3. Open that address in a browser on the same trusted Wi-Fi and enter the code. The browser needs no APK or Bluetooth pairing. Slide to move, tap to click, hold and slide to drag, and scroll with two fingers or a mouse wheel. Left- and right-click buttons are also available.
 4. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A browser session uses local HTTP, accepts one controller at a time, and ends if the puck leaves its Wi-Fi network.
 
+You can bookmark the address. The browser trackpad uses port **8765** every time it starts. If the router gives the puck a different IP address, open the new address shown on the puck and update the bookmark. Each session still has its own browser code.
+
 If Android asks whether to allow Wireless debugging on your Wi-Fi, confirm on the puck. If the connection port changes and automatic discovery is unavailable, choose **Check connection**, enter the port from the main Wireless debugging screen, and tap **Save and start trackpad**. Your saved authorization works with the new port.
 
 ## Build and release

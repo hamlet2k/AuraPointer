@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.os.Bundle;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.net.BindException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ final class BrowserServerCheck {
         Bundle result = new Bundle();
         try {
             server.start(2000, true);
+            require(server.getListeningPort() == 8765, "fixed browser port");
             require(server.details().matches("(?s).*\\nBrowser code  [0-9]{6}"), "browser invitation");
             String code = server.details().substring(server.details().length()-6);
             String origin = "http://127.0.0.1:"+server.getListeningPort();
@@ -37,12 +39,40 @@ final class BrowserServerCheck {
             require(post(server,"/leave",origin,auth).startsWith("200") && reports.get(2).equals("0,0,0,0"),"button release");
             require(server.details().matches("(?s).*\\nBrowser code  [0-9]{6}"), "next browser invitation");
             require(post(server,"/input",origin,auth+move).startsWith("401"),"revoked browser session");
-            result.putString("browser","Pairing, origin, exclusive session, input validation, scrolling, release and revocation passed");
+            checkRestart(server, origin);
+            result.putString("browser","Fixed port, restart, occupied port, pairing, origin, scrolling and revocation passed");
             test.finish(Activity.RESULT_OK,result);
         } catch (Exception error) {
             result.putString("error",error.toString());
             test.finish(Activity.RESULT_CANCELED,result);
         } finally { server.stop(); }
+    }
+    private static void checkRestart(BrowserPadServer first, String bookmark) throws Exception {
+        String details = first.details();
+        String paired = post(first, "/pair", bookmark, "X-Aura-Code: " + details.substring(details.length() - 6) + "\r\n");
+        require(paired.startsWith("200"), "paired before stop");
+        String previousAuth = "Authorization: Bearer " + paired.substring(4) + "\r\n";
+        BrowserPadServer next = new BrowserPadServer("127.0.0.1", "page", "script", (b,x,y,w) -> {}, () -> {});
+        try {
+            next.start(2000, true);
+            throw new IllegalStateException("Occupied port opened a second listener");
+        } catch (BindException expected) {
+            require(first.isAlive(), "occupied port interrupted the first session");
+        } finally {
+            next.stop();
+        }
+        first.stop();
+        next = new BrowserPadServer("127.0.0.1", "page", "script", (b,x,y,w) -> {}, () -> {});
+        try {
+            next.start(2000, true);
+            details = next.details();
+            require(details.contains("\n" + bookmark + "\n"), "same bookmark after restart");
+            require(post(next, "/input", bookmark, previousAuth).startsWith("401"), "old session rejected after restart");
+            require(post(next, "/pair", bookmark, "X-Aura-Code: " + details.substring(details.length() - 6) + "\r\n")
+                    .startsWith("200"), "new browser session at saved address");
+        } finally {
+            next.stop();
+        }
     }
     private static void require(boolean value,String message) {
         if (!value) throw new IllegalStateException(message);

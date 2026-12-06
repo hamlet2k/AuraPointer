@@ -32,6 +32,7 @@ public final class PointerService extends Service {
     static volatile String browserError = "";
     static volatile boolean browserNeedsConnection;
     private static volatile BrowserPadServer browser;
+    private static volatile Thread closingBrowser;
     static String browserDetails() {
         BrowserPadServer server = browser;
         return server == null ? "Starting browser trackpad…" : server.details();
@@ -336,6 +337,10 @@ public final class PointerService extends Service {
 
     private void startBrowser() {
         try {
+            // A previous service instance may still be releasing the fixed port.
+            Thread previous = closingBrowser;
+            if (previous != null) previous.join();
+            if (stopping) return;
             String address = BrowserPadServer.wifiAddress(this);
             BrowserPadServer server = new BrowserPadServer(address, BrowserPadServer.asset(this,"browser-pad.html"),
                     BrowserPadServer.asset(this,"browser-pad.js"),
@@ -352,6 +357,11 @@ public final class PointerService extends Service {
                 getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(session.message));
             });
             worker.postDelayed(this::checkConnection,1500);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            if (!stopping) fail("Browser trackpad startup was interrupted. Try again.");
+        } catch (java.net.BindException unavailable) {
+            fail("Couldn’t open browser port " + BrowserPadServer.PORT + ". Check Wi-Fi and close any other app using that port, then try again.");
         } catch (IOException unavailable) {
             fail("Couldn’t host the trackpad. Connect the puck to Wi-Fi and start again.");
         }
@@ -482,7 +492,10 @@ public final class PointerService extends Service {
             if (browserMode) browserError = finalStatus;
             browserMode = false;
         }
-        if (server != null) new Thread(server::stop, "Close browser trackpad").start();
+        if (server != null) {
+            closingBrowser = new Thread(server::stop, "Close browser trackpad");
+            closingBrowser.start();
+        }
         navigation.shutdownNow();
         if (target != null) PhoneStandby.service(this, false);
         stopMonitoring();
