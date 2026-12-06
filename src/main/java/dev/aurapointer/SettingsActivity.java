@@ -261,7 +261,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
     private void localSetup(int request) {
         Intent setup = new Intent(this, PairActivity.class);
-        if (request == BROWSER_ACCESS) setup.setAction(PairActivity.BROWSER_SETUP);
+        if (request == BROWSER_ACCESS) {
+            setup.setAction(PairActivity.BROWSER_SETUP);
+            setup.putExtra(PairActivity.CHECK_CONNECTION, PointerService.browserNeedsConnection && !PairActivity.wirelessOff(this));
+        }
         setup.putExtra(PairActivity.OFFER_WRIST_TILE, request == LOCAL);
         startActivityForResult(setup, request);
     }
@@ -368,6 +371,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             if (web) action = "Stop trackpad";
             else if (needsLocal) action = "Enable cursor control";
             else if (needsWireless) action = "Turn on Wireless debugging";
+            else if (PointerService.browserNeedsConnection) action = "Check connection";
             else action = other ? "Switch to browser trackpad" : "Start trackpad";
         } else if (mySession) action = "Stop pointer";
         else if (needsLocal) action = "Set up built-in wrist pointer";
@@ -422,7 +426,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             return;
         }
         if (source == BROWSER && !PointerService.browserMode
-                && (!RemoteTarget.ready(this) || PairActivity.wirelessOff(this))) {
+                && (!RemoteTarget.ready(this) || PairActivity.wirelessOff(this) || PointerService.browserNeedsConnection)) {
             localSetup(BROWSER_ACCESS);
             return;
         }
@@ -466,6 +470,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         super.onPostResume();
         if (startBrowserAfterSetup) {
             startBrowserAfterSetup = false;
+            PointerService.browserNeedsConnection = false;
             if (source == BROWSER && !PointerService.browserMode && RemoteTarget.ready(this)) runSelected();
         }
     }

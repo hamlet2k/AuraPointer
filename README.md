@@ -63,6 +63,8 @@ The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to
 3. Open that address in a browser on the same trusted Wi-Fi and enter the code. The browser needs no APK or Bluetooth pairing. Slide to move, tap to click, hold and slide to drag, and scroll with two fingers or a mouse wheel. Left- and right-click buttons are also available.
 4. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A browser session uses local HTTP, accepts one controller at a time, and ends if the puck leaves its Wi-Fi network.
 
+If Android asks whether to allow Wireless debugging on your Wi-Fi, confirm on the puck. If the connection port changes and automatic discovery is unavailable, choose **Check connection**, enter the port from the main Wireless debugging screen, and tap **Save and start trackpad**. Your saved authorization works with the new port.
+
 ## Build and release
 
 Use JDK 17, Android SDK Platform 34 and Build Tools 35.0.0. Run `./gradlew assembleStandalone` (on Windows, `.\gradlew.bat assembleStandalone`). The APK is written to `build/outputs/apk/standalone/`. The Gradle wrapper resolves project dependencies from the repositories listed in `settings.gradle`.

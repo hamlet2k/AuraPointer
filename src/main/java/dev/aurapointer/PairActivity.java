@@ -27,8 +27,9 @@ import static dev.aurapointer.ConnectionFields.port;
 
 public final class PairActivity extends Activity {
     static final String BROWSER_SETUP = "dev.aurapointer.ENABLE_BROWSER_CURSOR";
+    static final String CHECK_CONNECTION = "check_connection";
     static final String OFFER_WRIST_TILE = "offer_wrist_tile";
-    private boolean browserSetup;
+    private boolean browserSetup, checkConnection;
     private final SharedPreferences.OnSharedPreferenceChangeListener accessChanged = (prefs, key) -> {
         if ("paired".equals(key)) finishBrowserSetupIfReady();
     };
@@ -56,6 +57,7 @@ public final class PairActivity extends Activity {
         }
         browserSetup = BROWSER_SETUP.equals(getIntent().getAction());
         paired = getSharedPreferences("local_pairing", 0).getBoolean("paired", false);
+        checkConnection = browserSetup && paired && getIntent().getBooleanExtra(CHECK_CONNECTION, false);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundResource(R.color.surface);
@@ -82,7 +84,7 @@ public final class PairActivity extends Activity {
         systemStep.addView(pairingExample);
         systemStep.addView(connectionExample);
         if (!browserSetup) systemStep.addView(new WebLinkButton(this, R.string.setup_guide_label, R.string.setup_guide_url), -2, -2);
-        connectionFields = card(browserSetup ? "Android pairing code" : paired ? "Connection details" : "Pairing details");
+        connectionFields = card(paired ? "Connection details" : browserSetup ? "Android pairing code" : "Pairing details");
         columns.addView(systemStep);
         columns.addView(connectionFields);
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -138,12 +140,13 @@ public final class PairActivity extends Activity {
         connectPort = number(manualPort, "Connection port", 5, false);
         int saved = getSharedPreferences("local_pairing", 0).getInt("port", 0);
         if (saved > 0) connectPort.setText(Integer.toString(saved));
-        button(manualPort, "Save and return", () -> {
+        button(manualPort, checkConnection ? "Save and start trackpad" : "Save and return", () -> {
             if (connectPort.length() > 0) {
                 int port = port(connectPort);
                 if (port < 1) return;
                 getSharedPreferences("local_pairing", 0).edit().putInt("port", port).apply();
             }
+            if (checkConnection) setResult(RESULT_OK);
             finish();
         });
         if (paired && !browserSetup) unpair = PairingAccess.addUnpair(this, connectionFields, null);
@@ -201,7 +204,7 @@ public final class PairActivity extends Activity {
     }
 
     private void finishBrowserSetupIfReady() {
-        if (browserSetup && !isFinishing() && !isDestroyed() && RemoteTarget.ready(this) && !wirelessOff(this)) {
+        if (browserSetup && !checkConnection && !isFinishing() && !isDestroyed() && RemoteTarget.ready(this) && !wirelessOff(this)) {
             setResult(RESULT_OK);
             finish();
         }
@@ -217,7 +220,7 @@ public final class PairActivity extends Activity {
         pairingExample.setVisibility(knownOff && !paired ? View.GONE : pairingForm.getVisibility());
         connectionExample.setVisibility(knownOff && !paired ? View.GONE : manualPort.getVisibility());
         connectionFields.setVisibility(knownOff && !paired ? View.GONE : View.VISIBLE);
-        if (browserSetup && paired) {
+        if (browserSetup && paired && !checkConnection) {
             connectionFields.setVisibility(View.GONE);
             connectionExample.setVisibility(View.GONE);
             pairingExample.setVisibility(View.GONE);

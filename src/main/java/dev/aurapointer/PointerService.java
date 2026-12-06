@@ -30,6 +30,7 @@ public final class PointerService extends Service {
     static final String BROWSER = "dev.aurapointer.BROWSER";
     static volatile boolean browserMode;
     static volatile String browserError = "";
+    static volatile boolean browserNeedsConnection;
     private static volatile BrowserPadServer browser;
     static String browserDetails() {
         BrowserPadServer server = browser;
@@ -159,7 +160,10 @@ public final class PointerService extends Service {
         }
         if (target == null && AuraPhoneControls.tracking()) AuraPhoneControls.stopTracking();
         browserMode = target == null && intent != null && BROWSER.equals(intent.getAction());
-        if (browserMode) browserError = "";
+        if (browserMode) {
+            browserError = "";
+            browserNeedsConnection = false;
+        }
         recoverPhone = intent == null;
         requestPuckRelease = target != null && intent != null && START_FROM_PHONE.equals(intent.getAction());
         if (browserMode || (intent != null && HANDOFF.equals(intent.getAction())))
@@ -185,22 +189,30 @@ public final class PointerService extends Service {
     private void startPointer() {
         try {
             int port = target == null ? PuckConnection.connectionPort(this) : target.port;
+            if (!stopping && browserMode && port == 0)
+                port = AuraPortDiscovery.find(this, BrowserPadServer.wifiAddress(this));
             if (stopping) return;
-            if (port == 0) { fail(browserMode ? "Open Connections → Manage cursor access and enter the connection port shown in Wireless debugging."
-                    : "Open Connections and enter the port from the main Wireless debugging page."); return; }
+            if (port == 0) {
+                browserNeedsConnection = browserMode;
+                fail(browserMode ? "Enter the connection port shown on this puck’s Wireless debugging screen."
+                        : "Open Connections and enter the port from the main Wireless debugging page.");
+                return;
+            }
             connection = target == null ? new PuckConnection() : new PuckConnection(target);
             if (stopping) { connection.close(); return; }
             try {
                 connection.connect(port);
             } catch (IOException | AdbPairingRequiredException oldPort) {
-                if (target == null || stopping) throw oldPort;
+                if (stopping || (target == null && !browserMode)) throw oldPort;
                 connection.close();
-                int current = AuraPortDiscovery.find(this, target.address);
+                String address = target == null ? BrowserPadServer.wifiAddress(this) : target.address;
+                int current = AuraPortDiscovery.find(this, address);
                 if (stopping) return;
                 if (current == 0 || current == port) throw oldPort;
-                connection = new PuckConnection(target);
+                connection = target == null ? new PuckConnection() : new PuckConnection(target);
                 if (stopping) { connection.close(); return; }
                 connection.connect(current);
+                if (target == null) getSharedPreferences("local_pairing", MODE_PRIVATE).edit().putInt("port", current).apply();
                 port = current;
             }
             while (!stopping) {
@@ -278,7 +290,8 @@ public final class PointerService extends Service {
                 fail("Another controller is using this Aura. Stop it there, then start this controller.");
             }
         } catch (Exception e) {
-            disconnected(browserMode ? "Couldn’t start the trackpad. Turn on Wireless debugging. If it’s already on, check Connections → Manage cursor access."
+            browserNeedsConnection = browserMode;
+            disconnected(browserMode ? "Couldn’t reach cursor control. Check the connection port on this puck’s Wireless debugging screen."
                     : target == null ? "Connection failed. Check Wireless debugging, the connection port, and this app’s pairing."
                     : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Connections.");
         }
