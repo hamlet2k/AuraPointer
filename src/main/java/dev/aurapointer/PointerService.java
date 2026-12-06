@@ -342,9 +342,20 @@ public final class PointerService extends Service {
             if (previous != null) previous.join();
             if (stopping) return;
             String address = BrowserPadServer.wifiAddress(this);
-            BrowserPadServer server = new BrowserPadServer(address, BrowserPadServer.asset(this,"browser-pad.html"),
+            BrowserHttps https;
+            try { https = BrowserHttps.configured(this); }
+            catch (Exception invalid) {
+                fail("Couldn’t use the HTTPS certificate. Check Browser HTTPS in Connections.");
+                return;
+            }
+            PuckConnection peer = connection;
+            BrowserPadServer server = new BrowserPadServer(address, https, BrowserPadServer.asset(this,"browser-pad.html"),
                     BrowserPadServer.asset(this,"browser-pad.js"),
                     (buttons,x,y,wheel) -> worker.post(() -> { if (!stopping) report(buttons,x,y,wheel); }),
+                    action -> {
+                        if (stopping || connection != peer) throw new IOException("Browser trackpad stopped");
+                        peer.navigate(action);
+                    },
                     () -> sendBroadcast(new Intent(CHANGED).setPackage(getPackageName())));
             server.start(3000, true);
             synchronized (this) {

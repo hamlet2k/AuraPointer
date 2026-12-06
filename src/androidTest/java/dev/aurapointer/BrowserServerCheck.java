@@ -14,8 +14,9 @@ import java.util.List;
 final class BrowserServerCheck {
     static void run(Instrumentation test) {
         List<String> reports = new ArrayList<>();
-        BrowserPadServer server = new BrowserPadServer("127.0.0.1","page","script",
-                (b,x,y,w) -> reports.add(b+","+x+","+y+","+w), () -> {});
+        List<AuraNavigation> actions = new ArrayList<>();
+        BrowserPadServer server = new BrowserPadServer("127.0.0.1",null,"page","script",
+                (b,x,y,w) -> reports.add(b+","+x+","+y+","+w), actions::add, () -> {});
         Bundle result = new Bundle();
         try {
             server.start(2000, true);
@@ -36,11 +37,22 @@ final class BrowserServerCheck {
                     && reports.isEmpty(),"invalid batch delivered a partial report");
             require(post(server,"/input",origin,auth+move).startsWith("200") && reports.size()==2,"motion and scroll");
             require(post(server,"/input",origin,auth+move).startsWith("409") && reports.size()==2,"duplicate input");
+            int sequence = 2;
+            for (AuraNavigation action : AuraNavigation.values()) {
+                String nav = "X-Aura-Sequence: "+sequence+"\r\nX-Aura-Action: "+action.name()+"\r\n";
+                require(post(server,"/navigate",origin,nav).startsWith("401"),"unpaired navigation");
+                require(post(server,"/navigate","http://example.invalid",auth+nav).startsWith("403"),"foreign origin");
+                require(post(server,"/navigate",origin,auth+nav.replace(action.name(),"UNKNOWN")).startsWith("400"),"unknown action");
+                require(post(server,"/navigate",origin,auth+nav).startsWith("200"),"navigation");
+                require(post(server,"/navigate",origin,auth+nav).startsWith("409"),"duplicate navigation");
+                require(actions.size()==sequence-1 && actions.get(actions.size()-1)==action,"unexpected navigation");
+                sequence++;
+            }
             require(post(server,"/leave",origin,auth).startsWith("200") && reports.get(2).equals("0,0,0,0"),"button release");
             require(server.details().matches("(?s).*\\nBrowser code  [0-9]{6}"), "next browser invitation");
             require(post(server,"/input",origin,auth+move).startsWith("401"),"revoked browser session");
             checkRestart(server, origin);
-            result.putString("browser","Fixed port, restart, occupied port, pairing, origin, scrolling and revocation passed");
+            result.putString("browser","Fixed port, restart, pairing, navigation, input ordering, scrolling and revocation passed");
             test.finish(Activity.RESULT_OK,result);
         } catch (Exception error) {
             result.putString("error",error.toString());
@@ -52,7 +64,7 @@ final class BrowserServerCheck {
         String paired = post(first, "/pair", bookmark, "X-Aura-Code: " + details.substring(details.length() - 6) + "\r\n");
         require(paired.startsWith("200"), "paired before stop");
         String previousAuth = "Authorization: Bearer " + paired.substring(4) + "\r\n";
-        BrowserPadServer next = new BrowserPadServer("127.0.0.1", "page", "script", (b,x,y,w) -> {}, () -> {});
+        BrowserPadServer next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w) -> {}, action -> {}, () -> {});
         try {
             next.start(2000, true);
             throw new IllegalStateException("Occupied port opened a second listener");
@@ -62,7 +74,7 @@ final class BrowserServerCheck {
             next.stop();
         }
         first.stop();
-        next = new BrowserPadServer("127.0.0.1", "page", "script", (b,x,y,w) -> {}, () -> {});
+        next = new BrowserPadServer("127.0.0.1", null, "page", "script", (b,x,y,w) -> {}, action -> {}, () -> {});
         try {
             next.start(2000, true);
             details = next.details();

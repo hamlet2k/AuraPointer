@@ -297,6 +297,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             LinearLayout local=card(management);
             label(local,"This puck",18);
             button(local,paired ? "Manage cursor access" : "Enable cursor control",() -> localSetup(CURSOR_ACCESS));
+            button(local,"Browser HTTPS",() -> BrowserHttps.settings(this));
         }
         LinearLayout saved=card(management);
         label(saved,puck ? "External controllers" : "Saved connections",18);

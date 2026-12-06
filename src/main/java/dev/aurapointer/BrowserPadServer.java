@@ -18,24 +18,30 @@ import java.util.Map;
 import fi.iki.elonen.NanoHTTPD;
 import static fi.iki.elonen.NanoHTTPD.Response.Status.*;
 
-/** A single user-started trackpad on the Wi-Fi interface. Only relative mouse reports cross this boundary. */
+/** A single user-started trackpad bound to the puck's Wi-Fi interface. */
 final class BrowserPadServer extends NanoHTTPD {
     static final int PORT = 8765;
-    private final String address, page, script;
+    interface Navigation { void open(AuraNavigation action) throws Exception; }
+    private final String host, origin, page, script;
     private final PhoneTrackpad.Output mouse;
+    private final Navigation navigation;
     private final Runnable changed;
     private final SecureRandom random = new SecureRandom();
-    private String pin, token;
+    private String pin, token, navigating;
     private long lastSeen, retryAfter, lastSequence;
     private int failures;
     private boolean closed;
 
-    BrowserPadServer(String address, String page, String script, PhoneTrackpad.Output mouse, Runnable changed) {
+    BrowserPadServer(String address, BrowserHttps https, String page, String script,
+            PhoneTrackpad.Output mouse, Navigation navigation, Runnable changed) {
         super(address, PORT);
-        this.address = address;
+        host = (https == null ? address : https.host) + ":" + PORT;
+        origin = (https == null ? "http://" : "https://") + host;
+        if (https != null) makeSecure(https.sockets, new String[]{"TLSv1.3","TLSv1.2"});
         this.page = page;
         this.script = script;
         this.mouse = mouse;
+        this.navigation = navigation;
         this.changed = changed;
         newCode();
         setAsyncRunner(new DefaultAsyncRunner() {
@@ -71,9 +77,8 @@ final class BrowserPadServer extends NanoHTTPD {
     }
 
     synchronized String details() {
-        String url = "http://" + address + ":" + getListeningPort();
-        return token == null ? "Open this address on a device on the same Wi-Fi\n" + url + "\nBrowser code  " + pin
-                : "Browser connected\n" + url;
+        return token == null ? "Open this address on a device on the same Wi-Fi\n" + origin + "\nBrowser code  " + pin
+                : "Browser connected\n" + origin;
     }
     private void newCode() {
         pin = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
@@ -85,7 +90,9 @@ final class BrowserPadServer extends NanoHTTPD {
         changed.run();
     }
     synchronized void tick() {
-        if (token != null && SystemClock.elapsedRealtime() - lastSeen > 6000) disconnect();
+        // The browser waits for the XR navigation command before sending its next heartbeat.
+        if (token != null && SystemClock.elapsedRealtime() - lastSeen > (token.equals(navigating) ? 14000 : 6000))
+            disconnect();
     }
     @Override public void start(int timeout, boolean daemon) throws IOException {
         try {
@@ -101,17 +108,58 @@ final class BrowserPadServer extends NanoHTTPD {
         super.stop();
     }
 
-    @Override public synchronized Response serve(IHTTPSession request) {
-        String host = address + ":" + getListeningPort();
+    @Override public Response serve(IHTTPSession request) {
+        if (!"/navigate".equals(request.getUri())) {
+            synchronized (this) { return serveLocked(request); }
+        }
+        String controller;
+        AuraNavigation action;
+        synchronized (this) {
+            Response denied = validateRequest(request);
+            if (denied != null) return denied;
+            if (token.equals(navigating)) return reply(CONFLICT, "Navigation in progress");
+            try {
+                String name = request.getHeaders().get("x-aura-action");
+                action = AuraNavigation.valueOf(name == null ? "" : name);
+                long sequence = Long.parseLong(request.getHeaders().get("x-aura-sequence"));
+                if (sequence <= lastSequence) return reply(CONFLICT, "Stale input");
+                lastSequence = sequence;
+            } catch (IllegalArgumentException invalid) { return reply(BAD_REQUEST,"Unknown navigation action"); }
+            controller = token;
+            navigating = controller;
+            lastSeen = SystemClock.elapsedRealtime();
+        }
+        try { navigation.open(action); }
+        catch (Exception unavailable) { return reply(SERVICE_UNAVAILABLE, "The Aura could not open that control."); }
+        finally {
+            synchronized (this) {
+                if (controller.equals(navigating)) navigating = null;
+                if (controller.equals(token)) lastSeen = SystemClock.elapsedRealtime();
+            }
+        }
+        return reply(OK,"");
+    }
+
+    private Response validateRequest(IHTTPSession request) {
         Map<String,String> headers = request.getHeaders();
-        if (closed || !host.equals(headers.get("host"))) return reply(FORBIDDEN, "Denied");
+        if (closed || !host.equalsIgnoreCase(headers.get("host"))) return reply(FORBIDDEN, "Denied");
         String path = request.getUri();
         if (request.getMethod() == Method.GET && ("/".equals(path) || "/pad.js".equals(path)))
             return response(OK, "/".equals(path) ? "text/html; charset=utf-8" : "text/javascript", "/".equals(path) ? page : script);
-        if (request.getMethod() != Method.POST || !("http://" + host).equals(headers.get("origin")))
+        if (request.getMethod() != Method.POST || !origin.equals(headers.get("origin")))
             return reply(FORBIDDEN, "Denied");
-        long now = SystemClock.elapsedRealtime();
         tick();
+        if (!"/pair".equals(path) && (token == null || !("Bearer " + token).equals(headers.get("authorization"))))
+            return reply(UNAUTHORIZED, "Pair again.");
+        return null;
+    }
+
+    private Response serveLocked(IHTTPSession request) {
+        Response denied = validateRequest(request);
+        if (denied != null) return denied;
+        String path = request.getUri();
+        Map<String,String> headers = request.getHeaders();
+        long now = SystemClock.elapsedRealtime();
         if ("/pair".equals(path)) {
             if (token != null) return reply(CONFLICT, "Another browser is using this trackpad.");
             if (now < retryAfter) return reply(FORBIDDEN, "Wait a minute before trying again.");
@@ -128,7 +176,6 @@ final class BrowserPadServer extends NanoHTTPD {
             changed.run();
             return reply(OK, token);
         }
-        if (token == null || !("Bearer " + token).equals(headers.get("authorization"))) return reply(UNAUTHORIZED, "Pair again.");
         if ("/leave".equals(path)) { disconnect(); return reply(OK, ""); }
         if (!"/input".equals(path)) return reply(NOT_FOUND,"Unknown action");
         String reports = headers.get("x-aura-input");

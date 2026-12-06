@@ -190,7 +190,7 @@ final class PuckConnection implements AutoCloseable {
     }
 
     void navigate(AuraNavigation action) throws Exception {
-        if (LOOPBACK.equals(host) || !"ok".equals(readCommand(action.command + " && printf ok")))
+        if (!"ok".equals(readCommand(action.command + " && printf ok")))
             throw new IOException("Aura navigation unavailable");
     }
 
