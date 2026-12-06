@@ -27,6 +27,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     private final SeekBar[] bars = new SeekBar[4];
     private SeekBar scrollSpeed;
     private android.widget.Switch reverseScroll;
+    private boolean updatingReverse;
     private GridLayout grid;
     private boolean wide;
     private String bound;
@@ -113,7 +114,15 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
                 addView(systemSpeeds);
             }
         }
-        if (reverseScroll != null) reverseScroll.setChecked(settings.reverseScroll());
+        if (reverseScroll != null) {
+            Boolean direction = remote ? (phone == null ? null : phone.reverse) : Boolean.valueOf(settings.reverseScroll());
+            reverseScroll.setVisibility(direction == null ? GONE : VISIBLE);
+            if (direction != null) {
+                updatingReverse = true;
+                reverseScroll.setChecked(direction);
+                updatingReverse = false;
+            }
+        }
         if (scrollSpeed != null) scrollSpeed.setProgress(settings.scrollSpeed());
         if (systemSpeeds != null && phone != null) systemSpeeds.remote(phone);
         if (values != null) for (int i = 0; i < bars.length; i++)
@@ -143,13 +152,16 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         if (!puck && !(selectedNetwork != null ? selectedNetwork : PointerService.session.started()))
             scrollSpeed = slider("Bluetooth scroll speed", "Distance per two-finger swipe", 1, 12, settings.scrollSpeed(),
                     value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0), settings::setScrollSpeed);
-        if (!puck) {
+        if (!puck || phone != null) {
             reverseScroll = new android.widget.Switch(getContext());
             reverseScroll.setText("Reverse scroll direction");
             reverseScroll.setMinimumHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-            reverseScroll.setChecked(settings.reverseScroll());
             reverseScroll.setOnCheckedChangeListener((button, checked) -> {
-                if (settings.reverseScroll() != checked) settings.setReverseScroll(checked);
+                if (updatingReverse) return;
+                if (phone != null) {
+                    ControllerProvider.editReverse(getContext(), phone.session, checked);
+                    refresh();
+                } else if (settings.reverseScroll() != checked) settings.setReverseScroll(checked);
             });
             addView(reverseScroll);
         }

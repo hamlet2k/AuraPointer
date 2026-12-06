@@ -17,7 +17,7 @@ To remove a saved connection, choose **Unpair this puck** on the puck or **Unpai
 
 ## Point and click
 
-After the first pairing, Android offers to add **Aura Pointer** to Quick Settings. Choose **Add tile** to pin it. To add it later, select **Add to Quick Settings** in Aura Pointer or use the Quick Settings editor. The tile shows **Wrist control on** while tracking. Tap it to stop, then use the puck’s touchpad to tap it again to resume. You can move it closer to the front of Quick Settings using Edit.
+After the first pairing, Android offers to add **Aura Pointer** to Quick Settings. Choose **Add tile** to pin it, or select **Add to Quick Settings** in Aura Pointer later. On the puck the tile names the running controller or shows a count when several are running. Tap it to stop all Aura Pointer sessions. A paused session stays listed until you stop it. To use Bluetooth status and stop, update both devices and allow Nearby devices on the puck.
 
 Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change sensitivity or acceleration or select **Stop pointer**.
 
@@ -25,7 +25,7 @@ The puck's Wireless debugging connection must remain available. If the puck rest
 
 Shake the puck to bring the cursor back to the middle of your current view. For fine movement, slide a finger on the touchpad while wrist tracking is on. Both move the same cursor.
 
-In 0.10, **Flip to pause or resume** is on by default. From touchpad-up, roll the puck face down, hold it there for about a quarter second, and roll it back up within two seconds. A completed flip pauses wrist movement and leaves the touchpad available. A second flip resumes it. The app and the Quick Settings tile show **Wrist control paused** between flips. To disable the gesture, turn off **Flip to pause or resume** under **Aiming tips**. You can still resume from the app or tile. Choosing **Stop pointer** ends gesture detection until you start the pointer again.
+In 0.10, **Flip to pause or resume** is on by default. From touchpad-up, roll the puck face down, hold it there for about a quarter second, and roll it back up within two seconds. A completed flip pauses wrist movement and leaves the touchpad available. A second flip resumes it. The app and the Quick Settings tile show **Wrist control paused** between flips. To disable the gesture, turn off **Flip to pause or resume** under **Aiming tips**. You can also resume from the app. Choosing **Stop pointer** ends gesture detection until you start the pointer again.
 
 If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Balanced** is the default. **Light** follows smaller wrist turns, and **Off** restores the original wrist response. The control affects wrist movement only.
 

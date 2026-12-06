@@ -622,7 +622,7 @@ final class BluetoothController {
             this.profile = profile;
             this.host = host;
             controls = new PhoneControlLink(host, false, () -> { if (link == this) page.finish(); });
-            status = new BluetoothTracking.Reporter(host);
+            status = new BluetoothTracking.Reporter(host, () -> { if (link == this) page.finish(); });
         }
 
         synchronized boolean send(int id, byte[] data) {

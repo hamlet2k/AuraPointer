@@ -54,7 +54,7 @@ final class PhoneStandby extends Thread {
     @Override public void run() {
         Runnable timeout = this::interrupt;
         PointerSettings settings = new PointerSettings(app);
-        long acknowledged = 0, wheelAck = 0;
+        long acknowledged = 0, wheelAck = 0, reverseAck = 0;
         Integer lastWheel = null;
         int discoveredPort = 0;
         while (current == this) {
@@ -85,7 +85,7 @@ final class PhoneStandby extends Thread {
                                 app.sendBroadcast(new Intent(PointerService.CHANGED).setPackage(app.getPackageName())
                                         .putExtra("mouse_scroll", wheel.intValue()).putExtra("receiver", address));
                             lastWheel = wheel;
-                            action = connection.controllerAction(false, phoneId, sessionId, profile, acknowledged, wheel, wheelAck);
+                            action = connection.controllerAction(false, phoneId, sessionId, profile, acknowledged, wheel, wheelAck, settings.reverseScroll(), reverseAck);
                         }
                         finally { main.removeCallbacks(timeout); }
                         if (action.startsWith("tune-")) {
@@ -106,6 +106,13 @@ final class PhoneStandby extends Thread {
                                 try { connection.setSpeed(PuckConnection.Speed.MOUSE_SCROLL, speed); }
                                 finally { wheelAck = revision; }
                             }
+                        } else if (action.startsWith("reverse-")) {
+                            String[] parts = action.split("-");
+                            long revision = Long.parseLong(parts[1]);
+                            if (current == this && PointerService.ownsPhoneMouse() && reverseAck != revision) {
+                                settings.setReverseScroll("1".equals(parts[2]));
+                                reverseAck = revision;
+                            }
                         } else if ("busy".equals(action)) Thread.sleep(3_000);
                         else if (!"wait".equals(action)) main.post(() -> apply(action));
                     }
@@ -113,7 +120,7 @@ final class PhoneStandby extends Thread {
                     if (current != this) {
                         Thread.interrupted();
                         main.postDelayed(timeout, 1_500);
-                        try { connection.controllerAction(true, phoneId, sessionId, null, 0, null, 0); }
+                        try { connection.controllerAction(true, phoneId, sessionId, null, 0, null, 0, false, 0); }
                         finally { main.removeCallbacks(timeout); }
                     }
                 }

@@ -43,7 +43,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private boolean startBrowserAfterSetup;
     private InputManager input;
     private BluetoothPhoneInput bluetoothInput;
-    private BluetoothTracking.Monitor bluetoothMonitor;
     private boolean screenStarted;
     private Button bluetoothAccess;
     private LinearLayout columns, list, pane, management, tabs, sessionCard, extras;
@@ -268,7 +267,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         return true;
     }
     private int reportedBluetoothState() {
-        return bluetoothMonitor == null ? 0 : bluetoothMonitor.state();
+        return BluetoothTracking.state();
     }
     private Status bluetoothStatus() {
         int state = puck ? reportedBluetoothState() : BluetoothController.localTrackingState();
@@ -285,14 +284,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private void refreshBluetoothInputs() {
         if (!puck || !screenStarted) return;
         bluetoothInput.refresh(this, input);
-        if (bluetoothInput.adapter != null && bluetoothInput.permitted && !ControllerConnections.removed(this, BT_PHONE)) {
-            if (bluetoothMonitor == null) bluetoothMonitor = new BluetoothTracking.Monitor(bluetoothInput.adapter, () -> {
-                if (screenStarted) showSession();
-            });
-        } else closeBluetoothMonitor();
-    }
-    private void closeBluetoothMonitor() {
-        if (bluetoothMonitor != null) { bluetoothMonitor.close(); bluetoothMonitor = null; }
+        BluetoothTracking.observe(this, true);
     }
     private void requestStatusAccess() {
         if (Build.VERSION.SDK_INT < 31) return;
@@ -786,7 +778,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     }
     @Override protected void onStop() {
         screenStarted=false;
-        closeBluetoothMonitor();
+        if (puck) BluetoothTracking.observe(this, false);
         if (puck) BrowserAnnouncement.screen(this, false); else browserLinks.close();
         if (observingWireless) {
             getContentResolver().unregisterContentObserver(wirelessChanges);

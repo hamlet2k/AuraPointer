@@ -58,6 +58,36 @@ final class QuickSettingsCheck {
         check(clicked[0], "Missing app button: " + label);
     }
 
+    /** Run on a puck with its tile pinned and one or more external controllers already tracking. */
+    static void stopAll(Instrumentation test) {
+        android.content.Context puck = test.getTargetContext();
+        UiAutomation ui = test.getUiAutomation();
+        Bundle result = new Bundle();
+        try {
+            check(AuraHardware.isPuck(), "This check requires an Aura puck");
+            shade(ui, "expand-settings");
+            AccessibilityNodeInfo tile = findTile(ui, true, null);
+            check(BluetoothTracking.state() != 0 || PointerService.hasMouse(puck, PointerService.PHONE_MOUSE) ||
+                    PointerService.browserStatus() == ControllerSelector.Status.ACTIVE ||
+                    PointerService.browserStatus() == ControllerSelector.Status.HANDS, "Start an external pointer first");
+            check(tile.performAction(AccessibilityNodeInfo.ACTION_CLICK), "SystemUI rejected the tile tap");
+            findTile(ui, false, null);
+            long deadline = SystemClock.uptimeMillis() + 15000;
+            while (PointerService.session.started() || PointerService.browserOrigin() != null ||
+                    BluetoothTracking.state() != 0 || AuraPhoneControls.tracking() ||
+                    PointerService.hasMouse(puck, PointerService.PHONE_MOUSE)) {
+                check(SystemClock.uptimeMillis() < deadline, "A pointer session survived the tile tap");
+                SystemClock.sleep(100);
+            }
+            result.putString("quick-settings-stop-all", "One tile tap stopped all observed sessions");
+        } catch (Exception error) {
+            result.putString("error", error.toString());
+        } finally {
+            shade(ui, "collapse");
+        }
+        test.finish(result.containsKey("error") ? Activity.RESULT_CANCELED : Activity.RESULT_OK, result);
+    }
+
     private static void awaitMouse(Activity activity, boolean expected) {
         long deadline = SystemClock.uptimeMillis() + 15000;
         do {
@@ -88,14 +118,18 @@ final class QuickSettingsCheck {
     }
 
     private static AccessibilityNodeInfo findTile(UiAutomation ui, boolean on) {
-        String expected = on ? "Wrist control on" : "Wrist control off";
+        return findTile(ui, on, on ? "Wrist control on" : "Wrist control off");
+    }
+
+    private static AccessibilityNodeInfo findTile(UiAutomation ui, boolean on, String expected) {
         long deadline = SystemClock.uptimeMillis() + 12000;
         do {
             AccessibilityNodeInfo root = ui.getRootInActiveWindow();
             if (root != null && "com.android.systemui".equals(root.getPackageName())) {
                 List<AccessibilityNodeInfo> tiles = root.findAccessibilityNodeInfosByText("Aura Pointer");
                 for (AccessibilityNodeInfo tile : tiles) {
-                    if (tile.isClickable() && !tile.findAccessibilityNodeInfosByText(expected).isEmpty()) {
+                    if (tile.isClickable() && (expected == null ? tile.isCheckable() && tile.isChecked() == on :
+                            !tile.findAccessibilityNodeInfosByText(expected).isEmpty())) {
                         check(!tile.isCheckable() || tile.isChecked() == on, "Tile switch disagrees with " + expected);
                         return tile;
                     }
@@ -109,7 +143,7 @@ final class QuickSettingsCheck {
             }
             SystemClock.sleep(100);
         } while (SystemClock.uptimeMillis() < deadline);
-        throw new IllegalStateException("Quick Settings did not show " + expected);
+        throw new IllegalStateException("Quick Settings did not show " + (expected == null ? (on ? "active tile" : "inactive tile") : expected));
     }
 
     private static void check(boolean condition, String message) {

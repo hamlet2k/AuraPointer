@@ -68,6 +68,10 @@ public final class MotionTestRunner extends Instrumentation {
             QuickSettingsCheck.run(this);
             return;
         }
+        if ("quick-settings-stop-all".equals(check)) {
+            QuickSettingsCheck.stopAll(this);
+            return;
+        }
         if ("stabilization".equals(check)) {
             StabilizationCheck.run(this);
             return;

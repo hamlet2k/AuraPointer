@@ -507,12 +507,16 @@ public final class PointerService extends Service {
     }
 
     static boolean hasMouse(Context context, String name) {
+        return mouseId(context, name) >= 0;
+    }
+
+    static int mouseId(Context context, String name) {
         InputManager input = context.getSystemService(InputManager.class);
         for (int id : input.getInputDeviceIds()) {
             InputDevice device = input.getInputDevice(id);
-            if (device != null && name.equals(device.getName())) return true;
+            if (device != null && name.equals(device.getName())) return id;
         }
-        return false;
+        return -1;
     }
 
     static boolean hasLegacyMouse(Context context) {

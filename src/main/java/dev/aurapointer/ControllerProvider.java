@@ -17,23 +17,29 @@ public final class ControllerProvider extends ContentProvider {
     private static final Object lock = new Object();
     private static String link, command;
     private static long lastPoll, commandUntil;
+    private static int stoppingMouse = -1;
+    private static long stopUntil;
     private static PointerTuning reported, wanted;
     private static String reportedPhase;
     private static int editMask;
     private static long revision;
     private static Integer reportedWheel, requestedWheel;
     private static long wheelRevision;
+    private static Boolean reportedReverse, requestedReverse;
+    private static long reverseRevision;
 
     static final class PhoneProfile {
         final String session;
         final PointerTuning values;
         final Integer wheel;
         final boolean savingWheel;
+        final Boolean reverse;
         PhoneProfile(String session, PointerTuning values) {
             this.session = session;
             this.values = values;
             savingWheel = requestedWheel != null;
             wheel = savingWheel ? requestedWheel : reportedWheel;
+            reverse = requestedReverse != null ? requestedReverse : reportedReverse;
         }
     }
 
@@ -52,6 +58,10 @@ public final class ControllerProvider extends ContentProvider {
             wanted = field < 0 ? PointerTuning.PHONE_DEFAULT : current.values.with(field, value);
             editMask |= field < 0 ? PointerTuning.ALL : 1 << field;
             revision = SystemClock.elapsedRealtimeNanos();
+            if (field < 0 && reportedReverse != null) {
+                requestedReverse = false;
+                reverseRevision = revision;
+            }
             lock.notifyAll();
         }
         changed(context);
@@ -62,7 +72,20 @@ public final class ControllerProvider extends ContentProvider {
         reportedPhase = null;
         reported = wanted = null;
         reportedWheel = requestedWheel = null;
+        reportedReverse = requestedReverse = null;
         editMask = 0;
+    }
+
+    static boolean editReverse(Context context, String session, boolean reverse) {
+        synchronized (lock) {
+            if (!online() || !session.equals(link) || reportedReverse == null ||
+                    !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)) return false;
+            requestedReverse = reverse;
+            reverseRevision = SystemClock.elapsedRealtimeNanos();
+            lock.notifyAll();
+        }
+        changed(context);
+        return true;
     }
 
     static ControllerSelector.Status mouseStatus() {
@@ -121,11 +144,29 @@ public final class ControllerProvider extends ContentProvider {
     static boolean request(String action) {
         synchronized (lock) {
             if (!online()) return false;
+            if ("start".equals(action)) stoppingMouse = -1;
             command = action;
             commandUntil = SystemClock.elapsedRealtime() + POLL_MS + GRACE_MS;
             lock.notifyAll();
             return true;
         }
+    }
+
+    static void stopTracking(Context context) {
+        synchronized (lock) {
+            stoppingMouse = PointerService.mouseId(context, PointerService.PHONE_MOUSE);
+            stopUntil = SystemClock.elapsedRealtime() + 20000;
+            // Also cancel a pending start, or a controller that is still connecting.
+            request("stop");
+        }
+    }
+
+    private static boolean stopping(Context context) {
+        if (stoppingMouse < 0) return false;
+        if (SystemClock.elapsedRealtime() < stopUntil &&
+                PointerService.mouseId(context, PointerService.PHONE_MOUSE) == stoppingMouse) return true;
+        stoppingMouse = -1;
+        return false;
     }
 
     @Override public Bundle call(String method, String id, Bundle extras) {
@@ -198,6 +239,14 @@ public final class ControllerProvider extends ContentProvider {
                     Integer nextWheel = wheel >= -7 && wheel <= 7 ? wheel : null;
                     profileChanged |= !java.util.Objects.equals(reportedWheel, nextWheel);
                     reportedWheel = nextWheel;
+                    int reverse = extras.getInt("reverse", -1);
+                    Boolean nextReverse = reverse == 0 || reverse == 1 ? Boolean.valueOf(reverse == 1) : null;
+                    profileChanged |= !java.util.Objects.equals(reportedReverse, nextReverse);
+                    reportedReverse = nextReverse;
+                    if (requestedReverse != null && (reportedReverse == null || extras.getLong("reverseAck", 0) == reverseRevision)) {
+                        requestedReverse = null;
+                        profileChanged = true;
+                    }
                     if (requestedWheel != null && extras.getLong("wheelAck", 0) == wheelRevision) {
                         requestedWheel = null;
                         profileChanged = true;
@@ -215,16 +264,18 @@ public final class ControllerProvider extends ContentProvider {
                 long until = lastPoll + POLL_MS;
                 try {
                     long left;
-                    while (id.equals(link) && command == null && editMask == 0 && requestedWheel == null &&
+                    while (id.equals(link) && command == null && !stopping(context) && editMask == 0 && requestedWheel == null && requestedReverse == null &&
                             (left = until - SystemClock.elapsedRealtime()) > 0)
                         lock.wait(left);
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 String action = ControllerConnections.removed(context, ControllerSelector.Source.NETWORK) ? "stop" : "wait";
                 if (id.equals(link)) {
-                    if (command != null && SystemClock.elapsedRealtime() < commandUntil) action = command;
+                    if (stopping(context)) action = "stop";
+                    else if (command != null && SystemClock.elapsedRealtime() < commandUntil) action = command;
                     else if (editMask != 0)
                         action = "tune-" + revision + "-" + editMask + "-" + wanted.encode();
                     else if (requestedWheel != null) action = "wheel-" + wheelRevision + "-" + (requestedWheel + 7);
+                    else if (requestedReverse != null) action = "reverse-" + reverseRevision + "-" + (requestedReverse ? 1 : 0);
                     command = null;
                 }
                 result.putString("action", action);

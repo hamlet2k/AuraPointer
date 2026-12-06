@@ -15,6 +15,8 @@ import android.service.quicksettings.TileService;
 public final class WristPointerTile extends TileService implements InputManager.InputDeviceListener {
     private static final String TILE_PREFS = "quick_settings";
     static final String OFFER_AFTER_PAIRING = "offer_tile_after_pairing";
+    private BluetoothPhoneInput phoneInput;
+    private boolean listening;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { updateState(); }
     };
@@ -45,47 +47,88 @@ public final class WristPointerTile extends TileService implements InputManager.
 
     @Override public void onStartListening() {
         super.onStartListening();
+        if (listening) { updateState(); return; }
+        listening = true;
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         IntentFilter filter = new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, filter);
-        updateState();
+        if (AuraHardware.isPuck()) {
+            phoneInput = new BluetoothPhoneInput(this);
+            BluetoothTracking.observe(this, true);
+        }
+        inputsChanged();
     }
 
     @Override public void onStopListening() {
-        getSystemService(InputManager.class).unregisterInputDeviceListener(this);
-        unregisterReceiver(changes);
+        if (listening) {
+            listening = false;
+            if (phoneInput != null) BluetoothTracking.observe(this, false);
+            getSystemService(InputManager.class).unregisterInputDeviceListener(this);
+            unregisterReceiver(changes);
+        }
         super.onStopListening();
     }
 
-    @Override public void onInputDeviceAdded(int id) { updateState(); }
-    @Override public void onInputDeviceChanged(int id) { updateState(); }
-    @Override public void onInputDeviceRemoved(int id) { updateState(); }
+    @Override public void onInputDeviceAdded(int id) { inputsChanged(); }
+    @Override public void onInputDeviceChanged(int id) { inputsChanged(); }
+    @Override public void onInputDeviceRemoved(int id) { inputsChanged(); }
+    private void inputsChanged() {
+        if (phoneInput != null) phoneInput.refresh(this, getSystemService(InputManager.class));
+        updateState();
+    }
+
+    /** A live session remains stoppable while its user temporarily pauses wrist input. */
+    private static final class PuckSessions {
+        int count;
+        String detail;
+        void add(String name) { add(name, 1); }
+        void add(String name, int sessions) {
+            count += sessions;
+            detail = count == 1 ? name : count + " pointer sessions";
+        }
+    }
+    private PuckSessions puckSessions() {
+        PuckSessions result = new PuckSessions();
+        PointerService.Session session = PointerService.session;
+        if (PointerService.browserMode) {
+            ControllerSelector.Status status = PointerService.browserStatus();
+            if (status == ControllerSelector.Status.ACTIVE) result.add("Browser trackpad active");
+            else if (status == ControllerSelector.Status.HANDS) result.add("Browser · Using hands");
+            else result.detail = status.label;
+        } else if (session.started()) {
+            if (session.phase == PointerService.Phase.CONNECTING) result.detail = "Starting wrist pointer…";
+            else result.add(session.message);
+        }
+        if (PointerService.hasMouse(this, PointerService.PHONE_MOUSE))
+            result.add("Wi-Fi · " + ControllerProvider.mouseStatus().label);
+        int bt = BluetoothTracking.state();
+        if (bt != 0 || AuraPhoneControls.tracking()) {
+            String status = bt == BluetoothTracking.HANDS ? "Bluetooth · Using hands" :
+                    bt == BluetoothTracking.PAUSED ? "Bluetooth · Wrist paused" : "Bluetooth pointer active";
+            result.add(status, Math.max(1, BluetoothTracking.sessions()));
+        }
+        if (BluetoothTracking.olderPhoneStillRunning()) result.detail = "Stop on phone · Update phone app";
+        return result;
+    }
 
     private void updateState() {
         Tile tile = getQsTile();
         if (tile == null) return;
         PointerService.Session session = PointerService.session;
-        boolean active = session.started();
-        boolean legacy = !active && AuraHardware.isPuck() && PointerService.hasLegacyMouse(this);
-        boolean paired = RemoteTarget.ready(this);
         int state = session.running() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         String detail = session.message.isEmpty() ? getString(R.string.wrist_control_off) : session.message;
-        if (PointerService.browserMode && AuraHardware.isPuck()) {
-            state = Tile.STATE_INACTIVE;
-            detail = "Browser trackpad active";
-        } else if (!active && AuraHardware.isPuck() && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
-            state = Tile.STATE_UNAVAILABLE;
-            detail = "External phone active";
-        } else if (legacy) {
-            state = Tile.STATE_UNAVAILABLE;
-            detail = "Developer test running";
-        } else if (!active && !AuraHardware.isPuck()) {
+        if (AuraHardware.isPuck()) {
+            PuckSessions sessions = puckSessions();
+            state = sessions.count > 0 ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
+            if (sessions.detail != null) detail = sessions.detail;
+            else if (phoneInput != null && phoneInput.connected) detail = "Bluetooth phone connected";
+            else if (PointerService.hasLegacyMouse(this)) { state = Tile.STATE_UNAVAILABLE; detail = "Developer test running"; }
+            else if (!ControllerConnections.has(this, ControllerSelector.Source.PUCK)) detail = "Open pointers";
+            else if (!RemoteTarget.ready(this)) detail = "Set up puck pointer";
+            else detail = getString(R.string.wrist_control_off);
+        } else if (!session.started()) {
             detail = phoneWifiSelected() ? "Start Wi-Fi pointer" : ControllerConnections.has(this, ControllerSelector.Source.BLUETOOTH) ? "Open Bluetooth trackpad" : "Add connection";
-        } else if (!active && !ControllerConnections.has(this, ControllerSelector.Source.PUCK)) {
-            detail = "Add Aura puck connection";
-        } else if (!active && !paired) {
-            detail = "Pair this puck";
         }
         tile.setLabel(getString(R.string.app_name));
         tile.setState(state);
@@ -102,21 +145,25 @@ public final class WristPointerTile extends TileService implements InputManager.
     private void toggle() {
         Intent service = new Intent(this, PointerService.class);
         PointerService.Session session = PointerService.session;
-        if (AuraHardware.isPuck() && (PointerService.browserMode || !ControllerConnections.has(this, ControllerSelector.Source.PUCK))) {
-            launch(SettingsActivity.class);
+        if (AuraHardware.isPuck()) {
+            Tile tile = getQsTile();
+            if (puckSessions().count > 0 || (tile != null && tile.getState() == Tile.STATE_ACTIVE)) {
+                // Fan out even if the other controllers are paused or between status reports.
+                BluetoothTracking.stopSessions();
+                if (AuraPhoneControls.tracking()) AuraPhoneControls.stopTracking();
+                ControllerProvider.stopTracking(this);
+                if (session.started() || PointerService.browserMode) stopService(service);
+                updateState();
+            } else if (PointerService.browserMode || session.started() || (phoneInput != null && phoneInput.connected) ||
+                    !ControllerConnections.has(this, ControllerSelector.Source.PUCK) || !RemoteTarget.ready(this)) {
+                launch(SettingsActivity.class);
+            } else if (!PointerService.hasLegacyMouse(this)) launch(TileStartActivity.class);
         } else if (session.canResume()) {
             startService(service.setAction(PointerService.RESUME));
         } else if (session.started()) {
             stopService(service);
-        } else if (AuraHardware.isPuck() && (PointerService.hasLegacyMouse(this)
-                || PointerService.hasMouse(this, PointerService.PHONE_MOUSE))) {
-            updateState();
-        } else if (!AuraHardware.isPuck()) {
-            launch(phoneWifiSelected() ? TileStartActivity.class : ControllerConnections.has(this, ControllerSelector.Source.BLUETOOTH) ? PhonePadActivity.class : SettingsActivity.class);
-        } else if (!RemoteTarget.ready(this)) {
-            launch(SettingsActivity.class);
         } else {
-            launch(TileStartActivity.class);
+            launch(phoneWifiSelected() ? TileStartActivity.class : ControllerConnections.has(this, ControllerSelector.Source.BLUETOOTH) ? PhonePadActivity.class : SettingsActivity.class);
         }
     }
 

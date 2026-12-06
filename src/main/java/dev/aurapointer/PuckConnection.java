@@ -95,13 +95,14 @@ final class PuckConnection implements AutoCloseable {
     }
 
     String controllerAction(boolean leaving, java.util.UUID phoneId, java.util.UUID sessionId,
-                            PointerTuning profile, long acknowledged, Integer wheel, long wheelAck) throws Exception {
+                            PointerTuning profile, long acknowledged, Integer wheel, long wheelAck, boolean reverse, long reverseAck) throws Exception {
         String call = "exec:content call --uri content://" + ControllerProvider.AUTHORITY
                 + " --method " + (leaving ? "leave" : "poll") + " --arg " + phoneId + "_" + sessionId;
         if (!leaving && profile != null) call += " --extra profile:s:" + profile.encode() + " --extra ack:l:" + acknowledged;
         if (!leaving && profile != null) {
             call += " --extra phase:s:" + PointerService.session.phase.name();
             call += " --extra wheelAck:l:" + wheelAck;
+            call += " --extra reverse:i:" + (reverse ? 1 : 0) + " --extra reverseAck:l:" + reverseAck;
             if (wheel != null) call += " --extra wheel:i:" + wheel;
         }
         try (AdbStream stream = manager.openStream(call)) {
@@ -118,7 +119,7 @@ final class PuckConnection implements AutoCloseable {
                         if (line.trim().equals("Result: Bundle[{action=" + action + "}]")) return action;
                     }
                     java.util.regex.Matcher tune = java.util.regex.Pattern.compile(
-                            "Result: Bundle\\[\\{action=(tune-[0-9]{1,19}-[0-9]{1,2}-[0-9.]{7,11}|wheel-[0-9]{1,19}-[0-9]{1,2})\\}\\]").matcher(line.trim());
+                            "Result: Bundle\\[\\{action=(tune-[0-9]{1,19}-[0-9]{1,2}-[0-9.]{7,11}|wheel-[0-9]{1,19}-[0-9]{1,2}|reverse-[0-9]{1,19}-[01])\\}\\]").matcher(line.trim());
                     if (tune.matches()) return tune.group(1);
                     break;
                 }
