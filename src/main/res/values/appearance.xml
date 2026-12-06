@@ -1,7 +1,7 @@
 <resources>
-    <color name="surface">#10191E</color>
-    <color name="panel">#1B2B31</color>
-    <color name="panel_border">#365158</color>
+    <color name="surface">#101A1E</color>
+    <color name="panel">#19282E</color>
+    <color name="panel_border">#31464D</color>
     <color name="ink">#F3F8F7</color>
     <color name="muted">#B9CBCB</color>
     <color name="mint">#8AE7CA</color>
@@ -20,5 +20,14 @@
         <item name="android:minHeight">48dp</item>
         <item name="android:paddingLeft">18dp</item>
         <item name="android:paddingRight">18dp</item>
+    </style>
+    <style name="TuningRange" parent="@android:style/Widget.Material.SeekBar">
+        <item name="android:minHeight">4dp</item>
+        <item name="android:maxHeight">4dp</item>
+        <item name="android:progressDrawable">@drawable/tuning_track</item>
+        <item name="android:thumb">@drawable/tuning_thumb</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:paddingLeft">9dp</item>
+        <item name="android:paddingRight">9dp</item>
     </style>
 </resources>

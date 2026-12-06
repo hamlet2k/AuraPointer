@@ -24,6 +24,9 @@ public final class MotionTestRunner extends Instrumentation {
     }
 
     @Override public void onStart() {
+        if ("puck-screens".equals(check) || "phone-screens".equals(check)) {
+            new PointerScreensCheck(this).run("puck-screens".equals(check)); return;
+        }
         if ("bluetooth-pad".equals(check) || "bluetooth-zoom".equals(check)) {
             BluetoothPadCheck.run(this, "bluetooth-pad".equals(check));
             return;

@@ -21,7 +21,7 @@ After the first pairing, Android offers to add **Aura Pointer** to Quick Setting
 
 Tap **Start pointer**. Hold the puck touchpad-up, turn your wrist to move the system mouse, and tap the touchpad to click. You can use other XR windows while wrist control is running. Return to Aura Pointer to change sensitivity or acceleration or select **Stop pointer**.
 
-The puck's Wireless debugging connection must remain available. If the puck restarts, enable Wireless debugging as needed and start the pointer again. If Android forgets the app, repeat pairing. Each installation creates its own identity in Android Keystore. You can revoke it from the Wireless debugging list of paired devices.
+The puck's Wireless debugging connection must remain available. In 0.42, **Paired** means the puck remembers Aura Pointer. If Wireless debugging is off, tap **Open Wireless debugging** on the Pointer screen. After a failed start, the same screen offers **Retry connection**. Repeat pairing if Android has forgotten the app. Each installation creates its own identity in Android Keystore. You can revoke it from the Wireless debugging list of paired devices.
 
 Shake the puck to bring the cursor back to the middle of your current view. For fine movement, slide a finger on the touchpad while wrist tracking is on. Both move the same cursor.
 
@@ -29,7 +29,7 @@ In 0.10, **Flip to pause or resume** is on by default. From touchpad-up, roll th
 
 If the pointer shifts when you tap, try **Strong** under **Stabilization**. **Balanced** is the default. **Light** follows smaller wrist turns, and **Off** restores the original wrist response. The control affects wrist movement only.
 
-On the puck, choose **Test pointer settings** to tune all three settings while aiming at the rings. In 0.41, tap **−** or **+** for a single step, or drag a slider and release it to apply the value. Both screens share your saved settings. **Reset to defaults** restores the puck’s 2.5× sensitivity, 75% acceleration and Balanced stabilization. System speed changes still require **Save on Aura**.
+On the puck, choose **Test pointer settings** to tune all three settings while aiming at the rings. In 0.41, tap **−** or **+** for a single step, or drag a slider and release it to apply the value. Both screens share your saved settings. **Reset to defaults** in 0.42 restores the puck’s 2.75× pointer speed, 0% acceleration and Balanced stabilization. System speed changes still require **Save on Aura**.
 
 If the pointer moves farther on the outward turn than on the return, try **Acceleration** at **0%** and repeat the same motion. Acceleration gives faster turns more distance. To keep a window under the pointer while scrolling its contents, flip to pause wrist movement and use the puck’s touchpad. Flip again when you want to aim.
 
@@ -43,7 +43,7 @@ On the phone, tap with two fingers to right-click, slide them together to scroll
 
 Change Bluetooth tuning on the phone, browser tuning in the browser, and built-in touchpad settings on the puck. While a Wi-Fi controller is tracking, its wrist tuning, thumb speed and reverse-scroll setting can also be edited on the puck. [Settings by controller](https://aura-pointer.vercel.app/#controls)
 
-The phone defaults to **1.5× sensitivity**, **100% acceleration**, **Strong stabilization** and **2.5× thumb speed**. Slide your thumb while aiming to fine-tune the same cursor. Use the hand icon to pause for hand tracking and tap the center of the pad to resume. Swipe up on a side arrow for Recent apps and down for Quick Settings, including on phones that reserve three-finger swipes for their own gestures.
+In 0.42 the phone defaults to **1.75× pointer speed**, **0% acceleration**, **Strong stabilization** and **2.5× thumb speed**. Slide your thumb while aiming to fine-tune the same cursor. Use the hand icon to pause for hand tracking and tap the center of the pad to resume. Swipe up on a side arrow for Recent apps and down for Quick Settings, including on phones that reserve three-finger swipes for their own gestures.
 
 If the puck turns Wireless debugging off after locking or restarting, turn it on again for Wi-Fi control. The phone looks up the current connection port for the saved Aura address. If discovery is unavailable, enter the connection port from the puck’s main Wireless debugging screen in the saved Wi-Fi connection details.
 

@@ -5,7 +5,8 @@ import java.util.Arrays;
 /** Pointer tuning values, in the order exchanged with a paired phone. */
 final class PointerTuning {
     static final int SPEED = 0, BOOST = 1, STABILITY = 2, THUMB = 3, ALL = 15;
-    static final PointerTuning PHONE_DEFAULT = new PointerTuning(6, 4, PointerSettings.MAX_STABILITY, 10);
+    static final PointerTuning PUCK_DEFAULT = new PointerTuning(11, 0, PointerSettings.DEFAULT_STABILITY, 4);
+    static final PointerTuning PHONE_DEFAULT = new PointerTuning(7, 0, PointerSettings.MAX_STABILITY, 10);
     private final int[] values;
 
     PointerTuning(int speed, int boost, int stability, int thumb) {

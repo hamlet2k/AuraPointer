@@ -21,23 +21,19 @@ final class SettingsCheck {
         Bundle result = new Bundle();
         test.runOnMainSync(() -> {
             result.putBoolean("connection_options", clickVisible(main, "Connections"));
-            if (RemoteTarget.saved(main) != null) clickVisible(main,"Connection details");
-            else {
+            if (RemoteTarget.saved(main) != null) {
+                clickVisible(main,"Wi-Fi · Paired");
+                clickWindow("Connection details");
+            } else {
                 clickVisible(main,"Add connection");
-                for (View window : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
-                    android.widget.ListView options = window.findViewById(android.content.res.Resources.getSystem()
-                            .getIdentifier("select_dialog_listview","id","android"));
-                    if (options == null) continue;
-                    for (int i=0; i<options.getCount(); i++) if ("Aura puck · Wi-Fi".equals(options.getItemAtPosition(i)))
-                        options.performItemClick(options.getChildAt(i),i,options.getItemIdAtPosition(i));
-                }
+                clickWindow("Aura puck · Wi-Fi");
             }
         });
         Activity form = test.waitForMonitorWithTimeout(monitor, 3000);
         test.removeMonitor(monitor);
         if (form != null) test.runOnMainSync(() -> {
             if (RemoteTarget.saved(form) != null) clickVisible(form, "Pair again or change Aura");
-            for (String field : new String[]{"Aura IP address", "Connection port", "Pairing port", "Six-digit pairing code"}) {
+            for (String field : new String[]{"Aura IP address", "Connection port", "Pairing port", "Six-digit code"}) {
                 ArrayList<View> matches = new ArrayList<>();
                 form.findViewById(android.R.id.content).findViewsWithText(matches, field, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
                 result.putBoolean(field, matches.stream().anyMatch(view -> view instanceof android.widget.EditText
@@ -79,7 +75,7 @@ final class SettingsCheck {
         Bundle result = new Bundle();
         test.runOnMainSync(() -> {
             PointerSettings live = new PointerSettings(test.getTargetContext());
-            SeekBar sensitivity = findSlider(activity, "Sensitivity");
+            SeekBar sensitivity = findSlider(activity, "Pointer speed");
             SeekBar acceleration = findSlider(activity, "Acceleration");
             SeekBar stability = findSlider(activity, "Stabilization");
             int savedStability = stability.getProgress();
@@ -130,7 +126,7 @@ final class SettingsCheck {
         Bundle result = new Bundle();
         test.runOnMainSync(() -> {
             try {
-                SeekBar bar = findSlider(activity, "Sensitivity");
+                SeekBar bar = findSlider(activity, "Pointer speed");
                 StepSlider row = (StepSlider) bar.getParent();
                 View minus = row.getChildAt(0), plus = row.getChildAt(2);
                 long start = SystemClock.uptimeMillis();
@@ -189,13 +185,13 @@ final class SettingsCheck {
     }
 
     static void tune(Activity activity, int speed, int boost, int stability) {
-        adjust(findSlider(activity, "Sensitivity"), speed);
+        adjust(findSlider(activity, "Pointer speed"), speed);
         adjust(findSlider(activity, "Acceleration"), boost);
         adjust(findSlider(activity, "Stabilization"), stability);
     }
 
     static boolean showsTuning(Activity activity, int speed, int boost, int stability) {
-        return findSlider(activity, "Sensitivity").getProgress() == speed
+        return findSlider(activity, "Pointer speed").getProgress() == speed
                 && findSlider(activity, "Acceleration").getProgress() == boost
                 && findSlider(activity, "Stabilization").getProgress() == stability;
     }
@@ -206,7 +202,7 @@ final class SettingsCheck {
         Bundle result = new Bundle();
         test.runOnMainSync(() -> {
             result.putBoolean("saved_pairing", activity.getSharedPreferences("local_pairing", 0).getBoolean("paired", false));
-            View sensitivity = findSlider(activity, "Sensitivity");
+            View sensitivity = findSlider(activity, "Pointer speed");
             result.putBoolean("slider_visible", sensitivity.isShown());
             result.putBoolean("start_button", clickVisible(activity, "Start pointer"));
         });
@@ -223,16 +219,24 @@ final class SettingsCheck {
     }
 
     static boolean clickVisible(Activity activity, String label) {
-        ArrayList<View> matches = new ArrayList<>();
-        activity.findViewById(android.R.id.content).findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT);
-        View action = null;
+        return clickIn(activity.findViewById(android.R.id.content),label);
+    }
+    static boolean clickWindow(String label) {
+        java.util.List<View> windows=android.view.inspector.WindowInspector.getGlobalWindowViews();
+        for(int i=windows.size()-1;i>=0;i--)
+            if (windows.get(i).getVisibility()==View.VISIBLE && clickIn(windows.get(i),label)) return true;
+        return false;
+    }
+    private static boolean clickIn(View root,String label) {
+        ArrayList<View> matches=new ArrayList<>();
+        root.findViewsWithText(matches,label,View.FIND_VIEWS_WITH_TEXT);
         for (View match : matches) {
-            if (!(match instanceof android.widget.TextView) || !match.isShown() || !match.isClickable()
-                    || !label.contentEquals(((android.widget.TextView)match).getText())) continue;
-            if (action != null) return false;
-            action = match;
+            if (!(match instanceof android.widget.TextView) || !match.isShown()
+                    || !label.contentEquals(((android.widget.TextView) match).getText())) continue;
+            while (!match.isClickable() && match.getParent() instanceof View) match=(View)match.getParent();
+            if (match.isEnabled() && match.isClickable()) return match.performClick();
         }
-        return action != null && action.performClick();
+        return false;
     }
 
     private static boolean awaitMouse(Activity activity, boolean expected) {

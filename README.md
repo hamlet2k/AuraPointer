@@ -18,7 +18,7 @@ Starting in 0.10, **Flip to pause or resume** is on by default. With wrist contr
 
 **Stabilization** controls how much small wrist motion the pointer filters. It starts at **Balanced**. Try **Strong** if tapping nudges the cursor, **Light** for more immediate fine aiming, or **Off** for the original response. Changes take effect while tracking.
 
-The main screen and **Test pointer settings** share the same controls. In 0.41, you can tap **−** or **+** for one step or drag a slider to preview a value. The pointer keeps its current tuning until you release the slider. For puck control, **Reset to defaults** restores sensitivity to 2.5×, acceleration to 75% and stabilization to Balanced.
+The main screen and **Test pointer settings** share the same controls. In 0.41, you can tap **−** or **+** for one step or drag a slider to preview a value. The pointer keeps its current tuning until you release the slider. For puck control, **Reset to defaults** in 0.42 restores pointer speed to 2.75×, acceleration to 0% and stabilization to Balanced.
 
 From 0.6, opening Aura Pointer checks for a published update at most once every six hours after a successful check. Choose **Check for updates** to check immediately. If an update is available, tap **Download**, then open the downloaded APK and approve the update. For 0.5 and earlier, use the website’s download button. Installing over the existing copy keeps pairing and settings. [Full setup and connection guide](distribution/Standalone.md)
 

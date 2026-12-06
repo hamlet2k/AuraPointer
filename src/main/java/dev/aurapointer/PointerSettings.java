@@ -21,8 +21,9 @@ public final class PointerSettings {
         phone = !AuraHardware.isPuck();
     }
 
-    int speed() { return prefs.getInt(SPEED, phone ? PointerTuning.PHONE_DEFAULT.get(PointerTuning.SPEED) : 10); }
-    int boost() { return prefs.getInt(BOOST, phone ? PointerTuning.PHONE_DEFAULT.get(PointerTuning.BOOST) : 3); }
+    private PointerTuning defaults() { return phone ? PointerTuning.PHONE_DEFAULT : PointerTuning.PUCK_DEFAULT; }
+    int speed() { return prefs.getInt(SPEED, defaults().get(PointerTuning.SPEED)); }
+    int boost() { return prefs.getInt(BOOST, defaults().get(PointerTuning.BOOST)); }
     boolean flipEnabled() { return prefs.getBoolean(FLIP_ENABLED, true); }
     void setFlipEnabled(boolean value) { prefs.edit().putBoolean(FLIP_ENABLED, value).apply(); }
     int stability() {

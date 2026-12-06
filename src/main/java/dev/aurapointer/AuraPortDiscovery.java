@@ -19,10 +19,14 @@ final class AuraPortDiscovery implements NsdManager.DiscoveryListener {
     private final NsdServiceInfo stopped = new NsdServiceInfo();
 
     static int find(Context context, String address) throws InterruptedException {
+        return find(context,address,0);
+    }
+
+    static int find(Context context, String address, int failedPort) throws InterruptedException {
         NsdManager nsd = context.getSystemService(NsdManager.class);
         if (nsd == null) return 0;
         AuraPortDiscovery search = new AuraPortDiscovery();
-        long deadline = SystemClock.elapsedRealtime() + 3500;
+        long deadline = SystemClock.elapsedRealtime() + (failedPort == 0 ? 3500 : 6500);
         InetAddress expected = InetAddresses.parseNumericAddress(address);
         boolean started = false;
         try {
@@ -36,7 +40,12 @@ final class AuraPortDiscovery implements NsdManager.DiscoveryListener {
                 nsd.resolveService(service, result);
                 try {
                     if (!result.done.await(deadline - SystemClock.elapsedRealtime(), TimeUnit.MILLISECONDS)) break;
-                    if (result.port > 0) return result.port;
+                    if (result.port > 0 && result.port != failedPort) return result.port;
+                    // A restarted TLS service can keep its DNS name while the cached port expires.
+                    if (failedPort != 0 && result.port == failedPort) {
+                        Thread.sleep(300);
+                        search.found.offer(service);
+                    }
                 } finally {
                     if (Build.VERSION.SDK_INT >= 34 && result.done.getCount() != 0) {
                         try { nsd.stopServiceResolution(result); } catch (IllegalArgumentException ignored) {}

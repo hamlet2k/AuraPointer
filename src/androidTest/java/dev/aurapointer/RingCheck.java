@@ -40,8 +40,8 @@ final class RingCheck {
         test.runOnMainSync(() -> {
             result.putBoolean("inherited_tuning", SettingsCheck.showsTuning(activity, 6, 4, 1));
             clickButton(activity, activity.getString(R.string.reset_tuning));
-            result.putBoolean("test_reset", SettingsCheck.showsTuning(activity, 10, 3, 2)
-                    && live.speed() == 10 && live.boost() == 3 && live.stability() == 2);
+            result.putBoolean("test_reset", SettingsCheck.showsTuning(activity, 11, 0, 2)
+                    && live.speed() == 11 && live.boost() == 0 && live.stability() == 2);
             SettingsCheck.tune(activity, 16, 0, 3);
             result.putBoolean("live_tuning", live.speed() == 16 && live.boost() == 0 && live.stability() == 3);
         });
@@ -87,8 +87,8 @@ final class RingCheck {
         test.runOnMainSync(() -> {
             result.putBoolean("main_updated", SettingsCheck.showsTuning(settings, 16, 0, 3));
             clickButton(settings, settings.getString(R.string.reset_tuning));
-            result.putBoolean("main_reset", SettingsCheck.showsTuning(settings, 10, 3, 2)
-                    && live.speed() == 10 && live.boost() == 3 && live.stability() == 2);
+            result.putBoolean("main_reset", SettingsCheck.showsTuning(settings, 11, 0, 2)
+                    && live.speed() == 11 && live.boost() == 0 && live.stability() == 2);
             SettingsCheck.tune(settings, oldSpeed, oldBoost, oldStability);
             settings.finish();
         });

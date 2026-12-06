@@ -21,8 +21,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.GridLayout;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -45,10 +43,13 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private BluetoothPhoneInput bluetoothInput;
     private boolean screenStarted;
     private Button bluetoothAccess;
-    private LinearLayout columns, list, pane, management, tabs, sessionCard, extras;
+    private LinearLayout columns, list, pane, management, sessionCard, extras, hero, heroHeading, heroText;
     private boolean wide;
-    private TextView session, detail;
-    private Button run, resume, openPad, stopPuck, pointerTab, connectionsTab;
+    private TextView session, detail, chooseIcon, connectionLabel;
+    private ImageView heroIcon;
+    private AppNav nav;
+    private Button wirelessLink;
+    private Button run, resume, openPad, stopPuck;
     private BrowserLinks browserLinks;
     private ControllerSelector selector;
     private TuningControls adjustments;
@@ -59,7 +60,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
     private boolean observingWireless;
     private final ContentObserver wirelessChanges = new ContentObserver(new Handler(Looper.getMainLooper())) {
         @Override public void onChange(boolean selfChange) {
-            if (source == BROWSER) showSession();
+            showSession();
         }
     };
     private final BroadcastReceiver changes = new BroadcastReceiver() {
@@ -84,28 +85,13 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         page.setPadding(dp(16), dp(12), dp(16), dp(20));
         scroll.addView(page);
         setContentView(scroll);
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        page.addView(bar);
-        TextView brand = label(bar, "Aura Pointer", 23);
-        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        Drawable logo = getDrawable(R.drawable.aura_mark);
-        logo.setBounds(0, 0, dp(30), dp(30));
-        brand.setCompoundDrawablesRelative(logo, null, null, null);
-        brand.setCompoundDrawablePadding(dp(9));
-        brand.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        icon(bar, "Help", R.drawable.ic_pad_help, this::help);
-        tabs = new LinearLayout(this);
-        tabs.setBaselineAligned(false);
-        addSpaced(page, tabs, 8);
-        pointerTab = tab("Pointer", false);
-        connectionsTab = tab("Connections", true);
+        nav = new AppNav(this, puck, manage -> { connections = manage; showSession(); }, this::help);
+        page.addView(nav);
         columns = new LinearLayout(this);
         addSpaced(page, columns, 16);
         list = column();
         columns.addView(list);
-        styleCard(list);
-        heading(label(list, "Pointers", 19));
+        heading(label(list, "Track with", 22));
         selector = new ControllerSelector(this, this::select);
         addSpaced(list, selector, 8);
         if (puck) bluetoothAccess = button(list, "Show Bluetooth status", this::requestStatusAccess);
@@ -113,37 +99,36 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         columns.addView(pane);
         columns.setDividerDrawable(sectionGap());
         columns.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
-        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
-            if (r-l == or-ol) return;
-            wide = r-l >= dp(720);
-            int gutter = Math.max(dp(wide ? 24 : 16), (r-l-dp(1040))/2);
-            page.setPadding(gutter, dp(12), gutter, dp(20));
-            LinearLayout.LayoutParams tabBounds = new LinearLayout.LayoutParams(wide ? dp(336) : -1, -2);
-            tabBounds.topMargin = dp(8);
-            tabs.setLayoutParams(tabBounds);
-            columns.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-            list.setLayoutParams(new LinearLayout.LayoutParams(wide ? dp(228) : -1, -2));
-            LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(wide ? 0 : -1, -2, wide ? 1 : 0);
-            pane.setLayoutParams(bounds);
-            if (connections) showSession();
-        });
+        connectionLabel = label(pane, "Connection", 15);
+        connectionLabel.setPadding(0,0,0,dp(8));
         sessionCard = card(pane);
-        session = label(sessionCard, "", 23);
-        heading(session);
-        detail = label(sessionCard, "", 15);
-        detail.setPadding(0, dp(6), 0, 0);
-        detail.setTextColor(getColor(R.color.muted));
-        detail.setTextIsSelectable(true);
-        ActionRow sessionActions = actions(sessionCard, 14);
-        run = button(sessionActions, "", this::runSelected);
+        sessionCard.setBackgroundResource(R.drawable.session_panel);
+        hero = new LinearLayout(this); sessionCard.addView(hero);
+        heroHeading = new LinearLayout(this); heroHeading.setGravity(Gravity.CENTER_VERTICAL);
+        hero.addView(heroHeading);
+        heroIcon = ControllerUi.badge(this,R.drawable.ic_nav_puck);
+        heroHeading.addView(heroIcon,dp(42),dp(42));
+        heroText = column(); heroText.setPaddingRelative(dp(10),0,dp(6),0);
+        heroHeading.addView(heroText,new LinearLayout.LayoutParams(0,-2,1));
+        session = label(heroText, "", 21); heading(session);
+        detail = label(heroText, "", 15);
+        detail.setTextColor(getColor(R.color.mint));
+        chooseIcon = label(heroHeading,"",16);
+        chooseIcon.setCompoundDrawablesRelative(null,null,ControllerUi.icon(this,R.drawable.ic_nav_down,18,getColor(R.color.muted)),null);
+        heroHeading.setOnClickListener(v -> chooseController());
+        run = button(hero,"",this::runSelected);
         run.setBackgroundResource(R.drawable.control_primary);
         run.setTextColor(getColor(R.color.deep));
-
+        run.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        run.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{ if(r-l!=or-ol) alignStartAction(); });
+        ActionRow sessionActions = actions(sessionCard, 0);
+        wirelessLink = button(sessionActions,"Open Wireless debugging",()->PairActivity.openWirelessDebugging(this,detail));
+        ControllerUi.textAction(wirelessLink);
         resume = button(sessionActions, "Resume pointer", () -> startService(new Intent(this, PointerService.class).setAction(PointerService.RESUME)));
         openPad = button(sessionActions, "Open trackpad", () -> startActivity(new Intent(this, PhonePadActivity.class)));
         stopPuck = button(sessionActions, "Stop pointer on Aura", () -> BluetoothController.stopPuck(this));
         adjustments = new TuningControls(this, false);
-        styleCard(adjustments);
+
         addSpaced(pane, adjustments, 12);
         extras = card(pane);
         flipControl = new Switch(this);
@@ -151,23 +136,53 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         flipControl.setMinHeight(dp(48));
         flipControl.setChecked(new PointerSettings(this).flipEnabled());
         flipControl.setOnCheckedChangeListener((v,on) -> new PointerSettings(this).setFlipEnabled(on));
-        ActionRow extraActions = actions(extras, 0);
         flipControl.setSwitchPadding(dp(12));
-        extraActions.addView(flipControl);
-        if (puck) button(extraActions, getString(R.string.test_pointer_settings), () -> startActivity(new Intent(this, PointerActivity.class)));
+        extras.addView(flipControl,-1,-2);
+
         management = column();
         addSpaced(page, management, 16);
         updates = new UpdatePanel(this);
         addSpaced(page, updates, 12);
+        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l == or-ol) return;
+            wide = puck && r-l >= dp(790);
+            int gutter = Math.max(dp(wide ? 28 : 16), (r-l-dp(puck ? 1170 : 540))/2);
+            page.setPadding(gutter,dp(8),gutter,dp(18));
+            columns.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            list.setLayoutParams(new LinearLayout.LayoutParams(wide ? dp(242) : -1,-2));
+            pane.setLayoutParams(new LinearLayout.LayoutParams(wide ? 0 : -1,-2,wide ? 1 : 0));
+            hero.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            hero.setGravity(Gravity.CENTER_VERTICAL);
+            heroHeading.setLayoutParams(new LinearLayout.LayoutParams(wide ? 0 : -1,-2,wide ? 1 : 0));
+            LinearLayout.LayoutParams primary=new LinearLayout.LayoutParams(wide ? -2 : -1,-2);
+            if (!wide) primary.topMargin=dp(12);
+            run.setLayoutParams(primary);
+            session.setTextSize(wide ? 29 : 20);
+            heroText.removeView(detail);
+            heroText.addView(detail,wide ? 0 : 1);
+            detail.setPadding(0,wide ? 0 : dp(2),0,wide ? dp(4) : 0);
+            heroText.setPaddingRelative(wide ? 0 : dp(10),0,dp(6),0);
+            showSession();
+        });
     }
 
-    private Button tab(String name, boolean manage) {
-        Button tab = button(tabs, name, () -> { connections = manage; showSession(); });
-        tab.setPaddingRelative(dp(10), dp(6), dp(10), dp(6));
-        LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(0, -2, manage ? 1.15f : 1f);
-        if (manage) bounds.setMarginStart(dp(8));
-        tab.setLayoutParams(bounds);
-        return tab;
+    private void chooseController() {
+        ConnectionSheet sheet = new ConnectionSheet(this,"Choose a pointer");
+        for (ControllerSelector.Source kind : ControllerSelector.Source.values()) {
+            if (hasConnection(kind)) sheet.option(ControllerUi.symbol(kind),connectionName(kind),
+                    selector.statusLabel(kind),()->select(kind));
+        }
+        sheet.show();
+    }
+    private void alignStartAction() {
+        Drawable glyph=run.getCompoundDrawablesRelative()[0];
+        int inset=dp(16);
+        if (glyph!=null && !wide) {
+            float textWidth=run.getPaint().measureText(run.getText().toString());
+            inset=Math.max(inset,Math.round((run.getWidth()-textWidth-glyph.getBounds().width()-run.getCompoundDrawablePadding())/2));
+        }
+        run.setPaddingRelative(inset,dp(4),dp(16),dp(4));
+        run.setGravity(glyph==null ? Gravity.CENTER : Gravity.CENTER_VERTICAL|Gravity.START);
     }
     private void select(ControllerSelector.Source next) {
         source = next;
@@ -231,16 +246,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         parent.addView(button);
         return button;
     }
-    private void icon(LinearLayout parent, String name, int drawable, Runnable action) {
-        ImageButton button = new ImageButton(this, null, android.R.attr.borderlessButtonStyle);
-        button.setImageResource(drawable);
-        button.setScaleType(ImageView.ScaleType.CENTER);
-        button.setPadding(0, 0, 0, 0);
-        button.setContentDescription(name);
-        button.setTooltipText(name);
-        button.setOnClickListener(v -> action.run());
-        parent.addView(button, dp(48), dp(48));
-    }
     private void help() {
         if (source == BROWSER) {
             new android.app.AlertDialog.Builder(this).setTitle("Browser trackpad")
@@ -276,7 +281,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             case BluetoothTracking.PAUSED: return Status.PAUSED;
             case BluetoothTracking.HANDS: return Status.HANDS;
             default:
-                if (!puck) return Status.READY;
+                if (!puck) return getSharedPreferences("bluetooth_pointer",0).contains("receiver") ? Status.PAIRED : Status.SAVED;
                 if (bluetoothInput.connected || AuraPhoneControls.tracking()) return Status.CONNECTED;
                 return bluetoothInput.permitted ? Status.OFFLINE : Status.UNKNOWN;
         }
@@ -392,10 +397,21 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             if (!puck && kind == PUCK) continue;
             if (!hasConnection(kind)) missing.add(kind);
         }
-        String[] names = new String[missing.size()];
-        for (int i = 0; i < names.length; i++) names[i] = connectionName(missing.get(i));
-        new android.app.AlertDialog.Builder(this).setTitle("Add connection").setItems(names, (dialog, index) -> {
-            ControllerSelector.Source kind = missing.get(index);
+        ConnectionSheet sheet = new ConnectionSheet(this,"Add connection");
+        for (ControllerSelector.Source kind : missing)
+            sheet.option(ControllerUi.symbol(kind),connectionName(kind),methodHint(kind),()->addConnection(kind));
+        sheet.show();
+    }
+    private String methodHint(ControllerSelector.Source kind) {
+        switch (kind) {
+            case PUCK: return "Use the puck’s built-in wrist pointer.";
+            case BLUETOOTH: return "Pair in the Aura’s Bluetooth settings.";
+            case NETWORK: return "Use the Aura’s Wireless debugging code.";
+            case BROWSER: return "Open a trackpad in a browser on the same Wi-Fi.";
+            default: throw new AssertionError(kind);
+        }
+    }
+    private void addConnection(ControllerSelector.Source kind) {
             if (!puck && kind == BROWSER) { chooseBrowser(false); return; }
             if (kind == NETWORK && !puck) {
                 openNetwork(); // Save the destination after successful pairing.
@@ -407,7 +423,6 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             select(kind);
             if (kind == BT_PHONE) bluetoothSetup();
             if (kind == NETWORK) openNetwork();
-        }).show();
     }
 
     private String connectionName(ControllerSelector.Source kind) {
@@ -471,6 +486,10 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request,result,intent);
+        if (request == WIFI && intent != null && intent.hasExtra("connections_tab")) {
+            connections=intent.getBooleanExtra("connections_tab",true);
+            showSession(); return;
+        }
         if (request == BROWSER_ACCESS) {
             startBrowserAfterSetup = result == RESULT_OK;
             return;
@@ -491,72 +510,63 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         LinearLayout headingRow = new LinearLayout(this);
         headingRow.setGravity(Gravity.CENTER_VERTICAL);
         management.addView(headingRow);
-        TextView title = label(headingRow, "Saved connections", 21);
+        TextView title = label(headingRow, "Connections", 25);
         heading(title);
         LinearLayout.LayoutParams titleBounds = new LinearLayout.LayoutParams(0, -2, 1);
         titleBounds.setMarginEnd(dp(12));
         title.setLayoutParams(titleBounds);
         if (!bluetooth || !network || !browser || (puck && !builtIn)) {
             Button add = button(headingRow, "Add connection", this::addConnection);
-            add.setBackgroundResource(R.drawable.control_primary);
-            add.setTextColor(getColor(R.color.deep));
+            ControllerUi.textAction(add);
+            ControllerUi.buttonIcon(add,R.drawable.ic_nav_plus,16,getColor(R.color.mint));
         }
         if (!bluetooth && !network && !builtIn && !browser) {
             TextView empty = label(card(management), "No saved connections", 16);
             empty.setTextColor(getColor(R.color.muted));
             return;
         }
-        GridLayout cards = new GridLayout(this);
-        cards.setColumnCount(wide ? 2 : 1);
-        addSpaced(management, cards, 12);
-        if (builtIn) {
-            ActionRow row = connectionActions(cards, PUCK, null);
-            button(row, paired ? "Manage cursor access" : "Enable cursor control", () -> localSetup(CURSOR_ACCESS));
-            if (Build.VERSION.SDK_INT>=33 && paired && !WristPointerTile.isAdded(this))
-                button(row, getString(R.string.add_wrist_tile), this::requestPointerTile);
-        }
-        if (bluetooth) {
-            ActionRow row = connectionActions(cards, BT_PHONE, null);
-            button(row, "Bluetooth settings", this::bluetoothSetup);
-            if (!puck) button(row, "Choose paired Aura", () -> startActivityForResult(new Intent(this,PhonePadActivity.class)
-                    .setAction(PhonePadActivity.SETUP).putExtra("choose_receiver",true), BT));
-        }
-        if (network) button(connectionActions(cards, NETWORK, puck ? (online ? "Online" : "Offline") : null),
-                puck ? "Pair network device" : "Connection details", this::openNetwork);
-        if (browser && !puck) {
-            ActionRow row = connectionActions(cards, BROWSER, destination == null ? null : destination.url);
-            button(row, "Choose address", () -> chooseBrowser(false));
-        } else if (browser) {
-            ActionRow row = connectionActions(cards, BROWSER, https ? "HTTPS" : "HTTP");
-            button(row, "Browser HTTPS", () -> BrowserHttps.settings(this));
-            button(row, paired ? "Manage cursor access" : "Enable cursor control", () -> localSetup(BROWSER_MANAGE));
+        TextView caption=label(management,"Saved connections",15);
+        caption.setTextColor(getColor(R.color.muted));
+        caption.setPadding(0,dp(12),0,dp(7));
+        LinearLayout cards=column();
+        cards.setBackgroundResource(R.drawable.pointer_panel);
+        cards.setClipToOutline(true); management.addView(cards);
+        for (ControllerSelector.Source kind : ControllerSelector.Source.values()) {
+            if (!hasConnection(kind)) continue;
+            String sub;
+            switch (kind) {
+                case PUCK: sub=paired ? "Built-in · Paired" : "Built-in · Setup needed"; break;
+                case BLUETOOTH: sub="Bluetooth"; break;
+                case NETWORK: sub=puck ? (online ? "Wi-Fi · Online" : "Wi-Fi · Offline") : "Wi-Fi · Paired"; break;
+                default: sub=puck ? (https ? "HTTPS" : "HTTP") : destination==null ? "Browser" : destination.url;
+            }
+            if (cards.getChildCount()>0) ControllerUi.line(cards);
+            String name=!puck && (kind==NETWORK || kind==BT_PHONE) ? "Aura puck" : connectionName(kind);
+            cards.addView(ControllerUi.item(this,ControllerUi.symbol(kind),name,sub,"Manage",
+                    ()->manageConnection(kind)), -1,-2);
         }
     }
-
-    private ActionRow connectionActions(GridLayout cards, ControllerSelector.Source kind, String status) {
-        int index = cards.getChildCount(), count = cards.getColumnCount(), col = index % count;
-        GridLayout.LayoutParams bounds = new GridLayout.LayoutParams(
-                GridLayout.spec(index / count, GridLayout.FILL), GridLayout.spec(col, GridLayout.FILL, 1f));
-        bounds.width = 0;
-        if (index >= count) bounds.topMargin = dp(12);
-        if (col > 0) bounds.setMarginStart(dp(6));
-        if (col < count - 1) bounds.setMarginEnd(dp(6));
-        LinearLayout card = column();
-        cards.addView(card, bounds);
-        styleCard(card);
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        card.addView(header);
-        LinearLayout names = column();
-        header.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
-        heading(label(names, connectionName(kind), 18));
-        if (status != null) {
-            TextView subtitle = label(names, status, 14);
-            subtitle.setPadding(0, dp(3), 0, 0);
-            subtitle.setTextColor(getColor(R.color.muted));
+    private void manageConnection(ControllerSelector.Source kind) {
+        ConnectionSheet sheet=new ConnectionSheet(this,connectionName(kind));
+        boolean paired=RemoteTarget.ready(this);
+        if (kind==PUCK || (kind==BROWSER && puck)) {
+            sheet.option(R.drawable.ic_nav_link,paired ? "Manage cursor access" : "Enable cursor control","",
+                    ()->localSetup(kind==PUCK ? CURSOR_ACCESS : BROWSER_MANAGE));
         }
-        icon(header, "Remove " + connectionName(kind), R.drawable.ic_remove_connection, () -> confirmRemove(kind));
-        return actions(card, 10);
+        if (kind==PUCK && Build.VERSION.SDK_INT>=33 && paired && !WristPointerTile.isAdded(this))
+            sheet.option(R.drawable.ic_nav_plus,getString(R.string.add_wrist_tile),"",this::requestPointerTile);
+        if (kind==BT_PHONE) {
+            sheet.option(R.drawable.ic_nav_bluetooth,"Bluetooth settings","",this::bluetoothSetup);
+            if (!puck) sheet.option(R.drawable.ic_nav_puck,"Choose paired Aura","",()->startActivityForResult(
+                    new Intent(this,PhonePadActivity.class).setAction(PhonePadActivity.SETUP).putExtra("choose_receiver",true),BT));
+        }
+        if (kind==NETWORK) sheet.option(R.drawable.ic_nav_wifi,puck ? "Pair network device" : "Connection details","",this::openNetwork);
+        if (kind==BROWSER) {
+            if (puck) sheet.option(R.drawable.ic_nav_display,"Browser HTTPS","",()->BrowserHttps.settings(this));
+            else sheet.option(R.drawable.ic_nav_display,"Choose address","",()->chooseBrowser(false));
+        }
+        sheet.option(R.drawable.ic_remove_connection,"Remove connection","",()->confirmRemove(kind));
+        sheet.show();
     }
 
     private Status localStatus(Status idle) {
@@ -576,7 +586,7 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             if (destination.stopped) return Status.OFFLINE;
             return browserLinks.nearby().contains(destination) ? Status.READY : Status.SAVED;
         }
-        if (!hosting) return paired ? Status.READY : Status.SETUP;
+        if (!hosting) return !paired ? Status.SETUP : PairActivity.wirelessOff(this) ? Status.WIRELESS_OFF : PointerService.browserNeedsConnection ? Status.CHECK : Status.PAIRED;
         return PointerService.browserStatus();
     }
 
@@ -595,9 +605,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             source = builtIn ? PUCK : bluetooth ? BT_PHONE : network ? NETWORK : browser ? BROWSER : null;
             if (source != null) getSharedPreferences("pointer_ui",0).edit().putString("source",source.name()).apply();
         }
-        Status puckIdle = paired ? Status.READY : Status.SETUP;
+        boolean wirelessOff=puck && paired && PairActivity.wirelessOff(this);
+        Status puckIdle = !paired ? Status.SETUP : wirelessOff ? Status.WIRELESS_OFF
+                : PointerService.puckNeedsConnection ? Status.CHECK : Status.PAIRED;
         Status btStatus = bluetoothStatus();
-        Status networkStatus = puck ? (peer ? ControllerProvider.mouseStatus() : online ? Status.CONNECTED : Status.OFFLINE) : localStatus(Status.READY);
+        Status networkStatus = puck ? (peer ? ControllerProvider.mouseStatus() : online ? Status.CONNECTED : Status.OFFLINE) : localStatus(Status.PAIRED);
         selector.row(PUCK,connectionName(PUCK),local ? localStatus(puckIdle) : puckIdle,builtIn);
         selector.row(BT_PHONE,connectionName(BT_PHONE),btStatus,bluetooth);
         selector.row(NETWORK,connectionName(NETWORK),networkStatus,network);
@@ -606,15 +618,19 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         boolean fresh=source == null;
         boolean offerBluetooth = puck && bluetoothInput.adapter != null && !bluetoothInput.permitted && !ControllerConnections.removed(this,BT_PHONE);
         if (puck) bluetoothAccess.setVisibility(offerBluetooth ? View.VISIBLE : View.GONE);
-        list.setVisibility(fresh && !offerBluetooth ? View.GONE : View.VISIBLE);
+        list.setVisibility(wide && !fresh || offerBluetooth ? View.VISIBLE : View.GONE);
+        list.getChildAt(0).setVisibility(wide ? View.VISIBLE : View.GONE);
+        selector.setVisibility(wide ? View.VISIBLE : View.GONE);
+        connectionLabel.setVisibility(!wide && !fresh ? View.VISIBLE : View.GONE);
+        boolean choose=!wide && !fresh;
+        chooseIcon.setVisibility(choose ? View.VISIBLE : View.GONE);
+        heroHeading.setClickable(choose); heroHeading.setFocusable(choose);
+        if (choose) ControllerUi.interactive(heroHeading); else heroHeading.setBackground(null);
+        heroIcon.setVisibility(!wide && !fresh ? View.VISIBLE : View.GONE);
+        if (source!=null) heroIcon.setImageDrawable(ControllerUi.icon(this,ControllerUi.symbol(source),22,getColor(R.color.mint)));
         columns.setVisibility(connections ? View.GONE : View.VISIBLE);
         management.setVisibility(connections ? View.VISIBLE : View.GONE);
-        for (Button b : new Button[]{pointerTab,connectionsTab}) {
-            boolean selected = b==(connections ? connectionsTab : pointerTab);
-            b.setSelected(selected);
-            b.setBackgroundResource(selected ? R.drawable.control_primary : R.drawable.control);
-            b.setTextColor(getColor(selected ? R.color.deep : R.color.ink));
-        }
+        nav.select(connections);
         if (connections) manage(network,bluetooth,puck && paired,online);
         boolean mySession = puck ? source==PUCK && local || source==BROWSER && web || source==NETWORK && peer
                 || source==BT_PHONE && AuraPhoneControls.tracking() : source==NETWORK && active;
@@ -623,14 +639,16 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
                 : source==BROWSER ? "Browser trackpad" : puck ? "Bluetooth phone" : "Aura puck · Bluetooth";
         session.setText(fresh ? "No saved connections" : title);
         boolean needsLocal=puck && (source==PUCK || source==BROWSER) && !paired;
-        boolean needsWireless = puck && source == BROWSER && paired && !web && PairActivity.wirelessOff(this);
+        boolean needsWireless = wirelessOff && (source == BROWSER || source == PUCK) && !mySession;
+        boolean checkPuck = source==PUCK && !mySession && paired && PointerService.puckNeedsConnection;
         boolean browserClient = !puck && source == BROWSER;
         BrowserLinks.Link destination = browserClient ? browserLinks.selected() : null;
-        String info="Ready to start";
+        String info=(source==PUCK || source==NETWORK && !puck) ? "Paired" : "Ready to start";
         if (fresh) info="Add a connection to start tracking.";
         else if (browserClient) info = destination == null ? "Choose the Aura you want to open."
                 : destination.stopped ? "Start Browser trackpad on the Aura.\n" + destination.url : destination.url;
         else if (web && source==BROWSER) info=PointerService.browserDetails();
+        else if (source==BT_PHONE && !puck) info=btStatus.label;
         else if (source==BT_PHONE && puck) {
             switch (btStatus) {
                 case ACTIVE: info="Phone pointer active"; break;
@@ -644,12 +662,17 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         else if (mySession) info=source==NETWORK && puck ? networkStatus.label : PointerService.session.message;
         else if (source == BROWSER && needsLocal) info="Allow Aura Pointer to move the cursor on this puck. Then you’ll get a web address and browser code.";
         else if (needsWireless) info="Turn Wireless debugging back on to use your saved cursor access.";
+        else if (checkPuck) info="Connection failed. Check Wireless debugging and retry.";
         else if (needsLocal) info="Enable cursor control to aim with this puck.";
         else if (source==NETWORK && puck && !online) info="Offline. Open Aura Pointer on the network device.";
         else if (source==BROWSER) info=PointerService.browserError.isEmpty()
                 ? "Use a phone, tablet, or laptop on the same trusted Wi-Fi." : PointerService.browserError;
         else if (!active && !PointerService.session.message.isEmpty() && (source==NETWORK || source==PUCK)) info=PointerService.session.message;
         detail.setText(info);
+        detail.setTextIsSelectable(source==BROWSER && (web || browserClient));
+        detail.setTextColor(getColor(needsWireless || checkPuck || (!mySession && !fresh) ? R.color.muted : R.color.mint));
+        heroHeading.setContentDescription(choose ? "Choose pointer, " + title + ", " + info : null);
+        wirelessLink.setVisibility(checkPuck && !needsWireless ? View.VISIBLE : View.GONE);
         String action;
         if (browserClient) action = destination == null ? "Choose Aura" : "Open browser trackpad";
         else if (source == BROWSER) {
@@ -660,9 +683,15 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
             else action = other ? "Switch to browser trackpad" : "Start trackpad";
         } else if (mySession) action = "Stop pointer";
         else if (needsLocal) action = "Set up built-in wrist pointer";
+        else if (needsWireless) action = "Open Wireless debugging";
+        else if (checkPuck) action = "Retry connection";
         else if (source == BT_PHONE && !bluetooth) action = "Set up Bluetooth";
         else action = other ? "Switch to " + title : "Start pointer";
         run.setText(fresh ? "Add connection" : action);
+        if (action.equals("Start pointer") || action.equals("Start trackpad"))
+            ControllerUi.buttonIcon(run,R.drawable.ic_nav_play,15,getColor(R.color.deep));
+        else run.setCompoundDrawablesRelative(null,null,null,null);
+        alignStartAction();
         run.setVisibility(source==BT_PHONE && puck && !mySession ? View.GONE : View.VISIBLE);
         run.setEnabled(!(source==NETWORK && puck && !online) && afterStop==null && !(browserClient && destination != null && destination.stopped));
 
@@ -715,6 +744,11 @@ public final class SettingsActivity extends Activity implements InputManager.Inp
         boolean peer=PointerService.hasMouse(this,PointerService.PHONE_MOUSE);
         if (source==NETWORK) {
             if (ControllerProvider.request(peer ? "stop" : "start") && !peer && active) stopService(service);
+            return;
+        }
+        if (source==PUCK && !(active && !PointerService.browserMode)
+                && RemoteTarget.ready(this) && PairActivity.wirelessOff(this)) {
+            PairActivity.openWirelessDebugging(this,detail);
             return;
         }
         if (source == BROWSER && !PointerService.browserMode

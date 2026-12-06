@@ -24,7 +24,13 @@ final class ConnectionFields {
         field.setContentDescription(label);
         field.setInputType(type);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
-        parent.addView(field);
+        int inset=ControllerUi.dp(context,9);
+        field.setBackgroundResource(R.drawable.field_surface);
+        field.setPaddingRelative(inset,0,inset,0); field.setMinHeight(ControllerUi.dp(context,46));
+        field.setTextSize(16);
+        LinearLayout.LayoutParams bounds=new LinearLayout.LayoutParams(-1,-2);
+        bounds.topMargin=ControllerUi.dp(context,4);
+        parent.addView(field,bounds);
         return field;
     }
 

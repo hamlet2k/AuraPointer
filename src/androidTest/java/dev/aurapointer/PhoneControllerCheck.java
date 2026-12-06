@@ -176,7 +176,7 @@ final class PhoneControllerCheck {
     }
 
     private static void checkDefaults(PointerSettings settings, boolean phone) {
-        require(settings.speed() == (phone ? 6 : 10) && settings.boost() == (phone ? 4 : 3)
+        require(settings.speed() == (phone ? 7 : 11) && settings.boost() == 0
                 && settings.stability() == (phone ? 3 : 2) && settings.thumbSpeed() == (phone ? 10 : 4), "wrong device defaults");
         if (phone) require(settings.profile().equals(PointerTuning.PHONE_DEFAULT), "phone and remote reset defaults differ");
     }

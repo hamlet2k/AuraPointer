@@ -9,6 +9,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class ScreenHeader extends LinearLayout {
+    private final TextView heading;
+    void setTitle(String title) { heading.setText(title); }
     ScreenHeader(Activity page, String title) {
         super(page);
         setGravity(Gravity.CENTER_VERTICAL);
@@ -25,10 +27,11 @@ final class ScreenHeader extends LinearLayout {
             page.finish();
         });
         addView(back, new LayoutParams(touchSize, touchSize));
-        TextView heading = new TextView(page);
+        heading = new TextView(page);
         heading.setText(title);
         heading.setTextColor(page.getColor(R.color.ink));
         heading.setTextSize(23);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
         heading.setAccessibilityHeading(true);
         heading.setPaddingRelative(Math.round(8 * density), 0, 0, 0);
         addView(heading, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));

@@ -31,6 +31,7 @@ public final class PointerService extends Service {
     static volatile boolean browserMode;
     static volatile String browserError = "";
     static volatile boolean browserNeedsConnection;
+    static volatile boolean puckNeedsConnection;
     private static volatile BrowserPadServer browser;
     private static volatile Thread closingBrowser;
     static String browserOrigin() {
@@ -205,13 +206,15 @@ public final class PointerService extends Service {
     }
 
     private void startPointer() {
+        boolean authenticated = false;
         try {
             int port = target == null ? PuckConnection.connectionPort(this) : target.port;
-            if (!stopping && browserMode && port == 0)
+            if (!stopping && target == null && port == 0)
                 port = AuraPortDiscovery.find(this, BrowserPadServer.wifiAddress(this));
             if (stopping) return;
             if (port == 0) {
                 browserNeedsConnection = browserMode;
+                if (target == null && !browserMode) puckNeedsConnection = true;
                 fail(browserMode ? "Enter the connection port shown on this puck’s Wireless debugging screen."
                         : "Open Connections and enter the port from the main Wireless debugging page.");
                 return;
@@ -221,17 +224,20 @@ public final class PointerService extends Service {
             try {
                 connection.connect(port);
             } catch (IOException | AdbPairingRequiredException oldPort) {
-                if (stopping || (target == null && !browserMode)) throw oldPort;
-                connection.close();
-                String address = target == null ? BrowserPadServer.wifiAddress(this) : target.address;
-                int current = AuraPortDiscovery.find(this, address);
                 if (stopping) return;
-                if (current == 0 || current == port) throw oldPort;
+                connection.close();
+                int current = PuckConnection.replacementPort(this, target, port);
+                if (stopping) return;
+                if (current == 0) throw oldPort;
                 connection = target == null ? new PuckConnection() : new PuckConnection(target);
                 if (stopping) { connection.close(); return; }
                 connection.connect(current);
-                if (target == null) getSharedPreferences("local_pairing", MODE_PRIVATE).edit().putInt("port", current).apply();
                 port = current;
+            }
+            authenticated = true;
+            if (target == null) {
+                puckNeedsConnection = false;
+                getSharedPreferences("local_pairing",MODE_PRIVATE).edit().putInt("port",port).apply();
             }
             while (!stopping) {
                 try {
@@ -316,6 +322,7 @@ public final class PointerService extends Service {
             }
         } catch (Exception e) {
             browserNeedsConnection = browserMode;
+            if (target == null && !browserMode && !authenticated && !stopping) puckNeedsConnection = true;
             disconnected(browserMode ? "Couldn’t reach cursor control. Check the connection port on this puck’s Wireless debugging screen."
                     : target == null ? "Connection failed. Check Wireless debugging, the connection port, and this app’s pairing."
                     : "Turn on Wireless debugging on the receiving Aura and try again. If discovery is unavailable, enter its current connection port in Connections.");

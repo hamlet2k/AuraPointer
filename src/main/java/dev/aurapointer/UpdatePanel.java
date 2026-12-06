@@ -30,7 +30,9 @@ final class UpdatePanel extends LinearLayout {
         this.owner = owner;
         cache = owner.getSharedPreferences("release_updates", Context.MODE_PRIVATE);
         setOrientation(VERTICAL);
+        ControllerUi.line(this);
         LinearLayout row = new LinearLayout(owner);
+        row.setPadding(0, ControllerUi.dp(owner,6),0,0);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         addView(row);
         status = new TextView(owner);

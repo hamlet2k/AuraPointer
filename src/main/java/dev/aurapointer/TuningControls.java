@@ -28,6 +28,7 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
     private android.widget.Switch reverseScroll;
     private boolean updatingReverse;
     private GridLayout grid;
+    private LinearLayout tuning;
     private boolean wide;
     private String bound;
     private Boolean selectedNetwork;
@@ -96,21 +97,34 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
             scrollSpeed = null;
             reverseScroll = null;
             java.util.Arrays.fill(bars, null);
+            tuning=new LinearLayout(getContext());
+            tuning.setOrientation(VERTICAL);
+            if (!compact) {
+                tuning.setBackgroundResource(R.drawable.pointer_panel);
+                tuning.setPadding(dp(16),dp(14),dp(16),dp(6));
+            }
+            addView(tuning,-1,-2);
             String title = puck ? "Pointer settings" : "This phone’s settings";
             TextView heading = label(title, 21, R.color.ink);
             heading.setAccessibilityHeading(true);
             heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
             heading.setPadding(0, 0, 0, dp(6));
-            addView(heading);
-            if (!puck) addView(label("Shared by Bluetooth and Wi-Fi.", 14, R.color.muted));
+            tuning.addView(heading);
+            if (!puck) tuning.addView(label("Shared by Bluetooth and Wi-Fi.", 14, R.color.muted));
             if (values == null) {
-                addView(label("Start the Wi-Fi pointer to adjust the connected controller’s settings here.", 15, R.color.muted));
+                tuning.addView(label("Start the Wi-Fi pointer to adjust the connected controller’s settings here.", 15, R.color.muted));
                 return;
             }
             buildControls(phone, values);
             if (puck || wifiActive) {
                 systemSpeeds = new SystemSpeedControls(getContext(), phone);
-                addView(systemSpeeds);
+                if (!compact) {
+                    systemSpeeds.setPadding(dp(16),dp(14),dp(16),dp(12));
+                    systemSpeeds.setBackgroundResource(R.drawable.pointer_panel);
+                }
+                LayoutParams systemLayout=new LayoutParams(-1,-2);
+                systemLayout.topMargin=dp(12);
+                addView(systemSpeeds,systemLayout);
             }
         }
         if (reverseScroll != null) {
@@ -132,8 +146,8 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         grid = new GridLayout(getContext());
         grid.setColumnCount(wide ? 2 : 1);
         grid.setPadding(0, dp(compact ? 4 : 10), 0, 0);
-        addView(grid);
-        bars[PointerTuning.SPEED] = slider("Sensitivity", "Distance per wrist turn",
+        tuning.addView(grid);
+        bars[PointerTuning.SPEED] = slider("Pointer speed", "Distance per wrist turn",
                 PointerSettings.MIN_SPEED, PointerSettings.MAX_SPEED, values.get(PointerTuning.SPEED),
                 value -> String.format(Locale.getDefault(), "%.2f×", value / 4.0),
                 value -> save(phone, PointerTuning.SPEED, value));
@@ -162,15 +176,25 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
                     refresh();
                 } else if (settings.reverseScroll() != checked) settings.setReverseScroll(checked);
             });
-            addView(reverseScroll);
+            tuning.addView(reverseScroll);
         }
         Button reset = new Button(getContext());
         reset.setText(R.string.reset_tuning);
         reset.setOnClickListener(v -> save(phone, -1, 0));
-        LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        params.gravity = compact ? Gravity.END : Gravity.START;
-        params.topMargin = dp(compact ? 4 : 8);
-        addView(reset, params);
+        ControllerUi.line(tuning);
+        ActionRow commands=new ActionRow(getContext());
+        tuning.addView(commands);
+        ControllerUi.textAction(reset);
+        ControllerUi.buttonIcon(reset,R.drawable.ic_nav_reset,16,getContext().getColor(R.color.mint));
+        commands.addView(reset);
+        if (!compact && puck && phone==null) {
+            Button test=new Button(getContext());
+            test.setText(R.string.test_pointer_settings);
+            ControllerUi.textAction(test);
+            ControllerUi.buttonIcon(test,R.drawable.ic_pad_recenter,16,getContext().getColor(R.color.mint));
+            test.setOnClickListener(v->getContext().startActivity(new Intent(getContext(),PointerActivity.class)));
+            commands.addView(test);
+        }
     }
 
     private void save(ControllerProvider.PhoneProfile phone, int field, int value) {
@@ -191,13 +215,9 @@ final class TuningControls extends LinearLayout implements SharedPreferences.OnS
         row.addView(label(name, 16, R.color.ink), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         TextView number = label(format.apply(current), 15, R.color.mint);
         row.addView(number);
-        if (!compact) {
-            TextView caption = label(hint, 13, R.color.muted);
-            caption.setPadding(0, dp(3), 0, 0);
-            cell.addView(caption);
-        }
         StepSlider bar = new StepSlider(getContext(), name, min, max, current,
                 value -> number.setText(format.apply(value)), save);
+        bar.setTooltipText(hint);
         cell.addView(bar);
         return bar;
     }

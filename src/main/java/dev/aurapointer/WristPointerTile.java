@@ -126,6 +126,8 @@ public final class WristPointerTile extends TileService implements InputManager.
             else if (PointerService.hasLegacyMouse(this)) { state = Tile.STATE_UNAVAILABLE; detail = "Developer test running"; }
             else if (!ControllerConnections.has(this, ControllerSelector.Source.PUCK)) detail = "Open pointers";
             else if (!RemoteTarget.ready(this)) detail = "Set up puck pointer";
+            else if (PairActivity.wirelessOff(this)) detail = "Wireless debugging off";
+            else if (PointerService.puckNeedsConnection) detail = "Check connection";
             else detail = getString(R.string.wrist_control_off);
         } else if (!session.started()) {
             detail = phoneWifiSelected() ? "Start Wi-Fi pointer" : ControllerConnections.has(this, ControllerSelector.Source.BLUETOOTH) ? "Open Bluetooth trackpad" : "Add connection";
@@ -155,7 +157,8 @@ public final class WristPointerTile extends TileService implements InputManager.
                 if (session.started() || PointerService.browserMode) stopService(service);
                 updateState();
             } else if (PointerService.browserMode || session.started() || (phoneInput != null && phoneInput.connected) ||
-                    !ControllerConnections.has(this, ControllerSelector.Source.PUCK) || !RemoteTarget.ready(this)) {
+                      !ControllerConnections.has(this, ControllerSelector.Source.PUCK) || !RemoteTarget.ready(this)
+                      || PairActivity.wirelessOff(this) || PointerService.puckNeedsConnection) {
                 launch(SettingsActivity.class);
             } else if (!PointerService.hasLegacyMouse(this)) launch(TileStartActivity.class);
         } else if (session.canResume()) {

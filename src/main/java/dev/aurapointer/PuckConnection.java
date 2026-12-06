@@ -276,6 +276,18 @@ final class PuckConnection implements AutoCloseable {
         if (!response.isEmpty() || speed(setting) != value) throw new IOException("Could not save speed");
     }
 
+    static int replacementPort(Context context, RemoteTarget target, int failedPort) throws InterruptedException {
+        if (target != null) return AuraPortDiscovery.find(context,target.address,failedPort);
+        try {
+            int advertised = AuraPortDiscovery.find(context,BrowserPadServer.wifiAddress(context),failedPort);
+            if (advertised > 0) return advertised;
+        } catch (java.io.IOException noWifiAddress) {
+            // The loopback connection can still use the port the owner entered on the puck.
+        }
+        int saved = context.getSharedPreferences("local_pairing",0).getInt("port",0);
+        return saved == failedPort ? 0 : saved;
+    }
+
     static int connectionPort(Context context) throws InterruptedException {
         AtomicInteger result = new AtomicInteger();
         CountDownLatch found = new CountDownLatch(1);

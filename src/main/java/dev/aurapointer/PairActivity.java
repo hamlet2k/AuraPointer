@@ -195,7 +195,7 @@ public final class PairActivity extends Activity {
         }
     }
 
-    static boolean wirelessOff(Activity activity) {
+    static boolean wirelessOff(android.content.Context activity) {
         try {
             return Settings.Global.getInt(activity.getContentResolver(), "adb_wifi_enabled", -1) == 0;
         } catch (SecurityException unavailable) {

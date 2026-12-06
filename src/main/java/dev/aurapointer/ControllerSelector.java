@@ -18,12 +18,16 @@ final class ControllerSelector extends LinearLayout {
     enum Status {
         ACTIVE("Active"), CONNECTED("Connected"), PAUSED("Wrist paused"), HANDS("Using hands"),
         READY("Ready"), OFFLINE("Offline"), STARTING("Starting…"), WAITING("Waiting for browser"),
-        SETUP("Setup needed"), UNKNOWN("Status unavailable"), SAVED("Saved");
+        SETUP("Setup needed"), UNKNOWN("Status unavailable"), SAVED("Saved"), PAIRED("Paired"),
+        CHECK("Check connection"), WIRELESS_OFF("Wireless debugging off");
         final String label;
         Status(String label) { this.label = label; }
     }
     private final Button[] rows = new Button[Source.values().length];
+    private final boolean puck = AuraHardware.isPuck();
     private final String[] descriptions = new String[rows.length];
+    private final Status[] statuses = new Status[rows.length];
+    String statusLabel(Source source) { return statuses[source.ordinal()].label; }
 
     ControllerSelector(Context context, java.util.function.Consumer<Source> viewDetails) {
         super(context);
@@ -38,32 +42,42 @@ final class ControllerSelector extends LinearLayout {
             row.setTextColor(context.getColor(R.color.ink));
             row.setPaddingRelative(dp(10), dp(7), dp(10), dp(7));
             row.setCompoundDrawablePadding(dp(12));
-            row.setMinHeight(dp(52));
+            row.setMinHeight(dp(64));
             row.setOnClickListener(v -> viewDetails.accept(source));
             rows[source.ordinal()] = row;
-            addView(row, -1, -2);
+            LayoutParams bounds=new LayoutParams(-1,-2);
+            bounds.bottomMargin=dp(6);
+            addView(row,bounds);
         }
     }
 
     void row(Source source, String name, Status status, boolean visible) {
         int index = source.ordinal();
         Button row = rows[index];
+        statuses[index]=status;
         row.setVisibility(visible ? VISIBLE : GONE);
         String description = name + ", " + status.label;
         if (!visible || description.equals(descriptions[index])) return;
         descriptions[index] = description;
-        SpannableString text = new SpannableString(name + "\n" + status.label);
-        text.setSpan(new StyleSpan(Typeface.BOLD), 0, name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        String title = puck && source == Source.NETWORK ? "Network device" : name;
+        String method = puck && source == Source.PUCK ? "Built-in · " : puck && source == Source.NETWORK ? "Wi-Fi · " : "";
+        SpannableString text = new SpannableString(title + "\n" + method + status.label);
+        text.setSpan(new StyleSpan(Typeface.BOLD), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int color = getContext().getColor(status == Status.ACTIVE ? R.color.mint : R.color.muted);
-        text.setSpan(new ForegroundColorSpan(color), name.length() + 1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new RelativeSizeSpan(.82f), name.length() + 1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new ForegroundColorSpan(color), title.length() + 1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new RelativeSizeSpan(.85f), title.length() + 1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         row.setText(text);
         row.setContentDescription(description);
         GradientDrawable dot = new GradientDrawable();
         dot.setShape(GradientDrawable.OVAL);
         dot.setColor(status == Status.ACTIVE ? color : 0xff86999d);
         dot.setBounds(0, 0, dp(10), dp(10));
-        row.setCompoundDrawablesRelative(dot, null, null, null);
+        android.graphics.drawable.LayerDrawable badge = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                ControllerUi.shape(getContext(),0xff253a40,0,8),
+                ControllerUi.icon(getContext(),ControllerUi.symbol(source),22,getContext().getColor(R.color.muted))});
+        badge.setLayerSize(1,dp(22),dp(22)); badge.setLayerGravity(1,Gravity.CENTER);
+        badge.setBounds(0,0,dp(38),dp(38));
+        row.setCompoundDrawablesRelative(badge,null,dot,null);
     }
 
     void viewDetails(Source source) {

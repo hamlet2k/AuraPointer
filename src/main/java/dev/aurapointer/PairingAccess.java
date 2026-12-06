@@ -23,6 +23,7 @@ final class PairingAccess {
             if (offerWristTile && !prefs.getBoolean("paired", false) && android.os.Build.VERSION.SDK_INT >= 33)
                 edit.putBoolean(WristPointerTile.OFFER_AFTER_PAIRING, true);
             edit.apply();
+            PointerService.puckNeedsConnection=false;
             return true;
         }
     }

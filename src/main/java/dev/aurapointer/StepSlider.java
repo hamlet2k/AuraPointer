@@ -23,7 +23,7 @@ final class StepSlider extends LinearLayout {
         saved = value;
         setGravity(Gravity.CENTER_VERTICAL);
         int size = Math.round(48 * getResources().getDisplayMetrics().density);
-        bar = new SeekBar(context);
+        bar = new SeekBar(context, null, 0, R.style.TuningRange);
         bar.setContentDescription(name);
         bar.setMin(min);
         bar.setMax(max);

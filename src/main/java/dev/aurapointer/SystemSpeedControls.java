@@ -43,18 +43,26 @@ final class SystemSpeedControls extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(0, dp(16), 0, 0);
         TextView heading = text("Aura system speeds", 19);
+        heading.setCompoundDrawablesRelative(ControllerUi.icon(context,R.drawable.ic_nav_display,19,context.getColor(R.color.muted)),null,null,null);
+        heading.setCompoundDrawablePadding(dp(8));
         heading.setAccessibilityHeading(true);
         heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
         TextView description = text(builtIn ? "These speeds affect the puck’s built-in touchpad across Aura apps."
                 : "Scrolling changes across Aura apps and is shared with other mice connected to the Aura.", 14);
         description.setTextColor(context.getColor(R.color.muted));
         description.setPadding(0, dp(4), 0, dp(6));
+        LinearLayout speedRows=new LinearLayout(context);
+        speedRows.setOrientation(VERTICAL);
+        addView(speedRows);
         for (int i = 0; i < keys.length; i++) {
+            LinearLayout cell=new LinearLayout(context);
+            cell.setOrientation(VERTICAL);
+            speedRows.addView(cell,-1,-2);
             String name = keys[i] == PuckConnection.Speed.PUCK_THUMB ? "Puck thumb speed"
                     : builtIn ? "Puck scrolling speed" : "Mouse scrolling speed";
             LinearLayout row = new LinearLayout(context);
             row.setPadding(0, dp(6), 0, 0);
-            addView(row);
+            cell.addView(row);
             TextView title = new TextView(context);
             title.setText(name);
             title.setTextSize(17);
@@ -66,8 +74,18 @@ final class SystemSpeedControls extends LinearLayout {
                     value -> number.setText(Integer.toString(value)), value -> saveVisibility());
             bar.setEditable(false);
             number.setText("—");
-            addView(bar);
+            cell.addView(bar);
         }
+        speedRows.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            boolean sideBySide=keys.length>1 && r-l>=dp(525);
+            if (sideBySide==(speedRows.getOrientation()==HORIZONTAL)) return;
+            speedRows.setOrientation(sideBySide ? HORIZONTAL : VERTICAL);
+            for (int i=0;i<speedRows.getChildCount();i++) {
+                LayoutParams bounds=new LayoutParams(sideBySide ? 0 : -1,-2,sideBySide ? 1 : 0);
+                if (sideBySide && i>0) bounds.setMarginStart(dp(16));
+                speedRows.getChildAt(i).setLayoutParams(bounds);
+            }
+        });
         reverseScroll = builtIn ? new android.widget.Switch(context) : null;
         if (builtIn) {
             reverseScroll.setText("Reverse scroll direction");
@@ -175,6 +193,7 @@ final class SystemSpeedControls extends LinearLayout {
                 for (PuckConnection.Speed key : keys) getContext().getContentResolver().registerContentObserver(
                         Settings.System.getUriFor(key.key), false, observer);
                 getContext().getContentResolver().registerContentObserver(Settings.System.getUriFor(PuckConnection.PUCK_REVERSE), false, observer);
+                getContext().getContentResolver().registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, observer);
                 observing = true;
             } catch (SecurityException unavailable) { getContext().getContentResolver().unregisterContentObserver(observer); }
         }
@@ -207,6 +226,10 @@ final class SystemSpeedControls extends LinearLayout {
             display(null, puck ? "Pair this puck to adjust its system speeds." : "Pair with an Aura to adjust system speeds.", false);
             return;
         }
+        if (puck && PairActivity.wirelessOff(context)) {
+            display(null,"Turn on Wireless debugging to read the puck’s system speeds.",false);
+            return;
+        }
         final int ticket = ++generation;
         int[] before = original, edits = requested();
         Boolean reversed = originalReverse;
@@ -221,12 +244,12 @@ final class SystemSpeedControls extends LinearLayout {
                 int port = target == null ? PuckConnection.connectionPort(context) : target.port;
                 try { peer.connect(port); }
                 catch (java.io.IOException | AdbPairingRequiredException stale) {
-                    if (target == null) throw stale;
                     peer.close();
-                    int current = AuraPortDiscovery.find(context, target.address);
-                    if (current == 0 || current == port) throw stale;
+                    int current = PuckConnection.replacementPort(context,target,port);
+                    if (current == 0) throw stale;
                     peer.connect(current);
-                    target.rememberPort(context, current);
+                    if (target != null) target.rememberPort(context,current);
+                    else context.getSharedPreferences("local_pairing",0).edit().putInt("port",current).apply();
                 }
                 int[] actual = new int[keys.length];
                 for (int i = 0; i < keys.length; i++) {
