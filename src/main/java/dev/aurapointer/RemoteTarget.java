@@ -62,11 +62,13 @@ final class RemoteTarget {
     }
 
     void select(Context context) {
+        ControllerConnections.set(context, ControllerSelector.Source.NETWORK, true);
         preferences(context).edit().putString("address", address).putInt("port", port)
                 .putString("key_alias", keyAlias).putBoolean("enabled", true).apply();
     }
 
     static void forget(Context context) {
+        ControllerConnections.set(context, ControllerSelector.Source.NETWORK, false);
         preferences(context).edit().remove("address").remove("port").remove("key_alias").remove("enabled")
                 .remove("session_requested").remove("use_hands").apply();
     }

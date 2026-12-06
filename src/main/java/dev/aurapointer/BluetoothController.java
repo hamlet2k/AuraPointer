@@ -274,6 +274,7 @@ final class BluetoothController {
     }
 
     private void autoConnect() {
+        if (ControllerConnections.removed(page, ControllerSelector.Source.BLUETOOTH)) return;
         if (!registered || state != State.READY) return;
         Set<BluetoothDevice> bonded = bondedDevices();
         if (bonded == null) return;
@@ -383,6 +384,7 @@ final class BluetoothController {
     }
 
     private void connected(BluetoothDevice device) {
+        if (ControllerConnections.removed(page, ControllerSelector.Source.BLUETOOTH)) { page.finish(); return; }
         main.removeCallbacks(timeout);
         if (link != null && link.host.equals(device)) return;
         if (link != null) stopInput();

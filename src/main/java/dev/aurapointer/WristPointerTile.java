@@ -71,14 +71,19 @@ public final class WristPointerTile extends TileService implements InputManager.
         boolean paired = RemoteTarget.ready(this);
         int state = session.running() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         String detail = session.message.isEmpty() ? getString(R.string.wrist_control_off) : session.message;
-        if (!active && AuraHardware.isPuck() && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
+        if (PointerService.browserMode && AuraHardware.isPuck()) {
+            state = Tile.STATE_INACTIVE;
+            detail = "Browser trackpad active";
+        } else if (!active && AuraHardware.isPuck() && PointerService.hasMouse(this, PointerService.PHONE_MOUSE)) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "External phone active";
         } else if (legacy) {
             state = Tile.STATE_UNAVAILABLE;
             detail = "Developer test running";
         } else if (!active && !AuraHardware.isPuck()) {
-            detail = phoneWifiSelected() ? "Start Wi-Fi pointer" : "Open Bluetooth trackpad";
+            detail = phoneWifiSelected() ? "Start Wi-Fi pointer" : ControllerConnections.has(this, ControllerSelector.Source.BLUETOOTH) ? "Open Bluetooth trackpad" : "Add connection";
+        } else if (!active && !ControllerConnections.has(this, ControllerSelector.Source.PUCK)) {
+            detail = "Add Aura puck connection";
         } else if (!active && !paired) {
             detail = "Pair this puck";
         }
@@ -97,7 +102,9 @@ public final class WristPointerTile extends TileService implements InputManager.
     private void toggle() {
         Intent service = new Intent(this, PointerService.class);
         PointerService.Session session = PointerService.session;
-        if (session.canResume()) {
+        if (AuraHardware.isPuck() && (PointerService.browserMode || !ControllerConnections.has(this, ControllerSelector.Source.PUCK))) {
+            launch(SettingsActivity.class);
+        } else if (session.canResume()) {
             startService(service.setAction(PointerService.RESUME));
         } else if (session.started()) {
             stopService(service);
@@ -105,7 +112,7 @@ public final class WristPointerTile extends TileService implements InputManager.
                 || PointerService.hasMouse(this, PointerService.PHONE_MOUSE))) {
             updateState();
         } else if (!AuraHardware.isPuck()) {
-            launch(phoneWifiSelected() ? TileStartActivity.class : PhonePadActivity.class);
+            launch(phoneWifiSelected() ? TileStartActivity.class : ControllerConnections.has(this, ControllerSelector.Source.BLUETOOTH) ? PhonePadActivity.class : SettingsActivity.class);
         } else if (!RemoteTarget.ready(this)) {
             launch(SettingsActivity.class);
         } else {

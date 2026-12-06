@@ -26,7 +26,7 @@ From 0.6, opening Aura Pointer checks for a published update at most once every 
 
 Bluetooth is the default phone connection in this preview. Install the preview APK on the phone. The Aura receives Bluetooth mouse, keyboard, and touchpad input. Wireless debugging can stay off on both devices.
 
-1. On the phone, choose **Set up Bluetooth**. Allow **Nearby devices** and turn on Bluetooth if prompted.
+1. On the phone, choose **Add connection → Aura puck · Bluetooth**. Allow **Nearby devices** and turn on Bluetooth if prompted.
 2. For the first connection, tap **Make phone discoverable** and approve the Android prompt. On the puck, open **Settings → Connected devices → Pair new device**, choose the phone, and confirm the matching code on both devices.
 3. After you confirm the code, the app returns to **Pointer**. Choose **Start pointer** to open the trackpad. Next time it reconnects to the same Aura. If the Aura is asleep, wake it and tap **Reconnect**. If several Auras match, choose the one you want. For a renamed Aura previously paired outside the app, or to change receivers, open **Trackpad help → Choose paired Aura**. Tap the top-left arrow to leave the trackpad and stop tracking. The Bluetooth pairing stays saved.
 
@@ -51,21 +51,24 @@ Swipe one finger up on either pair of side arrows for Recent apps or down for Qu
 Bluetooth is the default on phones. To use an Android device as a Wi-Fi trackpad, install Aura Pointer on it and connect both devices to the same Wi-Fi.
 
 1. On the puck, open **Connections → Add connection → Network device · Wi-Fi → Wireless debugging**. Enable Wireless debugging and note the IP address and connection port on the main Android settings page.
-2. On the controller, open **Connections → Add connection → Wi-Fi** and enter those two values. On the puck, tap **Pair device with pairing code**. Keep the dialog open and enter its separate pairing port and six-digit code on the controller. Tap **Pair with Aura**.
+2. On the controller, open **Connections → Add connection → Aura puck · Wi-Fi** and enter those two values. On the puck, tap **Pair device with pairing code**. Keep the dialog open and enter its separate pairing port and six-digit code on the controller. Tap **Pair with Aura**.
 3. On **Pointer**, select **Aura puck · Wi-Fi** and tap **Start pointer** to open the trackpad. Use **Connections** to edit or forget a pairing. On the puck, selecting a configured controller previews its settings. Start or switch explicitly.
 
 The phone’s sensitivity, acceleration, stabilization, and thumb speed apply to both native phone connections. The settings icon on the trackpad opens the same controls during a session. **Bluetooth scroll speed** applies to the phone’s Bluetooth gestures. **Aura system speeds** over Wi-Fi changes the receiver’s system settings.
 
 ### Use a browser as a trackpad
 
-1. On the puck, open **Pointer → Browser trackpad**. If you see **Enable cursor control**, follow the Android Wireless debugging step shown there. Completing it starts the trackpad automatically.
+1. On the puck, open **Connections → Add connection → Browser trackpad**. This adds a saved connection and opens its Pointer panel. If you see **Enable cursor control**, follow the Android Wireless debugging step shown there. Completing it starts the trackpad automatically.
 2. If the puck already has cursor access, tap **Start trackpad**. After a reboot, you may need to turn Wireless debugging back on. The puck displays a web address and a six-digit **browser code**.
-3. Open that address in a browser on the same trusted Wi-Fi and enter the code. Slide to move, tap to click, hold and slide to drag, and scroll with two fingers or a mouse wheel. The navigation buttons operate Back, Home, Recent apps and Quick Settings on the Aura. **Use hands** pauses the trackpad until you select **Resume trackpad**. Adjust thumb and scroll speed in **Trackpad settings**. The browser remembers its own speeds for this address when local storage is available.
-4. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A browser session uses local HTTP, accepts one controller at a time, and ends if the puck leaves its Wi-Fi network.
+3. Open the address in a browser on the same trusted Wi-Fi and enter the code. Slide one finger to move, tap to click, hold and slide to drag, and tap with two fingers to right-click. Slide two fingers to scroll. **Pointer settings** controls thumb speed (initially 3.5×) and scroll speed (1×). The browser remembers your adjustments for that address.
+4. Along the bottom of the pad are Recenter, Keyboard and Use hands. To type, click a field on the Aura and tap Keyboard. For accented characters or emoji, enable **Use the Aura clipboard** in Pointer settings. Tap the hand to pause and tap the center to resume. Back, Home and Recent apps sit below the pad. The side arrows give access to Quick Settings and Recent apps.
+5. **Disconnect** releases the browser and generates a new code. **Stop trackpad** on the puck closes the host. A brief interruption can recover automatically. After 45 seconds without contact, enter the current code.
+
+Under **Connections**, each saved controller has a **Remove** action. Removing it also clears its entry from **Track with**. Add it again to use it in Aura Pointer. Removing Browser trackpad clears its saved HTTPS choice. Shared puck cursor access and Android Bluetooth pairing are managed separately.
 
 You can bookmark the address. The browser trackpad uses port **8765** every time it starts. If the router gives the puck a different IP address, open the new address shown on the puck and update the bookmark. Each session still has its own browser code.
 
-**Optional wrist aiming over HTTPS.** Use a hostname that resolves to the puck on your Wi-Fi and a server certificate for that name. A private CA can also issue a certificate for the puck’s IP if its root is already trusted on your controller. Install the server certificate, chain and private key on the puck as an Android **VPN and app** credential (PKCS#12). In Aura Pointer on the puck, open **Connections → This puck → Browser HTTPS**, enter the matching hostname or IP, and choose the credential. Restart the trackpad and open the displayed HTTPS address. On a phone with orientation sensors, open **Trackpad settings → Enable wrist aiming** and grant motion access if prompted. Select **Use HTTP** in Browser HTTPS to return to touch-only hosting.
+**Optional wrist aiming over HTTPS.** Use a hostname that resolves to the puck on your Wi-Fi and a server certificate for that name. A private CA can also issue a certificate for the puck’s IP if its root is already trusted on your controller. Install the server certificate, chain and private key on the puck as an Android **VPN and app** credential (PKCS#12). In Aura Pointer on the puck, open **Connections → Browser trackpad → Browser HTTPS**, enter the matching hostname or IP, and choose the credential. Restart the trackpad and open the displayed HTTPS address. On a phone with orientation sensors, open **Pointer settings → Enable wrist aiming** and grant motion access if prompted. Select **Use HTTP** in Browser HTTPS to return to touch-only hosting.
 
 If Android asks whether to allow Wireless debugging on your Wi-Fi, confirm on the puck. If the connection port changes and automatic discovery is unavailable, choose **Check connection**, enter the port from the main Wireless debugging screen, and tap **Save and start trackpad**. Your saved authorization works with the new port.
 

@@ -159,8 +159,13 @@ public final class PointerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        boolean browserRequested = target == null && intent != null && BROWSER.equals(intent.getAction());
+        if (target == null && !ControllerConnections.has(this, browserRequested ? ControllerSelector.Source.BROWSER : ControllerSelector.Source.PUCK)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (target == null && AuraPhoneControls.tracking()) AuraPhoneControls.stopTracking();
-        browserMode = target == null && intent != null && BROWSER.equals(intent.getAction());
+        browserMode = browserRequested;
         if (browserMode) {
             browserError = "";
             browserNeedsConnection = false;
@@ -349,13 +354,25 @@ public final class PointerService extends Service {
                 return;
             }
             PuckConnection peer = connection;
+            PhoneMouse browserMouse = new PhoneMouse(worker, this::report);
             BrowserPadServer server = new BrowserPadServer(address, https, BrowserPadServer.asset(this,"browser-pad.html"),
                     BrowserPadServer.asset(this,"browser-pad.js"),
-                    (buttons,x,y,wheel) -> worker.post(() -> { if (!stopping) report(buttons,x,y,wheel); }),
+                    (buttons,x,y,wheel) -> worker.post(() -> { if (!stopping) browserMouse.send(buttons,x,y,wheel); }),
                     action -> {
                         if (stopping || connection != peer) throw new IOException("Browser trackpad stopped");
                         peer.navigate(action);
                     },
+                    (remove, text, paste, enter) -> {
+                        java.util.concurrent.FutureTask<Void> edit = new java.util.concurrent.FutureTask<>(() -> {
+                            if (stopping || connection != peer) throw new IOException("Browser trackpad stopped");
+                            peer.type(remove, text, paste, enter);
+                            return null;
+                        });
+                        if (!worker.post(edit)) throw new IOException("Browser trackpad stopped");
+                        try { edit.get(10, java.util.concurrent.TimeUnit.SECONDS); }
+                        finally { edit.cancel(false); }
+                    },
+                    () -> worker.post(() -> { if (!stopping) browserMouse.recenter(); }),
                     () -> sendBroadcast(new Intent(CHANGED).setPackage(getPackageName())));
             server.start(3000, true);
             synchronized (this) {

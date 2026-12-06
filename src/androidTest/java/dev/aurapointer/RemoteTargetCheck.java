@@ -28,6 +28,8 @@ final class RemoteTargetCheck {
         try {
             local.edit().clear().commit();
             phone.edit().clear().commit();
+            isolated.getSharedPreferences("controller_connections", 0).edit().clear().commit();
+            require(!ControllerConnections.has(isolated, ControllerSelector.Source.BROWSER), "browser opt-in");
             require(RemoteTarget.active(isolated) == null && !RemoteTarget.ready(isolated), "fresh install");
             require(AuraHardware.matches("XREAL", "axrpuck"), "Aura puck identifiers");
             require(!AuraHardware.matches("XREAL", "other") && !AuraHardware.matches("other", "axrpuck"),
@@ -38,6 +40,10 @@ final class RemoteTargetCheck {
             require(RemoteTarget.parseAddress("fd12::1") != null, "IPv6 address");
             RemoteTarget remote = new RemoteTarget(RemoteTarget.parseAddress(" 192.168.1.3 "), 43210);
             local.edit().putBoolean("paired", true).putInt("port", 32145).commit();
+            ControllerConnections.set(isolated, ControllerSelector.Source.BROWSER, true);
+            require(ControllerConnections.has(isolated, ControllerSelector.Source.BROWSER) == AuraHardware.isPuck(), "browser host is a puck");
+            ControllerConnections.set(isolated, ControllerSelector.Source.BROWSER, false);
+            require(!ControllerConnections.has(isolated, ControllerSelector.Source.BROWSER) && local.getBoolean("paired", false), "browser removal preserves cursor authorization");
             require(RemoteTarget.ready(isolated) == AuraHardware.isPuck(), "local pairing applies only to puck");
             local.edit().remove("paired").commit();
             remote.select(isolated);

@@ -85,6 +85,17 @@ public final class ControllerProvider extends ContentProvider {
         if (!known(context)) context.getSharedPreferences("controllers", 0).edit().putBoolean("phone_seen", true).apply();
     }
 
+    static void forget(Context context) {
+        synchronized (lock) {
+            ControllerConnections.set(context, ControllerSelector.Source.NETWORK, false);
+            context.getSharedPreferences("controllers", 0).edit().remove("phone_seen").apply();
+            link = command = null;
+            clearProfile();
+            lock.notifyAll();
+        }
+        changed(context);
+    }
+
     static boolean online() {
         return remaining() > 0;
     }
@@ -109,7 +120,8 @@ public final class ControllerProvider extends ContentProvider {
         Context context = getContext();
         context.enforceCallingPermission(Manifest.permission.DUMP, "An authorized debugging connection is required");
         if ("releasePuck".equals(method)) {
-            boolean available = AuraHardware.isPuck() && !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)
+            boolean available = AuraHardware.isPuck() && !ControllerConnections.removed(context, ControllerSelector.Source.NETWORK)
+                    && !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)
                     && !PointerService.hasLegacyMouse(context);
             if (available && PointerService.session.started()) context.stopService(new Intent(context, PointerService.class));
             Bundle reply = new Bundle();
@@ -118,7 +130,9 @@ public final class ControllerProvider extends ContentProvider {
             return reply;
         }
         if ("keyboardClip".equals(method)) {
-            if (!AuraHardware.isPuck() || !PointerService.hasMouse(context, PointerService.PHONE_MOUSE)
+            boolean activeMouse = PointerService.hasMouse(context, PointerService.PHONE_MOUSE)
+                    || (PointerService.browserMode && PointerService.hasMouse(context, PointerService.WEB_MOUSE));
+            if (!AuraHardware.isPuck() || !activeMouse
                     || id == null || id.length() > PhoneKeyboard.LIMIT * 6) throw new IllegalArgumentException();
             String text = new String(android.util.Base64.decode(id, android.util.Base64.NO_WRAP),
                     java.nio.charset.StandardCharsets.UTF_8);
@@ -144,6 +158,10 @@ public final class ControllerProvider extends ContentProvider {
                     changed(context);
                 }
             } else if ("poll".equals(method)) {
+                if (ControllerConnections.removed(context, ControllerSelector.Source.NETWORK)) {
+                    result.putString("action", extras != null && extras.containsKey("profile") ? "stop" : "busy");
+                    return result;
+                }
                 // A phone may reopen its screen before its previous wait has finished.
                 // Transfer availability immediately, and ignore a late leave from the old screen.
                 boolean samePhone = link != null && link.regionMatches(0, id, 0, 36);
@@ -186,7 +204,7 @@ public final class ControllerProvider extends ContentProvider {
                             (left = until - SystemClock.elapsedRealtime()) > 0)
                         lock.wait(left);
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-                String action = "wait";
+                String action = ControllerConnections.removed(context, ControllerSelector.Source.NETWORK) ? "stop" : "wait";
                 if (id.equals(link)) {
                     if (command != null && SystemClock.elapsedRealtime() < commandUntil) action = command;
                     else if (editMask != 0)

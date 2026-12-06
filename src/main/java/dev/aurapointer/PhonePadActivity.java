@@ -280,7 +280,7 @@ public final class PhonePadActivity extends Activity {
     void refresh() {
         PointerService.Session session = PointerService.session;
         if (bluetooth != null) {
-            if (session.started()) { finish(); return; }
+            if (session.started() || ControllerConnections.removed(this, ControllerSelector.Source.BLUETOOTH)) { finish(); return; }
             boolean active = bluetooth.state == BluetoothController.State.ACTIVE;
             connection.setVisibility(active ? View.GONE : View.VISIBLE);
             connectionStatus.setText(bluetooth.message);
@@ -335,7 +335,7 @@ public final class PhonePadActivity extends Activity {
         IntentFilter filter = new IntentFilter(PointerService.CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, filter);
-        if (bluetooth != null && !PointerService.session.started()) bluetooth.start();
+        if (bluetooth != null && !PointerService.session.started() && !ControllerConnections.removed(this, ControllerSelector.Source.BLUETOOTH)) bluetooth.start();
         refresh();
     }
 

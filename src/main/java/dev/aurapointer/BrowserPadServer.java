@@ -21,19 +21,21 @@ import static fi.iki.elonen.NanoHTTPD.Response.Status.*;
 /** A single user-started trackpad bound to the puck's Wi-Fi interface. */
 final class BrowserPadServer extends NanoHTTPD {
     static final int PORT = 8765;
+    static final int RELEASE_AFTER_MS = 6000, SESSION_GRACE_MS = 45000;
     interface Navigation { void open(AuraNavigation action) throws Exception; }
     private final String host, origin, page, script;
     private final PhoneTrackpad.Output mouse;
     private final Navigation navigation;
-    private final Runnable changed;
+    private final PhoneKeyboard.Output keyboard;
+    private final Runnable recenter, changed;
     private final SecureRandom random = new SecureRandom();
     private String pin, token, navigating;
     private long lastSeen, retryAfter, lastSequence;
-    private int failures;
+    private int failures, pressed;
     private boolean closed;
 
     BrowserPadServer(String address, BrowserHttps https, String page, String script,
-            PhoneTrackpad.Output mouse, Navigation navigation, Runnable changed) {
+            PhoneTrackpad.Output mouse, Navigation navigation, PhoneKeyboard.Output keyboard, Runnable recenter, Runnable changed) {
         super(address, PORT);
         host = (https == null ? address : https.host) + ":" + PORT;
         origin = (https == null ? "http://" : "https://") + host;
@@ -42,6 +44,8 @@ final class BrowserPadServer extends NanoHTTPD {
         this.script = script;
         this.mouse = mouse;
         this.navigation = navigation;
+        this.keyboard = keyboard;
+        this.recenter = recenter;
         this.changed = changed;
         newCode();
         setAsyncRunner(new DefaultAsyncRunner() {
@@ -85,14 +89,22 @@ final class BrowserPadServer extends NanoHTTPD {
     }
     private void disconnect() {
         token = null;
+        pressed = 0;
         mouse.send(0, 0, 0, 0);
         newCode();
         changed.run();
     }
     synchronized void tick() {
-        // The browser waits for the XR navigation command before sending its next heartbeat.
-        if (token != null && SystemClock.elapsedRealtime() - lastSeen > (token.equals(navigating) ? 14000 : 6000))
-            disconnect();
+        tick(SystemClock.elapsedRealtime());
+    }
+    synchronized void tick(long now) {
+        if (token == null) return;
+        long idle = now - lastSeen;
+        if (idle > SESSION_GRACE_MS) disconnect();
+        else if (pressed != 0 && idle > RELEASE_AFTER_MS) {
+            pressed = 0;
+            mouse.send(0, 0, 0, 0);
+        }
     }
     @Override public void start(int timeout, boolean daemon) throws IOException {
         try {
@@ -109,18 +121,19 @@ final class BrowserPadServer extends NanoHTTPD {
     }
 
     @Override public Response serve(IHTTPSession request) {
-        if (!"/navigate".equals(request.getUri())) {
+        boolean typing = "/type".equals(request.getUri());
+        if (!typing && !"/navigate".equals(request.getUri())) {
             synchronized (this) { return serveLocked(request); }
         }
         String controller;
-        AuraNavigation action;
+        AuraNavigation action = null;
         synchronized (this) {
             Response denied = validateRequest(request);
             if (denied != null) return denied;
             if (token.equals(navigating)) return reply(CONFLICT, "Navigation in progress");
             try {
                 String name = request.getHeaders().get("x-aura-action");
-                action = AuraNavigation.valueOf(name == null ? "" : name);
+                if (!typing) action = AuraNavigation.valueOf(name == null ? "" : name);
                 long sequence = Long.parseLong(request.getHeaders().get("x-aura-sequence"));
                 if (sequence <= lastSequence) return reply(CONFLICT, "Stale input");
                 lastSequence = sequence;
@@ -129,14 +142,41 @@ final class BrowserPadServer extends NanoHTTPD {
             navigating = controller;
             lastSeen = SystemClock.elapsedRealtime();
         }
-        try { navigation.open(action); }
-        catch (Exception unavailable) { return reply(SERVICE_UNAVAILABLE, "The Aura could not open that control."); }
+        try {
+            if (typing) return type(request, controller);
+            navigation.open(action);
+        }
+        catch (Exception unavailable) { return reply(SERVICE_UNAVAILABLE, typing
+                ? "Typing interrupted. Check the text on the Aura." : "The Aura could not open that control."); }
         finally {
             synchronized (this) {
                 if (controller.equals(navigating)) navigating = null;
                 if (controller.equals(token)) lastSeen = SystemClock.elapsedRealtime();
             }
         }
+        return reply(OK,"");
+    }
+
+    private Response type(IHTTPSession request, String controller) throws Exception {
+        Map<String,String> headers = request.getHeaders();
+        String key = headers.get("x-aura-key");
+        boolean backspace = "backspace".equals(key), enter = "enter".equals(key), paste = "paste".equals(key);
+        if (!backspace && !enter && !paste && !"text".equals(key)) return reply(BAD_REQUEST,"Unknown key");
+        int size;
+        try { size = Integer.parseInt(headers.getOrDefault("content-length","0")); }
+        catch (NumberFormatException invalid) { return reply(BAD_REQUEST,"Invalid text length"); }
+        if (size < 0 || size > 512 || (backspace || enter) != (size == 0))
+            return reply(BAD_REQUEST,"Invalid text length");
+        byte[] bytes = new byte[size];
+        new java.io.DataInputStream(request.getInputStream()).readFully(bytes);
+        String text;
+        try { text = java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString(); }
+        catch (java.nio.charset.CharacterCodingException invalid) { return reply(BAD_REQUEST,"Invalid text"); }
+        if (text.length() > 128 || (PhoneKeyboard.needsPaste(text) != paste)) return reply(BAD_REQUEST,"Invalid text");
+        synchronized (this) {
+            if (closed || !controller.equals(token)) return reply(UNAUTHORIZED,"Pair again.");
+        }
+        keyboard.type(backspace ? 1 : 0, text, paste, enter);
         return reply(OK,"");
     }
 
@@ -177,12 +217,22 @@ final class BrowserPadServer extends NanoHTTPD {
             return reply(OK, token);
         }
         if ("/leave".equals(path)) { disconnect(); return reply(OK, ""); }
-        if (!"/input".equals(path)) return reply(NOT_FOUND,"Unknown action");
-        String reports = headers.get("x-aura-input");
-        if (reports == null || reports.length() > 1024) return reply(BAD_REQUEST,"Invalid input");
+        if ("/ping".equals(path)) {
+            lastSeen = now;
+            return reply(OK,"");
+        }
+        if (!"/input".equals(path) && !"/recenter".equals(path)) return reply(NOT_FOUND,"Unknown action");
         try {
             long sequence = Long.parseLong(headers.get("x-aura-sequence"));
             if (sequence <= lastSequence) return reply(CONFLICT, "Stale input");
+            if ("/recenter".equals(path)) {
+                lastSeen = now;
+                lastSequence = sequence;
+                recenter.run();
+                return reply(OK,"");
+            }
+            String reports = headers.get("x-aura-input");
+            if (reports == null || reports.length() > 1024) return reply(BAD_REQUEST,"Invalid input");
             String[] lines = reports.isEmpty() ? new String[0] : reports.split(";", -1);
             if (lines.length > 32) return reply(BAD_REQUEST, "Too many reports");
             int[][] frames = new int[lines.length][4];
@@ -198,7 +248,10 @@ final class BrowserPadServer extends NanoHTTPD {
             }
             lastSeen = now;
             lastSequence = sequence;
-            for (int[] f : frames) mouse.send(f[0], f[1], f[2], f[3]);
+            for (int[] f : frames) {
+                pressed = f[0];
+                mouse.send(f[0], f[1], f[2], f[3]);
+            }
             return reply(OK,"");
         } catch (NumberFormatException invalid) { return reply(BAD_REQUEST,"Invalid number"); }
     }
@@ -206,6 +259,7 @@ final class BrowserPadServer extends NanoHTTPD {
     private Response reply(Response.Status status, String message) { return response(status, "text/plain", message); }
     private Response response(Response.Status status, String type, String message) {
         Response res = newFixedLengthResponse(status, type, message);
+        if (status.getRequestStatus() >= 400) res.closeConnection(true);
         res.addHeader("Cache-Control","no-store");
         res.addHeader("Referrer-Policy","no-referrer");
         res.addHeader("X-Content-Type-Options","nosniff");

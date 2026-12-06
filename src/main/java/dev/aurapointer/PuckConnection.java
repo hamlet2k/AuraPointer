@@ -201,7 +201,7 @@ final class PuckConnection implements AutoCloseable {
 
     // Only fixed shell operations and integer counts enter the command. User text travels on stdin.
     void type(int backspaces, String insertion, boolean clipboard, boolean enter) throws Exception {
-        if (LOOPBACK.equals(host) || backspaces < 0 || backspaces > PhoneKeyboard.LIMIT
+        if ((LOOPBACK.equals(host) && !PointerService.browserMode) || backspaces < 0 || backspaces > PhoneKeyboard.LIMIT
                 || insertion.length() > PhoneKeyboard.LIMIT || (!clipboard && PhoneKeyboard.needsPaste(insertion)))
             throw new IllegalArgumentException();
         StringBuilder script = new StringBuilder();
@@ -229,7 +229,7 @@ final class PuckConnection implements AutoCloseable {
         }
         if (enter) script.append("cmd input keyevent KEYCODE_ENTER && ");
         script.append("printf ok");
-        long timeoutMs = 8000L + 500L * (backspaces + (clipboard ? 1 : insertion.length()));
+        long timeoutMs = LOOPBACK.equals(host) ? 8000 : 8000L + 500L * (backspaces + (clipboard ? 1 : insertion.length()));
         if (!"ok".equals(readCommand(script.toString(), stdin.length() == 0 ? null : stdin.toString(), timeoutMs)))
             throw new IOException("Keyboard input was interrupted");
     }

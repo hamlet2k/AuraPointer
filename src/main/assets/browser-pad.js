@@ -3,9 +3,12 @@ const el = id => document.getElementById(id);
 const pad = el('pad');
 let token = '', sequence = 0, sending = false, queue = [], held = false;
 let last = null, start = null, multi = false, moved = false, holdTimer, wheelCarry = 0;
+let tapStarted = 0, twoFingerTap = false, secondLifted = false, rightMouse = false;
 const pointers = new Map();
 const navigationButtons = document.querySelectorAll('[data-action]');
 let paused = false, carryX = 0, carryY = 0;
+let reconnecting = false, lastReply = 0;
+const surface = el('surface');
 const speeds = {};
 for (const name of ['thumb','scroll','wrist']) {
   const input = el(name), key = 'aura-pad-' + name;
@@ -27,13 +30,17 @@ for (const name of ['thumb','scroll','wrist']) {
 function clearTouch() {
   clearTimeout(holdTimer);
   pointers.clear();
+  surface.classList.remove('touching');
   last = start = null;
-  held = multi = moved = false;
+  held = multi = moved = twoFingerTap = secondLifted = rightMouse = false;
   wheelCarry = 0;
   carryX = carryY = 0;
 }
-function screen(connected, status) {
-  el('controls').hidden = el('leave').hidden = !connected;
+function showConnection(connected, status) {
+  for (const id of ['controls','leave','settingsOpen','helpOpen']) el(id).hidden = !connected;
+  if (!connected) {
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  }
   el('entry').hidden = connected;
   el('status').textContent = status;
 }
@@ -41,10 +48,12 @@ function end(message) {
   const old = token;
   token = '';
   queue = [];
+  reconnecting = false;
   clearTouch();
   stopMotion();
   if (old) fetch('/leave', {method:'POST', headers:{Authorization:'Bearer '+old}, keepalive:true}).catch(()=>{});
-  screen(false,message);
+  closeKeyboard();
+  showConnection(false,message);
 }
 el('pair').onsubmit = async event => {
   event.preventDefault();
@@ -53,21 +62,21 @@ el('pair').onsubmit = async event => {
   try {
     const r = await fetch('/pair', {method:'POST', headers:{'X-Aura-Code':el('code').value}});
     const text = await r.text();
-    if (!r.ok) { screen(false,text); return; }
-    token = text; sequence = 0;
+    if (!r.ok) { showConnection(false,text); return; }
+    token = text; sequence = 0; lastReply = Date.now();
     setPaused(false);
     el('code').value = '';
-    screen(true,'Connected to Aura');
-  } catch { screen(false,'Could not reach the puck. Check Wi-Fi and try again.'); }
+    showConnection(true,'');
+  } catch { showConnection(false,'Could not reach the puck. Check Wi-Fi and try again.'); }
   finally { submit.disabled = false; }
 };
 el('leave').onclick = () => end('Disconnected');
 function frame(buttons, x=0, y=0, wheel=0) {
-  if (!token) return;
+  if (!token || reconnecting) return;
   x=Math.round(x); y=Math.round(y); wheel=Math.round(wheel);
   const parts = Math.max(1,Math.ceil(Math.max(Math.abs(x),Math.abs(y),Math.abs(wheel))/127));
   if (!Number.isFinite(parts) || queue.length + parts > 256) {
-    end('Connection too slow. Reconnect to continue.');
+    recover();
     return;
   }
   for (let left=parts;left>0;left--) {
@@ -78,27 +87,72 @@ function frame(buttons, x=0, y=0, wheel=0) {
 }
 async function flush(heartbeat=false) {
   if (!token || sending || (!queue.length && !heartbeat)) return;
+  if (reconnecting && Date.now()-lastReply > 45000) {
+    end('Connection expired. Enter the current code on the puck.');
+    return;
+  }
   sending=true;
-  const active=token;
-  const action = typeof queue[0] === 'string' ? queue.shift() : null;
+  const active=token, recovering=reconnecting;
+  const action = queue.length && !Array.isArray(queue[0]) ? queue.shift() : null;
+  const edit = action && typeof action === 'object' ? action : null;
   const headers = {Authorization:'Bearer '+active, 'X-Aura-Sequence':String(++sequence)};
-  if (action) headers['X-Aura-Action'] = action;
-  else {
-    const nextAction = queue.findIndex(item => typeof item === 'string');
+  let path = '/ping';
+  if (recovering) {
+    path = '/input';
+    headers['X-Aura-Input'] = '0,0,0,0';
+  } else if (edit) {
+    path = '/type';
+    headers['X-Aura-Key'] = edit.key;
+  } else if (action === 'RECENTER') path = '/recenter';
+  else if (action) {
+    path = '/navigate';
+    headers['X-Aura-Action'] = action;
+  } else if (queue.length) {
+    path = '/input';
+    const nextAction = queue.findIndex(item => !Array.isArray(item));
     const count = Math.min(24, nextAction < 0 ? queue.length : nextAction);
     headers['X-Aura-Input'] = queue.splice(0,count).map(f=>f.join(',')).join(';');
   }
+  const abort = new AbortController();
+  const timeout = setTimeout(()=>abort.abort(),action ? 12000 : 5500);
   try {
-    const r=await fetch(action ? '/navigate' : '/input',{method:'POST',headers});
+    const r=await fetch(path,{method:'POST',headers,signal:abort.signal,body:edit?.text || undefined});
+    await r.text();
+    if (token !== active) return;
+    if (r.status===401 || r.status===403) {
+      end('Session ended. Enter the current code on the puck.');
+      return;
+    }
     if (action && r.status === 503) {
-      if (token === active) el('status').textContent = 'The Aura could not open that control.';
+      if (edit) { queue=[]; closeKeyboard(); }
+      el('status').textContent = edit ? 'Typing interrupted. Check the text on the Aura.' : 'The Aura could not open that control.';
       return;
     }
     if (!r.ok) throw new Error();
-  } catch { if (token===active) end('Session ended. Enter the current code on the puck.'); }
-  finally { sending=false; if (queue.length) flush(); }
+    lastReply=Date.now();
+    if (recovering) {
+      reconnecting=false;
+      el('status').textContent=paused ? 'Paused for hand tracking' : '';
+    }
+  } catch { if (token===active) recover(); }
+  finally {
+    clearTimeout(timeout);
+    sending=false;
+    if (queue.length && !reconnecting) flush();
+  }
 }
-setInterval(()=>flush(true),1500);
+function recover() {
+  // The puck may already have applied a request whose reply was lost.
+  // Resume with a new sequence and all buttons released.
+  queue = [];
+  clearTouch();
+  closeKeyboard();
+  baseline = null;
+  reconnecting = true;
+  el('status').textContent = 'Reconnecting to Aura…';
+}
+setInterval(()=>{ if (!document.hidden) flush(true); },1500);
+window.addEventListener('online',()=>flush(true));
 function center() {
   let x=0,y=0;
   for (const p of pointers.values()) { x+=p.x; y+=p.y; }
@@ -112,18 +166,32 @@ function scroll(distance) {
   if (steps) { wheelCarry-=steps*20; frame(0,0,0,steps); }
 }
 pad.onpointerdown = e => {
-  if (paused || e.button!==0) return;
+  if (paused || reconnecting || (e.button!==0 && !(e.pointerType==='mouse' && e.button===2))) return;
   e.preventDefault(); pad.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  surface.classList.add('touching');
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,downX:e.clientX,downY:e.clientY});
   last=center(); clearTimeout(holdTimer);
   if (pointers.size===1) {
     start=last; moved=multi=false;
+    tapStarted=e.timeStamp;
+    if (e.button===2) { rightMouse=true; frame(2); return; }
     holdTimer=setTimeout(()=>{ held=true; frame(1); },450);
-  } else { multi=true; if (held) frame(0); held=false; }
+  } else {
+    twoFingerTap=pointers.size===2 && !multi && !held && !moved && !rightMouse;
+    multi=true;
+    if (held || rightMouse) frame(0);
+    held=rightMouse=false;
+  }
 };
+function updatePoint(e) {
+  const point=pointers.get(e.pointerId);
+  point.x=e.clientX; point.y=e.clientY;
+  if (Math.hypot(point.x-point.downX,point.y-point.downY)>8) twoFingerTap=false;
+}
 pad.onpointermove = e => {
   if (!pointers.has(e.pointerId)) return;
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  updatePoint(e);
+  if (multi && (twoFingerTap || secondLifted || pointers.size!==2)) return;
   const next=center();
   if (!multi && !held && !moved && Math.hypot(next.x-start.x,next.y-start.y)<4) return;
   moved=true; clearTimeout(holdTimer);
@@ -133,47 +201,137 @@ pad.onpointermove = e => {
     carryY += (next.y-last.y)*speeds.thumb;
     const dx = Math.trunc(carryX), dy = Math.trunc(carryY);
     carryX -= dx; carryY -= dy;
-    if (dx || dy) frame(held?1:0,dx,dy);
+    if (dx || dy) frame(rightMouse?2:held?1:0,dx,dy);
   }
   last=next;
 };
 pad.onpointerup = e => {
-  if (!pointers.delete(e.pointerId)) return;
+  if (!pointers.has(e.pointerId)) return;
+  updatePoint(e);
+  pointers.delete(e.pointerId);
   clearTimeout(holdTimer);
-  if (pointers.size) { last=center(); return; }
-  if (held) frame(0); else if (!multi && !moved) click(1);
+  if (pointers.size) { secondLifted=true; last=center(); return; }
+  if (held || rightMouse) frame(0);
+  else if (multi && twoFingerTap && e.timeStamp-tapStarted<=300) click(2);
+  else if (!multi && !moved && Math.hypot(e.clientX-start.x,e.clientY-start.y)<4) click(1);
   clearTouch();
 };
-function cancel() { if (held) frame(0); clearTouch(); }
+function cancel() { if (held || rightMouse) frame(0); clearTouch(); }
 pad.onpointercancel=cancel;
 pad.onlostpointercapture=e=>{if(pointers.has(e.pointerId)) cancel();};
 pad.oncontextmenu=e=>{e.preventDefault();};
 pad.addEventListener('wheel',e=>{e.preventDefault();scroll(-e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?200:1));},{passive:false});
-el('left').onclick=()=>click(1); el('right').onclick=()=>click(2);
 window.addEventListener('blur',cancel);
-window.addEventListener('pagehide',()=>end('Disconnected'));
-document.addEventListener('visibilitychange',()=>{if(document.hidden) { cancel(); baseline = null; }});
+window.addEventListener('pagehide',e=>{if (!e.persisted) end('Disconnected');});
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) { queue=[]; closeKeyboard(); clearTouch(); frame(0); baseline=null; }
+  else flush(true);
+});
+window.addEventListener('pageshow',e=>{if(e.persisted) flush(true);});
 
-for (const button of navigationButtons) {
-  button.onclick = () => {
-    if (!token || paused || queue.length >= 256) return;
-    cancel();
-    queue.push(button.dataset.action);
-    flush();
-  };
+function sendAction(action) {
+  if (!token || paused || reconnecting || queue.length >= 256) return;
+  cancel();
+  queue.push(action);
+  flush();
 }
+for (const button of navigationButtons) {
+  button.onclick=()=>sendAction(button.dataset.action);
+}
+el('recenter').onclick=()=>sendAction('RECENTER');
+for (const button of document.querySelectorAll('.edge')) {
+  let contact = null;
+  button.onpointerdown=e=>{
+    if(contact || !e.isPrimary || e.button!==0) return;
+    contact={id:e.pointerId,x:e.clientX,y:e.clientY};
+    button.setPointerCapture(e.pointerId);
+  };
+  button.onpointerup=e=>{
+    if(contact?.id!==e.pointerId) return;
+    const dy=e.clientY-contact.y, dx=e.clientX-contact.x;
+    contact=null;
+    if(Math.abs(dy)>=48 && Math.abs(dy)>1.5*Math.abs(dx)) sendAction(dy<0?'RECENTS':'QUICK_SETTINGS');
+    else if(Math.hypot(dx,dy)<=8) sendAction('QUICK_SETTINGS');
+  };
+  button.onpointercancel=button.onlostpointercapture=()=>{contact=null;};
+  button.onclick=e=>{if(e.detail===0) sendAction('QUICK_SETTINGS');};
+}
+for (const name of ['help','settings']) el(name+'Open').onclick=()=>{
+  cancel();
+  el(name+'Panel').showModal();
+};
 function setPaused(value) {
   paused = value;
-  if (value) { queue = []; clearTouch(); frame(0); }
+  if (value) { queue = []; closeKeyboard(); clearTouch(); frame(0); }
   baseline = null;
-  el('hands').hidden = el('padLabel').hidden = value;
+  el('hands').hidden = value;
   el('resume').hidden = !value;
   pad.classList.toggle('paused',value);
-  for (const button of [el('left'),el('right'),...navigationButtons]) button.disabled = value;
-  el('status').textContent = value ? 'Paused for hand tracking' : 'Connected to Aura';
+  for (const button of [el('recenter'),el('keyboard'),...document.querySelectorAll('.edge'),...navigationButtons]) button.disabled = value;
+  el('status').textContent = value ? 'Paused for hand tracking' : '';
 }
 el('hands').onclick = () => { setPaused(true); el('resume').focus(); };
 el('resume').onclick = () => { setPaused(false); el('hands').focus(); };
+
+const typing = el('typing'), caret = '\u200b';
+let composing = false;
+function resetTyping() {
+  composing = false;
+  typing.value = caret;
+  typing.setSelectionRange(1,1);
+}
+function closeKeyboard() {
+  typing.blur();
+  typing.hidden = true;
+  resetTyping();
+  el('keyboard').setAttribute('aria-pressed','false');
+}
+el('keyboard').onclick=()=>{
+  if (!typing.hidden && document.activeElement===typing) { closeKeyboard(); return; }
+  if (!token || paused || reconnecting) return;
+  typing.hidden=false;
+  resetTyping();
+  typing.focus({preventScroll:true});
+  el('keyboard').setAttribute('aria-pressed','true');
+};
+// Keep focus on the text field until the keyboard toggle has handled the tap.
+el('keyboard').onpointerdown=e=>e.preventDefault();
+function queueKey(key,text='') {
+  if (!token || paused || reconnecting || typing.hidden) return;
+  if (queue.length>=256) { recover(); return; }
+  const tail=queue[queue.length-1];
+  if (text && tail?.key===key && tail.text.length+text.length<=128) tail.text+=text;
+  else queue.push({key,text});
+  flush();
+}
+function submitText() {
+  if (composing || typing.hidden) return;
+  const value=typing.value;
+  resetTyping();
+  if (!value) { queueKey('backspace'); return; }
+  const text=value.startsWith(caret)?value.slice(1):value;
+  if (!text) return;
+  if (text.length>1024) { el('status').textContent='Send up to 1,024 characters at a time.'; return; }
+  const chunks=text.match(/[\s\S]{1,64}/gu);
+  if (/[^ -~]/.test(text) && !el('allowPaste').checked) {
+    el('status').textContent='Enable clipboard typing in Pointer settings to send this character.';
+    return;
+  }
+  for (const chunk of chunks) queueKey(/[^ -~]/.test(chunk)?'paste':'text',chunk);
+}
+typing.oncompositionstart=()=>{composing=true;};
+typing.oncompositionend=()=>{composing=false;queueMicrotask(submitText);};
+typing.oninput=e=>{if (!e.isComposing) submitText();};
+typing.onkeydown=e=>{
+  if (composing || e.isComposing || (e.key!=='Backspace' && e.key!=='Enter')) return;
+  e.preventDefault(); queueKey(e.key==='Enter'?'enter':'backspace'); resetTyping();
+};
+typing.onbeforeinput=e=>{
+  if (composing || !e.cancelable) return;
+  if (['deleteContentBackward','insertLineBreak','insertParagraph'].includes(e.inputType)) {
+    e.preventDefault(); queueKey(e.inputType==='deleteContentBackward'?'backspace':'enter'); resetTyping();
+  }
+};
 
 let listening = false, motionAttempt = 0, sampleTimer, baseline = null, wristX = 0, wristY = 0;
 const sensor = window.DeviceOrientationEvent;

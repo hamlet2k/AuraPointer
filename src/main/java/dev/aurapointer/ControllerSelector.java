@@ -35,5 +35,5 @@ final class ControllerSelector extends RadioGroup {
         row.setText(label);
     }
 
-    void select(Source source) { check(rows[source.ordinal()].getId()); }
+    void select(Source source) { if (source == null) clearCheck(); else check(rows[source.ordinal()].getId()); }
 }

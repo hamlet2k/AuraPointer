@@ -29,6 +29,13 @@ final class BrowserHttps {
         return context.getSharedPreferences("browser_https", Context.MODE_PRIVATE);
     }
 
+    static boolean hasIdentity(Context context) { return prefs(context).contains("alias"); }
+    static void forget(Context context) { prefs(context).edit().clear().apply(); }
+
+    private static void changed(Activity activity) {
+        activity.sendBroadcast(new android.content.Intent(PointerService.CHANGED).setPackage(activity.getPackageName()));
+    }
+
     static BrowserHttps configured(Context context) throws Exception {
         SharedPreferences prefs = prefs(context);
         String alias = prefs.getString("alias", null);
@@ -94,6 +101,7 @@ final class BrowserHttps {
                 .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Choose certificate", null);
         if (prefs.contains("alias")) dialog.setNeutralButton("Use HTTP", (d,w) -> {
             prefs.edit().clear().apply();
+            changed(activity);
             Toast.makeText(activity,"HTTP will apply next time the trackpad starts.",Toast.LENGTH_LONG).show();
         });
         AlertDialog shown = dialog.show();
@@ -112,16 +120,19 @@ final class BrowserHttps {
                         return;
                     }
                     new Thread(() -> {
-                        String message;
                         try {
                             load(activity, host, alias);
-                            prefs.edit().putString("host",host).putString("alias",alias).apply();
-                            message = "HTTPS will apply next time the trackpad starts.";
                         } catch (Exception invalid) {
-                            message = invalid instanceof CertificateException ? invalid.getMessage() : "Android couldn’t read the selected key.";
+                            String message = invalid instanceof CertificateException ? invalid.getMessage() : "Android couldn’t read the selected key.";
+                            activity.runOnUiThread(() -> Toast.makeText(activity,message,Toast.LENGTH_LONG).show());
+                            return;
                         }
-                        String result = message;
-                        activity.runOnUiThread(() -> Toast.makeText(activity,result,Toast.LENGTH_LONG).show());
+                        activity.runOnUiThread(() -> {
+                            if (!ControllerConnections.has(activity, ControllerSelector.Source.BROWSER)) return;
+                            prefs.edit().putString("host",host).putString("alias",alias).apply();
+                            changed(activity);
+                            Toast.makeText(activity,"HTTPS will apply next time the trackpad starts.",Toast.LENGTH_LONG).show();
+                        });
                     }, "Check browser certificate").start();
                 }, new String[]{"RSA","EC"}, null, host, BrowserPadServer.PORT, prefs.getString("alias",null));
                 shown.dismiss();

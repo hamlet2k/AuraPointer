@@ -20,14 +20,14 @@ final class SettingsCheck {
         Bundle result = new Bundle();
         test.runOnMainSync(() -> {
             result.putBoolean("connection_options", clickVisible(main, "Connections"));
-            if (RemoteTarget.saved(main) != null) clickVisible(main,"Aura puck · Wi-Fi");
+            if (RemoteTarget.saved(main) != null) clickVisible(main,"Connection details");
             else {
                 clickVisible(main,"Add connection");
                 for (View window : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
                     android.widget.ListView options = window.findViewById(android.content.res.Resources.getSystem()
                             .getIdentifier("select_dialog_listview","id","android"));
                     if (options == null) continue;
-                    for (int i=0; i<options.getCount(); i++) if ("Wi-Fi".equals(options.getItemAtPosition(i)))
+                    for (int i=0; i<options.getCount(); i++) if ("Aura puck · Wi-Fi".equals(options.getItemAtPosition(i)))
                         options.performItemClick(options.getChildAt(i),i,options.getItemIdAtPosition(i));
                 }
             }

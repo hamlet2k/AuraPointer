@@ -36,6 +36,19 @@ public final class AuraPhoneControls extends AccessibilityService {
     static boolean enabled() { return instance != null; }
     static boolean tracking() { return instance != null && instance.session != null; }
     static void refreshListener() { if (instance != null) instance.restart(); }
+    static void forget(Context context) {
+        prefs(context).edit().remove(ADDRESS).remove("phone_selected").apply();
+        AuraPhoneControls service = instance;
+        if (service == null) return;
+        DataOutputStream active = service.session;
+        if (active == null) { service.restart(); return; }
+        new Thread(() -> {
+            try { synchronized (active) { active.writeByte(PhoneControlLink.STOP); active.flush(); } }
+            catch (IOException ignored) { }
+            finally { service.restart(); }
+        }, "Disconnect approved phone").start();
+    }
+
     static void stopTracking() {
         AuraPhoneControls service = instance;
         if (service == null) return;
@@ -147,7 +160,7 @@ public final class AuraPhoneControls extends AccessibilityService {
     }
 
     private boolean onMain(BluetoothSocket socket, int token, java.util.concurrent.Callable<Boolean> action) throws Exception {
-        FutureTask<Boolean> task = new FutureTask<>(() -> token == generation && current == socket && action.call());
+        FutureTask<Boolean> task = new FutureTask<>(() -> token == generation && current == socket && !ControllerConnections.removed(this, ControllerSelector.Source.BLUETOOTH) && action.call());
         main.post(task);
         try { return task.get(3, TimeUnit.SECONDS); }
         finally { task.cancel(false); }
